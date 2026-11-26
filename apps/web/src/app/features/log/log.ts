@@ -22,27 +22,28 @@ import { apiErrorCode, apiErrorMessage } from '../../core/api/diary.service';
 import { LogService, localTimeString } from '../../core/api/log.service';
 import { isValidDateString, localDateString } from '../../shared/format/date';
 import { da } from '../../shared/i18n/da';
+import { STEP_DELAYS_MS } from './log-steps';
 import { Review } from './review';
-import { ReviewDraftService } from './review-draft';
+import { type AiLogSource, ReviewDraftService } from './review-draft';
+import { VoiceLog, focusWhenReady } from './voice-log';
+
+export { STEP_DELAYS_MS } from './log-steps';
 
 type Mode = 'voice' | 'photo' | 'photoVoice' | 'text';
 const MODES: { id: Mode; enabled: boolean }[] = [
-  { id: 'voice', enabled: false },
+  { id: 'voice', enabled: true },
   { id: 'photo', enabled: false },
   { id: 'photoVoice', enabled: false },
   { id: 'text', enabled: true },
 ];
 
-/** When the staged progress messages change while Claude works (SPEC.md F4 "Fælles"). */
-export const STEP_DELAYS_MS = { matching: 1500, almost: 5000 } as const;
-
 /**
- * AI logging (SPEC.md F4). M4: only "Skriv" works; voice and photo come in M5/M6.
+ * AI logging (SPEC.md F4). "Tal" (M5) and "Skriv" work; photo comes in M6.
  * The result is shown on the review screen (F5); nothing is saved before "Gem i dagbogen".
  */
 @Component({
   selector: 'app-log',
-  imports: [FormsModule, RouterLink, Review],
+  imports: [FormsModule, RouterLink, Review, VoiceLog],
   template: `
     <main class="page pb-10">
       <header class="flex items-center gap-3">
@@ -58,7 +59,13 @@ export const STEP_DELAYS_MS = { matching: 1500, almost: 5000 } as const;
       </header>
 
       @if (result(); as r) {
-        <app-review [result]="r" [date]="date()" [initialMeal]="meal()" (retry)="tryAgain()" />
+        <app-review
+          [result]="r"
+          [date]="date()"
+          [initialMeal]="meal()"
+          [logSource]="source()"
+          (retry)="tryAgain()"
+        />
       } @else {
         <div role="tablist" [attr.aria-label]="t.log.modes" class="grid grid-cols-4 gap-2">
           @for (m of modes; track m.id) {
@@ -75,8 +82,8 @@ export const STEP_DELAYS_MS = { matching: 1500, almost: 5000 } as const;
               "
               [attr.aria-selected]="mode() === m.id"
               [attr.aria-disabled]="!m.enabled"
-              [attr.aria-controls]="m.id === mode() && m.id === 'text' ? 'panel-text' : null"
-              (click)="m.enabled && mode.set(m.id)"
+              [attr.aria-controls]="m.id === mode() ? 'panel-' + m.id : null"
+              (click)="m.enabled && selectMode(m.id)"
               (keydown)="onTabKey($event)"
             >
               <span>{{ t.log.tabs[m.id] }}</span>
@@ -87,66 +94,76 @@ export const STEP_DELAYS_MS = { matching: 1500, almost: 5000 } as const;
           }
         </div>
 
-        <form
-          id="panel-text"
-          role="tabpanel"
-          aria-labelledby="tab-text"
-          class="flex flex-col gap-3"
-          (ngSubmit)="submit()"
-          novalidate
-        >
-          <label class="label" for="log-text">{{ t.log.textLabel }}</label>
-          <textarea
-            #textarea
-            id="log-text"
-            name="text"
-            class="input min-h-32 py-2"
-            rows="4"
-            [placeholder]="t.log.textPlaceholder"
-            [ngModel]="text()"
-            (ngModelChange)="text.set($event)"
-            [disabled]="busy()"
-            [attr.aria-invalid]="!!inputError()"
-            [attr.aria-describedby]="
-              inputError() ? 'log-text-hint log-text-error' : 'log-text-hint'
-            "
-          ></textarea>
-          <p id="log-text-hint" class="muted text-sm">{{ t.log.textHint }}</p>
-          @if (inputError()) {
-            <p id="log-text-error" class="field-error">{{ inputError() }}</p>
-          }
-          <button type="submit" class="btn-primary" [disabled]="busy()">
-            {{ busy() ? t.common.loading : t.log.submit }}
-          </button>
-        </form>
+        @if (mode() === 'voice') {
+          <app-voice-log
+            [meal]="chosenMeal()"
+            [date]="date()"
+            [searchMeal]="meal()"
+            (parsed)="showResult($event, 'voice')"
+            (writeInstead)="writeInstead($event)"
+          />
+        } @else {
+          <form
+            id="panel-text"
+            role="tabpanel"
+            aria-labelledby="tab-text"
+            class="flex flex-col gap-3"
+            (ngSubmit)="submit()"
+            novalidate
+          >
+            <label class="label" for="log-text">{{ t.log.textLabel }}</label>
+            <textarea
+              #textarea
+              id="log-text"
+              name="text"
+              class="input min-h-32 py-2"
+              rows="4"
+              [placeholder]="t.log.textPlaceholder"
+              [ngModel]="text()"
+              (ngModelChange)="text.set($event)"
+              [disabled]="busy()"
+              [attr.aria-invalid]="!!inputError()"
+              [attr.aria-describedby]="
+                inputError() ? 'log-text-hint log-text-error' : 'log-text-hint'
+              "
+            ></textarea>
+            <p id="log-text-hint" class="muted text-sm">{{ t.log.textHint }}</p>
+            @if (inputError()) {
+              <p id="log-text-error" class="field-error">{{ inputError() }}</p>
+            }
+            <button type="submit" class="btn-primary" [disabled]="busy()">
+              {{ busy() ? t.common.loading : t.log.submit }}
+            </button>
+          </form>
 
-        <p class="text-center font-semibold" role="status" aria-live="polite" data-testid="step">
-          {{ step() }}
-        </p>
-        @if (busy()) {
-          <div class="flex flex-col gap-2" aria-hidden="true">
-            <div class="card h-16 animate-pulse"></div>
-            <div class="card h-16 animate-pulse"></div>
-          </div>
-        }
-
-        @if (error()) {
-          <div class="alert flex flex-col gap-3" role="alert">
-            <p>{{ error() }}</p>
-            <div class="flex flex-wrap gap-4">
-              @if (errorCode() !== 'RATE_LIMITED') {
-                <button type="button" class="link min-h-11" (click)="submit()">
-                  {{ t.review.tryAgain }}
-                </button>
-              }
-              <a
-                class="link inline-flex min-h-11 items-center"
-                routerLink="/search"
-                [queryParams]="{ dato: date(), maaltid: meal() }"
-                >{{ t.review.searchManually }}</a
-              >
+          <p class="text-center font-semibold" role="status" aria-live="polite" data-testid="step">
+            {{ step() }}
+          </p>
+          @if (busy()) {
+            <div class="flex flex-col gap-2" aria-hidden="true">
+              <div class="card h-16 animate-pulse"></div>
+              <div class="card h-16 animate-pulse"></div>
             </div>
-          </div>
+          }
+
+          @if (error()) {
+            <div class="alert flex flex-col gap-3" role="alert">
+              <p>{{ error() }}</p>
+              <div class="flex flex-wrap gap-4">
+                @if (errorCode() !== 'RATE_LIMITED') {
+                  <button type="button" class="link min-h-11" (click)="submit()">
+                    {{ t.review.tryAgain }}
+                  </button>
+                }
+                <a
+                  class="link inline-flex min-h-11 items-center"
+                  routerLink="/search"
+                  [queryParams]="{ dato: date(), maaltid: meal() }"
+                  >{{ t.review.searchManually }}</a
+                >
+              </div>
+            </div>
+          }
         }
       }
     </main>
@@ -170,12 +187,14 @@ export class Log implements OnDestroy {
   protected readonly errorCode = signal<string | null>(null);
   protected readonly inputError = signal<string | null>(null);
   protected readonly result = signal<ParseResult | null>(null);
+  /** How the shown review was logged (saved as log_source). */
+  protected readonly source = signal<AiLogSource>('text');
 
   protected readonly date = computed(() => {
     const d = this.dato();
     return isValidDateString(d) ? d : localDateString();
   });
-  private readonly chosenMeal = computed<Meal | undefined>(() => {
+  protected readonly chosenMeal = computed<Meal | undefined>(() => {
     const m = MealSchema.safeParse(this.maaltid());
     return m.success ? m.data : undefined;
   });
@@ -186,13 +205,38 @@ export class Log implements OnDestroy {
 
   private readonly textarea = viewChild<ElementRef<HTMLTextAreaElement>>('textarea');
   private readonly heading = viewChild<ElementRef<HTMLHeadingElement>>('heading');
+  private readonly voice = viewChild(VoiceLog);
   private timers: ReturnType<typeof setTimeout>[] = [];
 
   constructor() {
     // Back from /search in pick mode: show the kept review (it restores its own rows and focus).
     const draft = this.drafts.resume();
-    if (draft) this.result.set(draft.result);
-    else afterNextRender(() => this.textarea()?.nativeElement.focus());
+    if (draft) {
+      this.result.set(draft.result);
+      this.source.set(draft.logSource ?? 'text');
+      this.mode.set(draft.logSource === 'voice' ? 'voice' : 'text');
+    } else afterNextRender(() => this.textarea()?.nativeElement.focus());
+  }
+
+  protected selectMode(mode: Mode): void {
+    this.mode.set(mode);
+    this.error.set(null);
+    this.errorCode.set(null);
+  }
+
+  /** "Skriv i stedet" on the voice tab: switch to text, keeping the transcript if there is one. */
+  protected writeInstead(text: string | undefined): void {
+    if (text) this.text.set(text);
+    this.selectMode('text');
+    focusWhenReady(() => this.textarea()?.nativeElement);
+  }
+
+  protected showResult(result: ParseResult, source: AiLogSource): void {
+    this.drafts.clear();
+    this.source.set(source);
+    this.result.set(result);
+    // Screen readers and keyboard users start at the review heading.
+    focusWhenReady(() => this.heading()?.nativeElement);
   }
 
   /** Roving tabindex: arrow keys, Home and End move focus between the tabs. */
@@ -245,10 +289,7 @@ export class Log implements OnDestroy {
         localTime: localTimeString(),
         ...(meal ? { meal } : {}),
       });
-      this.drafts.clear();
-      this.result.set(result);
-      // Screen readers and keyboard users start at the review heading.
-      focusWhenReady(this.heading);
+      this.showResult(result, 'text');
     } catch (err) {
       this.error.set(apiErrorMessage(err));
       this.errorCode.set(apiErrorCode(err));
@@ -262,15 +303,9 @@ export class Log implements OnDestroy {
   protected tryAgain(): void {
     this.drafts.clear();
     this.result.set(null);
-    focusWhenReady(this.textarea);
+    if (this.mode() === 'voice') {
+      // The voice panel is created by the next render.
+      setTimeout(() => this.voice()?.focus());
+    } else focusWhenReady(() => this.textarea()?.nativeElement);
   }
-}
-
-function focusWhenReady(ref: () => ElementRef<HTMLElement> | undefined, attempts = 5): void {
-  // Elements are (re)created by the next render; focus once it exists.
-  setTimeout(() => {
-    const el = ref()?.nativeElement;
-    if (el) el.focus();
-    else if (attempts > 0) focusWhenReady(ref, attempts - 1);
-  });
 }

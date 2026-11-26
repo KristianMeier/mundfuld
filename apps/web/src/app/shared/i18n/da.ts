@@ -2,6 +2,12 @@
 export const da = {
   appName: 'Mundfuld.app',
   tagline: 'Log din mad med billede, tale eller tekst.',
+  theme: {
+    label: 'Tema',
+    system: 'System',
+    light: 'Lys',
+    dark: 'Mørk',
+  },
   common: {
     next: 'Næste',
     back: 'Tilbage',
@@ -137,6 +143,38 @@ export const da = {
       understanding: 'Forstår hvad du skrev…',
       matching: 'Finder varer i fødevaredatabasen…',
       almost: 'Næsten færdig…',
+      listening: 'Lytter…',
+      transcribing: 'Skriver det ned…',
+      askingMic: 'Giv adgang til mikrofonen i browserens dialog.',
+    },
+    voice: {
+      intro: 'Tryk på knappen, og sig hvad du har spist – fx “to rugbrød med leverpostej”.',
+      micExplain:
+        'Første gang beder browseren om lov til at bruge mikrofonen. Lyden bruges kun til at skrive det ned og gemmes ikke.',
+      start: 'Start optagelse',
+      stop: 'Stop optagelse',
+      maxHint: (seconds: number) => `Højst ${seconds} sekunder.`,
+      timerLabel: 'Optagetid',
+      transcriptLabel: 'Det hørte vi – ret gerne',
+      transcriptHint: 'Ret ord, der er hørt forkert, før vi finder maden.',
+      find: 'Find maden',
+      recordAgain: 'Optag igen',
+      writeInstead: 'Skriv i stedet',
+      deniedTitle: 'Mikrofonen er slået fra',
+      denied: 'Du har ikke givet Mundfuld lov til at bruge mikrofonen. Sådan slår du den til:',
+      deniedChrome:
+        'Chrome: Tryk på ikonet til venstre for adressen, vælg “Tilladelser” eller “Mikrofon”, og vælg “Tillad”. Genindlæs derefter siden.',
+      deniedSafari:
+        'Safari på iPhone: Tryk på “aA” i adresselinjen → “Webstedsindstillinger” → “Mikrofon” → “Tillad”. På Mac: Safari → Indstillinger → Websteder → Mikrofon.',
+      unsupported:
+        'Din browser kan ikke optage lyd her. Brug en nyere version af Chrome eller Safari – eller skriv, hvad du har spist.',
+      noMic:
+        'Vi kan ikke finde en mikrofon på din enhed. Du kan skrive, hvad du har spist, i stedet.',
+      micBusy: 'Mikrofonen bruges af en anden app. Luk den, og prøv igen.',
+      micFailed: 'Optagelsen kunne ikke starte. Prøv igen, eller skriv i stedet.',
+      tooBig: 'Optagelsen er for stor (højst 4 MB). Prøv en kortere optagelse.',
+      emptyRecording: 'Vi fik ingen lyd med. Prøv igen tættere på mikrofonen.',
+      emptyTranscript: 'Der står ikke noget. Skriv hvad du har spist, eller optag igen.',
     },
   },
   review: {

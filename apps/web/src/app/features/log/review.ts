@@ -25,7 +25,12 @@ import { localDateString } from '../../shared/format/date';
 import { DaNumberPipe, formatDa } from '../../shared/format/number';
 import { da } from '../../shared/i18n/da';
 import { type Amount, AmountPicker } from '../../shared/ui/amount-picker';
-import { type PickTarget, ReviewDraftService, type ReviewRow } from './review-draft';
+import {
+  type AiLogSource,
+  type PickTarget,
+  ReviewDraftService,
+  type ReviewRow,
+} from './review-draft';
 
 type Row = ReviewRow;
 
@@ -290,6 +295,8 @@ export class Review implements OnInit {
   readonly result = input.required<ParseResult>();
   readonly date = input.required<string>();
   readonly initialMeal = input.required<Meal>();
+  /** 'voice' when the items came from a recording (M5). */
+  readonly logSource = input<AiLogSource>('text');
   readonly retry = output<void>();
 
   protected readonly t = da;
@@ -366,6 +373,7 @@ export class Review implements OnInit {
   protected stash(): void {
     this.drafts.stash({
       result: this.result(),
+      logSource: this.logSource(),
       date: this.date(),
       meal: this.meal,
       rows: this.rows().map((r) => ({ ...r, open: 'none' })),
@@ -449,7 +457,7 @@ export class Review implements OnInit {
           grams: r.amount.grams,
           unit: r.amount.unit,
           unitCount: r.amount.unitCount,
-          logSource: 'text' as const,
+          logSource: this.logSource(),
         })),
       });
       this.drafts.clear();

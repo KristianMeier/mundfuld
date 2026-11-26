@@ -1,10 +1,18 @@
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { HttpErrorResponse } from '@angular/common/http';
 import { provideRouter } from '@angular/router';
 import type { ParseResult } from '@mundfuld/shared';
 import { DiaryService, FoodService } from '../../core/api/diary.service';
 import { LogService } from '../../core/api/log.service';
+import { ProfileService } from '../../core/api/profile.service';
 import { da } from '../../shared/i18n/da';
+import {
+  FakeAudioContext,
+  FakeMediaRecorder,
+  FakeStream,
+  setMediaDevices,
+} from './fake-media.testing';
 import { Log, STEP_DELAYS_MS } from './log';
 import { ReviewDraftService } from './review-draft';
 
@@ -17,16 +25,26 @@ const empty: ParseResult = {
 
 describe('Log', () => {
   const parseText = vi.fn();
+  const transcribe = vi.fn();
+  const add = vi.fn();
 
   beforeEach(async () => {
     vi.useFakeTimers();
     parseText.mockReset();
+    transcribe.mockReset();
+    add.mockReset().mockResolvedValue([]);
     await TestBed.configureTestingModule({
       imports: [Log],
       providers: [
         provideRouter([]),
-        { provide: LogService, useValue: { parseText } },
-        { provide: DiaryService, useValue: { add: vi.fn() } },
+        { provide: LogService, useValue: { parseText, transcribe } },
+        { provide: DiaryService, useValue: { add } },
+        {
+          provide: ProfileService,
+          useValue: {
+            profile: signal({ kcalTarget: null, proteinGTarget: null, autoSendTranscript: false }),
+          },
+        },
         { provide: FoodService, useValue: { detail: vi.fn() } },
       ],
     }).compileComponents();
@@ -52,7 +70,7 @@ describe('Log', () => {
     return { fixture, el, type, submit };
   }
 
-  it('has four tabs where only "Skriv" works', async () => {
+  it('has four tabs where "Tal" and "Skriv" work', async () => {
     const { el } = await render();
     const tabs = [...el.querySelectorAll('[role=tab]')];
     expect(tabs.map((t) => t.querySelector('span')?.textContent?.trim())).toEqual([
@@ -61,8 +79,15 @@ describe('Log', () => {
       da.log.tabs.photoVoice,
       da.log.tabs.text,
     ]);
-    expect(tabs.filter((t) => t.getAttribute('aria-disabled') === 'true')).toHaveLength(3);
-    expect(tabs[0]?.textContent).toContain(da.log.comingSoon);
+    expect(tabs.map((t) => t.getAttribute('aria-disabled'))).toEqual([
+      'false',
+      'true',
+      'true',
+      'false',
+    ]);
+    expect(tabs[0]?.textContent).not.toContain(da.log.comingSoon);
+    expect(tabs[1]?.textContent).toContain(da.log.comingSoon);
+    expect(tabs[2]?.textContent).toContain(da.log.comingSoon);
     expect(tabs[3]?.getAttribute('aria-selected')).toBe('true');
     expect(el.querySelector('textarea')?.getAttribute('placeholder')).toBe(da.log.textPlaceholder);
   });
@@ -196,5 +221,144 @@ describe('Log', () => {
     const fresh = await render();
     expect(fresh.el.querySelector('textarea')).not.toBeNull();
     expect(drafts.draft()).toBeNull();
+  });
+
+  describe('voice tab', () => {
+    const AI_ID = '66666666-6666-4666-8666-666666666666';
+    const FOOD = '77777777-7777-4777-8777-777777777777';
+    const macros = { kcal: 200, protein: 6, carbs: 40, fat: 2 };
+    const oneItem: ParseResult = {
+      aiRequestId: AI_ID,
+      skipped: [],
+      items: [
+        {
+          aiName: 'rugbrød',
+          quantity: { grams: 90 },
+          aiConfidence: 'high',
+          needsReview: false,
+          alternatives: [],
+          match: {
+            foodId: FOOD,
+            name: 'Rugbrød',
+            source: 'fcdb',
+            score: 0.9,
+            per100g: macros,
+            computed: macros,
+          },
+        },
+      ],
+    };
+    let stream: FakeStream;
+
+    beforeEach(() => {
+      FakeMediaRecorder.reset();
+      stream = new FakeStream();
+      vi.stubGlobal('MediaRecorder', FakeMediaRecorder);
+      vi.stubGlobal('AudioContext', FakeAudioContext);
+      vi.stubGlobal('isSecureContext', true);
+      setMediaDevices(() => Promise.resolve(stream));
+    });
+    afterEach(() => {
+      vi.unstubAllGlobals();
+      setMediaDevices(undefined);
+    });
+
+    async function openVoice() {
+      const r = await render();
+      const tabs = [...r.el.querySelectorAll<HTMLElement>('[role=tab]')];
+      tabs[0]!.click();
+      r.fixture.detectChanges();
+      return { ...r, tabs };
+    }
+
+    it('selects "Tal" and shows its panel; photo tabs stay inert', async () => {
+      const { el, fixture, tabs } = await openVoice();
+      expect(tabs[0]?.getAttribute('aria-selected')).toBe('true');
+      expect(tabs.map((t) => t.getAttribute('tabindex'))).toEqual(['0', '-1', '-1', '-1']);
+      expect(tabs[0]?.getAttribute('aria-controls')).toBe('panel-voice');
+      expect(el.querySelector('#panel-voice')?.getAttribute('aria-labelledby')).toBe('tab-voice');
+      expect(el.querySelector('#panel-text')).toBeNull();
+      tabs[1]!.click();
+      fixture.detectChanges();
+      expect(tabs[0]?.getAttribute('aria-selected')).toBe('true');
+    });
+
+    it('"Skriv i stedet" switches to the text tab and focuses the textarea', async () => {
+      vi.stubGlobal('MediaRecorder', undefined);
+      const { el, fixture } = await openVoice();
+      (el.querySelector('[data-testid=record]') as HTMLButtonElement).click();
+      await vi.advanceTimersByTimeAsync(0);
+      fixture.detectChanges();
+      const write = [...el.querySelectorAll('button')].find(
+        (b) => b.textContent?.trim() === da.log.voice.writeInstead,
+      )!;
+      write.click();
+      fixture.detectChanges();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(el.querySelector('#panel-text')).not.toBeNull();
+      expect(document.activeElement).toBe(el.querySelector('#log-text'));
+    });
+
+    it('voice → review: focus on the heading and saved with logSource voice', async () => {
+      transcribe.mockResolvedValue({ transcript: 'to rugbrød', aiRequestId: AI_ID });
+      parseText.mockResolvedValue(oneItem);
+      const { el, fixture } = await openVoice();
+      const record = () => el.querySelector('[data-testid=record]') as HTMLButtonElement;
+      record().click();
+      await vi.advanceTimersByTimeAsync(1000);
+      fixture.detectChanges();
+      record().click();
+      await vi.advanceTimersByTimeAsync(0);
+      fixture.detectChanges();
+      expect(transcribe).toHaveBeenCalledWith(expect.any(Blob), 'optagelse.webm');
+      await vi.advanceTimersByTimeAsync(0);
+      fixture.detectChanges();
+      const find = [...el.querySelectorAll('button')].find(
+        (b) => b.textContent?.trim() === da.log.voice.find,
+      )!;
+      find.click();
+      await vi.runAllTimersAsync();
+      fixture.detectChanges();
+      expect(parseText).toHaveBeenCalledWith(
+        expect.objectContaining({ text: 'to rugbrød', aiRequestId: AI_ID, meal: 'dinner' }),
+      );
+      const h1 = el.querySelector('h1')!;
+      expect(h1.textContent?.trim()).toBe(da.review.title);
+      expect(document.activeElement).toBe(h1);
+
+      const save = [...el.querySelectorAll('button')].find(
+        (b) => b.textContent?.trim() === da.review.save,
+      )!;
+      save.click();
+      await vi.runAllTimersAsync();
+      expect(add).toHaveBeenCalledWith(
+        expect.objectContaining({
+          aiRequestId: AI_ID,
+          items: [expect.objectContaining({ foodId: FOOD, logSource: 'voice' })],
+        }),
+      );
+    });
+
+    it('back from pick mode with a voice review keeps logSource voice and the voice tab', async () => {
+      const drafts = TestBed.inject(ReviewDraftService);
+      drafts.stash({
+        result: empty,
+        logSource: 'voice',
+        date: '2026-11-26',
+        meal: 'dinner',
+        rows: [],
+        nextKey: 0,
+      });
+      drafts.cancelPick();
+      const { el, fixture } = await render();
+      const retry = [...el.querySelectorAll('button')].find(
+        (b) => b.textContent?.trim() === da.review.tryAgain,
+      )!;
+      retry.click();
+      fixture.detectChanges();
+      await vi.advanceTimersByTimeAsync(10);
+      expect(el.querySelector('#panel-voice')).not.toBeNull();
+      expect(document.activeElement).toBe(el.querySelector('[data-testid=record]'));
+    });
   });
 });

@@ -1,5 +1,8 @@
 import { Injectable, signal } from '@angular/core';
 import type { FoodCandidate, Meal, ParseResult, PortionUnit } from '@mundfuld/shared';
+
+/** How the review's items were logged; saved as diary_entries.log_source. */
+export type AiLogSource = 'text' | 'voice';
 import type { Amount } from '../../shared/ui/amount-picker';
 
 /** One line on the review screen. */
@@ -19,6 +22,8 @@ export type PickTarget = number | 'new';
 
 export type ReviewDraft = {
   result: ParseResult;
+  /** Missing in drafts from before M5 = 'text'. */
+  logSource?: AiLogSource;
   date: string;
   meal: Meal;
   rows: ReviewRow[];
