@@ -1,7 +1,7 @@
 # Mundfuld
 
 Danish calorie and nutrition tracker: log a meal with a photo, your voice, or both.
-The AI recognises foods and amounts; nutrition values always come from Frida (DTU) and Open Food Facts, never from the model.
+The AI recognises foods and amounts; nutrition values always come from FCDB (DTU) and Open Food Facts, never from the model.
 
 > Work in progress. The full specification is in [SPEC.md](SPEC.md); the portfolio README is written in milestone M10.
 

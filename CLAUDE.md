@@ -1,8 +1,9 @@
 # CLAUDE.md – Mundfuld
 
-Dansk kalorieapp: log mad med billede, tale eller begge dele. AI genkender mad og mængder; næringsværdier kommer altid fra Frida (DTU) og Open Food Facts.
+Dansk kalorieapp: log mad med billede, tale eller begge dele. AI genkender mad og mængder; næringsværdier kommer altid fra FCDB (DTU) og Open Food Facts.
 
 **Læs `SPEC.md` før du gør noget.** Den er den fulde specifikation.
+**`data/info-about-FCDB-and-OFF.md` går forud for SPEC.md** for alt om FCDB (tidligere "Frida") og Open Food Facts.
 Læs også `C:\Users\kmia\Documents\Kristian\DEV-SETUP.md` (værktøjer, logins, Windows-faldgruber).
 
 ## Stack
@@ -15,7 +16,8 @@ Angular 22 (apps/web) · Express 5 + TypeScript (apps/api) · Neon Postgres (Fra
 - Svar til Kristian på dansk. UI-tekster og fejlbeskeder til brugeren på dansk (samlet i `apps/web/src/app/shared/i18n/da.ts`). Kode, kommentarer, commits, README og fejlkoder på engelsk.
 - TypeScript strict. Tests skrives sammen med koden.
 - `@mundfuld/shared` peger på TS-kilden i dev (`--conditions=@mundfuld/source`), tests (vitest-alias) og web (tsconfig paths). På Vercel bygges den til `dist/` i `installCommand`, fordi Vercel-funktionen ikke kan importere `.ts` fra en pakke.
-- Deploy: Vercel-projektet `mundfuld` er koblet til GitHub; push til `main` = produktion. Live: https://mundfuld-eta.vercel.app
+- Deploy: Vercel-projektet `mundfuld` er koblet til GitHub; push til `main` = produktion. Live: https://www.mundfuld.app (`mundfuld.app` → 308 → www).
+- Automatiske tests må aldrig kalde OFF, Claude eller ElevenLabs – brug mocks/fixtures.
 - Shared-koden importerer `import * as z from 'zod/mini'` – aldrig `zod` (bundle-størrelse; ESLint håndhæver det).
 - Vercel Functions: maks 4,5 MB request body → komprimér billeder/lyd i browseren.
 - Ingen hemmeligheder i git. Hold `.env.example` opdateret. Lokale hemmeligheder i `.env` i roden.
@@ -28,5 +30,5 @@ Angular 22 (apps/web) · Express 5 + TypeScript (apps/api) · Neon Postgres (Fra
 - `npm run lint` · `npm run typecheck` · `npm run format`
 - `npm run build` – byg web (det Vercel kører)
 - `npm run db:migrate` – kør migrationer (M1)
-- `npm run import:frida` – importér Frida fra `data/` (M1)
+- `npm run import:fcdb` – importér FCDB fra `data/` (M1)
 - `npm run evals` – kør AI-evals (koster API-kald) (M4)

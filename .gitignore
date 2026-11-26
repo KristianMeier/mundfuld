@@ -10,10 +10,13 @@ coverage/
 .env.*
 !.env.example
 
-# Raw Frida download and other local data
+# Data: the FCDB dataset is CC BY 4.0 and committed (see data/README.md).
+# DTU's PDF documentation is copyrighted and must not be committed; the .ods duplicates the .xlsx.
 data/*
-!data/.gitkeep
+!data/README.md
+!data/FCDB_*_Dataset.xlsx
 !data/synonyms.da.csv
+!data/info-about-FCDB-and-OFF.md
 
 # Eval runs
 evals/results/*.json
