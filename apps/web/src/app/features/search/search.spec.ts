@@ -9,6 +9,7 @@ import {
 import { BarcodeService } from '../../core/api/barcode.service';
 import { DiaryService, FoodService } from '../../core/api/diary.service';
 import { SavedMealsService } from '../../core/api/saved-meals.service';
+import { localDateString } from '../../shared/format/date';
 import { da } from '../../shared/i18n/da';
 import { ReviewDraftService } from '../log/review-draft';
 import { SEARCH_DEBOUNCE_MS, Search } from './search';
@@ -254,8 +255,10 @@ describe('Search', () => {
       button.click();
       await settle();
       expect(saved.log).toHaveBeenCalledWith(meal.id, '2026-11-26', 'lunch');
+      // The diary drops ?dato when it is today, so the expectation depends on the clock.
+      const isToday = localDateString() === '2026-11-26';
       expect(TestBed.inject(Router).navigate).toHaveBeenCalledWith(['/'], {
-        queryParams: { dato: '2026-11-26' },
+        queryParams: isToday ? {} : { dato: '2026-11-26' },
       });
     });
 
