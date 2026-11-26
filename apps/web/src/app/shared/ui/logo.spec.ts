@@ -20,21 +20,24 @@ describe('Logo and ThemeSwitcher', () => {
     return { fixture, img };
   }
 
-  it('shows the light logo in light system mode', () => {
+  it('with System, lets the browser pick the variant via <picture> (follows live OS changes)', () => {
     fakeColorScheme(false);
-    const { img } = renderLogo();
+    const { fixture, img } = renderLogo();
+    const source = (fixture.nativeElement as HTMLElement).querySelector('picture source')!;
+    expect(source.getAttribute('srcset')).toBe('logo-dark.png');
+    expect(source.getAttribute('media')).toBe('(prefers-color-scheme: dark)');
     expect(img().getAttribute('src')).toBe('logo-light.png');
     expect(img().alt).toBe('Mundfuld.app');
     expect(img().style.height).toBe('48px');
   });
 
-  it('shows the dark logo in dark system mode and follows changes', () => {
-    const scheme = fakeColorScheme(true);
+  it('uses the dark variant directly for an explicit Mørk choice', () => {
+    fakeColorScheme(false);
     const { fixture, img } = renderLogo();
-    expect(img().getAttribute('src')).toBe('logo-dark.png');
-    scheme.flip(false);
+    TestBed.inject(ThemeService).set('dark');
     fixture.detectChanges();
-    expect(img().getAttribute('src')).toBe('logo-light.png');
+    expect((fixture.nativeElement as HTMLElement).querySelector('picture')).toBeNull();
+    expect(img().getAttribute('src')).toBe('logo-dark.png');
   });
 
   it('follows an explicit choice over the system setting', () => {
