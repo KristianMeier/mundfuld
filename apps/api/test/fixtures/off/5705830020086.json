@@ -1,0 +1,24 @@
+{
+  "code": "5705830020086",
+  "status": 1,
+  "status_verbose": "product found",
+  "product": {
+    "code": "5705830020086",
+    "product_name": "Økologisk Jordbær Marmelade",
+    "product_name_da": "Økologisk Jordbær Marmelade",
+    "brands": "REMA 1000",
+    "serving_size": "100 g",
+    "serving_quantity": 100,
+    "serving_quantity_unit": "g",
+    "countries": "Denmark",
+    "nutriments": {
+      "energy-kcal_100g": 190,
+      "proteins_100g": 1.4,
+      "carbohydrates_100g": 45,
+      "fat_100g": 0,
+      "fiber_100g": 1.3,
+      "sugars_100g": 42,
+      "salt_100g": 0.000075
+    }
+  }
+}

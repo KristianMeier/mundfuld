@@ -20,6 +20,7 @@ import {
   hasCompleteNutrition,
   nutritionForGrams,
 } from '@mundfuld/shared';
+import { BarcodeService } from '../../core/api/barcode.service';
 import { DiaryService, FoodService, apiErrorMessage } from '../../core/api/diary.service';
 import { isValidDateString, localDateString } from '../../shared/format/date';
 import { DaNumberPipe } from '../../shared/format/number';
@@ -167,6 +168,51 @@ export const SEARCH_DEBOUNCE_MS = 250;
               }
             }
           </ul>
+          <!-- Open Food Facts only on a button press, never while typing (OFF rules, F6). -->
+          @if (offResults(); as off) {
+            <section aria-labelledby="off-title" data-testid="off-results">
+              <h2 id="off-title" class="label">{{ t.search.offResults }}</h2>
+              <ul class="card divide-y divide-[var(--color-line)] p-0">
+                @for (item of off; track item.id) {
+                  <li>
+                    <button
+                      type="button"
+                      class="flex min-h-14 w-full items-center justify-between gap-3 px-4 py-2 text-left hover:bg-[var(--color-line)]/30"
+                      (click)="choose(item)"
+                    >
+                      <span>
+                        <span class="block">{{ item.name }}</span>
+                        <span class="muted block text-xs">
+                          {{ item.brand ? item.brand + ' · ' : '' }}{{ sourceLabel(item.source) }}
+                          @if (!complete(item)) {
+                            · {{ t.search.incomplete }}
+                          }
+                        </span>
+                      </span>
+                      <span class="shrink-0 text-right text-sm"
+                        >{{ item.per100g.kcal | daNumber }} kcal<span class="muted block text-xs">{{
+                          t.search.per100
+                        }}</span></span
+                      >
+                    </button>
+                  </li>
+                } @empty {
+                  <li class="muted px-4 py-3">{{ t.search.offNone }}</li>
+                }
+              </ul>
+              <p class="muted mt-1 text-xs">{{ t.search.offAttribution }}</p>
+            </section>
+          } @else if (query().trim().length >= 2 && !searching()) {
+            <button
+              type="button"
+              class="btn-secondary w-full"
+              [disabled]="offSearching()"
+              (click)="searchOff()"
+              data-testid="off-search"
+            >
+              {{ offSearching() ? t.search.offSearching : t.search.offSearch }}
+            </button>
+          }
         } @else {
           @if (favorites().length) {
             <section aria-labelledby="fav-title">
@@ -236,6 +282,9 @@ export class Search {
   protected readonly amount = signal<Amount | null>(null);
   protected readonly busy = signal(false);
   protected readonly error = signal<string | null>(null);
+  protected readonly offResults = signal<FoodSummary[] | null>(null);
+  protected readonly offSearching = signal(false);
+  private readonly barcodes = inject(BarcodeService);
 
   private readonly date = computed(() => {
     const d = this.dato();
@@ -280,8 +329,25 @@ export class Search {
     }
   }
 
+  /** "Søg også i Open Food Facts": one request per press; results are cached on the server. */
+  protected async searchOff(): Promise<void> {
+    const q = this.query().trim();
+    if (q.length < 2 || this.offSearching()) return;
+    this.offSearching.set(true);
+    this.error.set(null);
+    try {
+      const items = await this.barcodes.searchOff(q);
+      if (this.query().trim() === q) this.offResults.set(items);
+    } catch (err) {
+      this.error.set(apiErrorMessage(err));
+    } finally {
+      this.offSearching.set(false);
+    }
+  }
+
   protected onQuery(q: string): void {
     this.query.set(q);
+    this.offResults.set(null);
     clearTimeout(this.timer);
     if (!q.trim()) {
       this.results.set([]);

@@ -1,0 +1,21 @@
+{
+  "code": "5766632527906",
+  "status": 1,
+  "status_verbose": "product found",
+  "product": {
+    "code": "5766632527906",
+    "product_name": "Rønbjerg Is",
+    "product_name_da": "Rønbjerg Is",
+    "brands": "Bærstang",
+    "serving_size": "100 g",
+    "serving_quantity": 100,
+    "serving_quantity_unit": "g",
+    "countries": "Denmark",
+    "nutriments": {
+      "energy-kcal_100g": 116,
+      "proteins_100g": 2,
+      "carbohydrates_100g": 20,
+      "fat_100g": 2.9
+    }
+  }
+}

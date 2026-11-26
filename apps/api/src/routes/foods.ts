@@ -1,5 +1,11 @@
-import { Router } from 'express';
-import { type FoodSearchResponse, FoodSearchQuery, apiError } from '@mundfuld/shared';
+import { type Response, Router } from 'express';
+import {
+  type FoodSearchResponse,
+  FoodSearchQuery,
+  OffSearchQuery,
+  apiError,
+  normalizeBarcode,
+} from '@mundfuld/shared';
 import * as z from 'zod/mini';
 import { userIdOf } from '../middleware/require-auth.js';
 import {
@@ -10,13 +16,63 @@ import {
   removeFavorite,
 } from '../services/diary.js';
 import { type AppDb, searchFoods } from '../services/food-search.js';
+import { type OffClient, OffError } from '../services/off.js';
+import { lookupBarcode, searchOff } from '../services/off-cache.js';
 import { handleDiaryError } from './diary.js';
+
+/** OFF_BUSY (our bucket, or OFF said 429/503) → 503; OFF down/timeout → 502. No retries. */
+function handleOffError(res: Response, err: unknown): void {
+  if (err instanceof OffError) {
+    if (err.code === 'OFF_BUSY') res.setHeader('Retry-After', '30');
+    res.status(err.code === 'OFF_BUSY' ? 503 : 502).json(apiError(err.code, err.message));
+    return;
+  }
+  throw err;
+}
 
 const Uuid = z.string().check(z.uuid());
 
 /** Mounted behind requireAuth at /api/foods. */
-export function foodsRouter(getDb: () => AppDb): Router {
+export function foodsRouter(getDb: () => AppDb, getOff: () => OffClient): Router {
   const router = Router();
+
+  /** "Søg også i Open Food Facts" – only on a button press, never live (OFF: 10 searches/min/IP). */
+  router.get('/search/off', async (req, res) => {
+    const parsed = OffSearchQuery.safeParse(req.query);
+    if (!parsed.success) {
+      res
+        .status(400)
+        .json(apiError('BAD_REQUEST', 'Skriv mindst 2 tegn for at søge i Open Food Facts.'));
+      return;
+    }
+    try {
+      const body: FoodSearchResponse = { items: await searchOff(getDb(), getOff(), parsed.data.q) };
+      res.json(body);
+    } catch (err) {
+      handleOffError(res, err);
+    }
+  });
+
+  /** Barcode lookup (F7): cache in foods first, then Open Food Facts. */
+  router.get('/barcode/:ean', async (req, res) => {
+    const code = normalizeBarcode(req.params.ean);
+    if (!code) {
+      res
+        .status(400)
+        .json(apiError('INVALID_BARCODE', 'Stregkoden er ikke gyldig. Tjek tallene og prøv igen.'));
+      return;
+    }
+    try {
+      const product = await lookupBarcode(getDb(), getOff(), userIdOf(res.locals), code);
+      if (!product) {
+        res.status(404).json(apiError('NOT_FOUND', 'Produktet findes ikke i Open Food Facts.'));
+        return;
+      }
+      res.json(product);
+    } catch (err) {
+      handleOffError(res, err);
+    }
+  });
 
   router.get('/search', async (req, res) => {
     const parsed = FoodSearchQuery.safeParse(req.query);

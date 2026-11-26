@@ -7,3 +7,4 @@ export * from './diary.js';
 export * from './parse.js';
 export * from './history.js';
 export * from './me.js';
+export * from './barcode.js';

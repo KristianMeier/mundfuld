@@ -1,0 +1,23 @@
+{
+  "code": "5705830616371",
+  "status": 1,
+  "status_verbose": "product found",
+  "product": {
+    "code": "5705830616371",
+    "product_name": "Mild Skiveost",
+    "brands": "REMA 1000",
+    "serving_size": "23 g",
+    "serving_quantity": 23,
+    "serving_quantity_unit": "g",
+    "countries": "Denmark",
+    "nutriments": {
+      "energy-kcal_100g": 260,
+      "energy-kj_100g": 1076.5,
+      "proteins_100g": 28,
+      "carbohydrates_100g": 0.5,
+      "fat_100g": 16,
+      "fiber_100g": 0,
+      "sugars_100g": 0.5
+    }
+  }
+}

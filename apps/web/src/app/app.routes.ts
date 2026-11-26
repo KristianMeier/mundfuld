@@ -22,6 +22,12 @@ export const routes: Routes = [
     loadComponent: () => import('./features/log/log').then((m) => m.Log),
   },
   {
+    path: 'barcode',
+    canActivate: [authGuard, onboardedGuard],
+    title: 'Scan stregkode – Mundfuld.app',
+    loadComponent: () => import('./features/barcode/barcode').then((m) => m.Barcode),
+  },
+  {
     path: 'goals',
     canActivate: [authGuard, onboardedGuard],
     title: 'Mål – Mundfuld.app',

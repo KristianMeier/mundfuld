@@ -67,6 +67,16 @@ Angular 22 (apps/web) · Express 5 + TypeScript (apps/api) · Neon Postgres (Fra
 - Evals: `npm run evals -- --mode=photo,photo_voice` → `evals/results/<dato>-photo.md` (rigtig Claude + rigtig Scribe; billeder fra `pictures-and-voice/`, 210259 beskåret med `evals/png-crop.ts`). Kørt 26. nov.: photo_voice recall 100 %, photo 96–100 % (se filen).
 - **Skal testes af Kristian:** kamera (`capture`) og galleri på iPhone/Safari og Android/Chrome, HEIC → JPEG, orientering af portrætbilleder.
 
+## Stregkode og Open Food Facts (M7)
+- Beslutninger: `docs/decisions/M7.md`.
+- `services/off.ts`: `createOffClient({ baseUrl, userAgent, fetch?, searchUrl?, timeoutMs?, lookupsPerMin?, searchesPerMin? })`, injiceres som `AppDeps.off` (valgfri; default `offClientFromEnv()`). v2 `GET /api/v2/product/{kode}.json?fields=…`; ikke fundet = 404 eller `status: 0`. Basic auth `off:off` kun for `*.openfoodfacts.net`. 429/503 → `OFF_BUSY` + 60 s pause pr. instans; timeout 8 s → `OFF_UNAVAILABLE`. Token bucket i hukommelsen pr. instans (bevidst, se beslutning 3).
+- `services/off-cache.ts`: cache i `foods` (`source='off'`, `source_id`=kode, `fetched_at`, `extra.quantity`), opdateres efter 30 dage, gammel cache vises hvis OFF fejler. OFF-portion/-pakke i gram → varespecifikke `portion_units` (`portion`, `pakke`); ml giver ingen enhed.
+- `GET /api/foods/barcode/:ean` → `BarcodeProduct` (`{ barcode, quantity, complete, food: FoodDetail }`), 400 `INVALID_BARCODE`, 404 "Produktet findes ikke i Open Food Facts.", 503 `OFF_BUSY`, 502 `OFF_UNAVAILABLE`. `normalizeBarcode()` i shared (EAN-13/EAN-8/UPC-A/UPC-E + tjekciffer; UPC → 13 cifre).
+- `GET /api/foods/search/off?q=` = "Søg også i Open Food Facts" (kun knaptryk): Search-a-licious med `countries:"en:denmark"`; hits caches i `foods`. Search-a-licious har ingen staging (`OFF_SEARCH_URL`, default search.openfoodfacts.org).
+- Web: `/barcode?dato=&maaltid=` (`features/barcode/`), "Stregkode"-knap i dagbogen, knap i søgningen. `BarcodeDetector`, ellers lazy `@zxing/browser` (egen chunk). Kamera først ved tryk; afvist → vejledning + manuel indtastning. Gem med `logSource: 'barcode'`.
+- Tests: `test/off.ts` (`fixtureOffClient`, `fixtureFetch`) svarer fra `test/fixtures/off/*.json` – aldrig netværk. `createTestApp({ off })` for egen fake.
+- Fixtures: `scripts/read-barcodes.ts` afkoder `pictures-and-voice/pictures-of-barcodes/*.JPG` (jpeg-js + @zxing/library) og slår op på staging (≤ 10/min; produktion kun for dem staging ikke kender). `lookups.json` husker opslag, så en ny kørsel ikke kalder OFF igen. Se `INDEX.md`.
+
 ## Auth og profil (M2)
 - Better Auth i `apps/api/src/auth.ts` (email + kodeord, min. 10 tegn, cookie `better-auth.session_token`, httpOnly, SameSite=Lax). Mountet på `/api/auth/*splat` før `express.json()`.
 - Sign-up kræver `healthDataConsent: true` og `isAdult: true` i body (hook) → tidsstempler på `users`.

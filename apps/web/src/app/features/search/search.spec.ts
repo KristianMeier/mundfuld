@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { type FoodDetail, type FoodSummary, nutritionForGrams } from '@mundfuld/shared';
+import { BarcodeService } from '../../core/api/barcode.service';
 import { DiaryService, FoodService } from '../../core/api/diary.service';
 import { da } from '../../shared/i18n/da';
 import { ReviewDraftService } from '../log/review-draft';
@@ -40,6 +41,7 @@ describe('Search', () => {
     setFavorite: vi.fn(),
   };
   const add = vi.fn();
+  const searchOff = vi.fn();
 
   beforeEach(async () => {
     vi.useFakeTimers();
@@ -48,12 +50,14 @@ describe('Search', () => {
     foods.recent.mockReset().mockResolvedValue([leverpostej]);
     foods.detail.mockReset().mockResolvedValue(detail);
     add.mockReset().mockResolvedValue([]);
+    searchOff.mockReset().mockResolvedValue([]);
     await TestBed.configureTestingModule({
       imports: [Search],
       providers: [
         provideRouter([]),
         { provide: FoodService, useValue: foods },
         { provide: DiaryService, useValue: { add } },
+        { provide: BarcodeService, useValue: { searchOff } },
       ],
     }).compileComponents();
     vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
@@ -168,5 +172,37 @@ describe('Search', () => {
     await settle();
     expect(foods.detail).not.toHaveBeenCalled();
     expect(el.querySelector('[role=alert]')?.textContent).toContain('ufuldstændige');
+  });
+
+  it('searches Open Food Facts only when the button is pressed', async () => {
+    const skyr: FoodSummary = {
+      ...leverpostej,
+      id: '22222222-2222-4222-8222-222222222222',
+      name: 'Bio-Skyr natur',
+      source: 'off',
+      brand: 'Bio Skyr Thise von Senns',
+    };
+    searchOff.mockResolvedValue([skyr]);
+    const { el, settle } = await setup();
+    const input = el.querySelector<HTMLInputElement>('#q')!;
+    input.value = 'skyr';
+    input.dispatchEvent(new Event('input'));
+    await settle();
+    expect(searchOff).not.toHaveBeenCalled();
+    const button = el.querySelector<HTMLButtonElement>('[data-testid=off-search]')!;
+    expect(button.textContent).toContain(da.search.offSearch);
+    button.click();
+    await settle();
+    expect(searchOff).toHaveBeenCalledExactlyOnceWith('skyr');
+    const off = el.querySelector('[data-testid=off-results]')!;
+    expect(off.textContent).toContain('Bio-Skyr natur');
+    expect(off.textContent).toContain(da.search.source.off);
+    expect(off.textContent).toContain(da.search.offAttribution);
+
+    input.value = 'skyr natur';
+    input.dispatchEvent(new Event('input'));
+    await settle();
+    expect(el.querySelector('[data-testid=off-results]')).toBeNull();
+    expect(searchOff).toHaveBeenCalledTimes(1);
   });
 });

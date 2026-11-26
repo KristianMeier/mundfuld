@@ -1,0 +1,19 @@
+{
+  "code": "7311041077153",
+  "status": 1,
+  "status_verbose": "product found",
+  "product": {
+    "code": "7311041077153",
+    "product_name": "Ristede Løg",
+    "brands": "First Price",
+    "countries": "Faroe Islands",
+    "nutriments": {
+      "energy-kcal_100g": 590,
+      "proteins_100g": 6,
+      "carbohydrates_100g": 40,
+      "fat_100g": 44,
+      "sugars_100g": 9,
+      "salt_100g": 1.2
+    }
+  }
+}

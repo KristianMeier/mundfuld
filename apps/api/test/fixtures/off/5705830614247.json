@@ -1,0 +1,23 @@
+{
+  "code": "5705830614247",
+  "status": 1,
+  "status_verbose": "product found",
+  "product": {
+    "code": "5705830614247",
+    "product_name": "Peanut Karamel Isbar",
+    "brands": "REMA 1000",
+    "serving_size": "44 g",
+    "serving_quantity": 44,
+    "serving_quantity_unit": "g",
+    "countries": "Denmark",
+    "nutriments": {
+      "energy-kcal_100g": 377,
+      "proteins_100g": 5.9,
+      "carbohydrates_100g": 36,
+      "fat_100g": 23,
+      "fiber_100g": 1.2,
+      "sugars_100g": 1.2,
+      "salt_100g": 0.345
+    }
+  }
+}

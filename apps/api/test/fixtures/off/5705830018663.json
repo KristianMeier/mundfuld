@@ -1,0 +1,24 @@
+{
+  "code": "5705830018663",
+  "status": 1,
+  "status_verbose": "product found",
+  "product": {
+    "code": "5705830018663",
+    "product_name": "Remoulade",
+    "product_name_da": "Remoulade",
+    "brands": "REMA 1000",
+    "serving_size": "15.7 g",
+    "serving_quantity": 15.7,
+    "serving_quantity_unit": "g",
+    "countries": "Denmark",
+    "nutriments": {
+      "energy-kcal_100g": 334,
+      "proteins_100g": 10,
+      "carbohydrates_100g": 14,
+      "fat_100g": 30,
+      "fiber_100g": 12,
+      "sugars_100g": 12,
+      "salt_100g": 0.58
+    }
+  }
+}
