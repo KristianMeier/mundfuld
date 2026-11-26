@@ -6,3 +6,4 @@ coverage
 package-lock.json
 SPEC.md
 CLAUDE.md
+data/info-about-FCDB-and-OFF.md
