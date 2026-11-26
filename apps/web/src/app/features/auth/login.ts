@@ -1,4 +1,4 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, inject, input, signal } from '@angular/core';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../core/auth/auth.service';
@@ -14,6 +14,12 @@ import { Logo } from '../../shared/ui/logo';
         <h1><app-logo [height]="48" /></h1>
         <p class="muted mt-1">{{ t.tagline }}</p>
       </header>
+
+      @if (slettet() === '1') {
+        <p class="card text-sm" role="status" data-testid="account-deleted">
+          {{ t.settings.deleted }}
+        </p>
+      }
 
       <form class="card flex flex-col gap-4" [formGroup]="form" (ngSubmit)="submit()" novalidate>
         <h2 class="text-xl font-semibold">{{ t.auth.loginTitle }}</h2>
@@ -66,6 +72,9 @@ import { Logo } from '../../shared/ui/logo';
 export class Login {
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
+
+  /** ?slettet=1 after account deletion (F11): shows a Danish confirmation. */
+  readonly slettet = input<string | undefined>();
 
   protected readonly t = da;
   protected readonly busy = signal(false);

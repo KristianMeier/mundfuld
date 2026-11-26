@@ -65,6 +65,12 @@ export class AuthService {
     }
   }
 
+  /** Forgets the session locally (the server already ended it, e.g. after account deletion). */
+  forgetSession(): void {
+    this._user.set(null);
+    this.loaded = Promise.resolve(null);
+  }
+
   private async call(url: string, body: unknown): Promise<void> {
     try {
       await firstValueFrom(this.http.post(url, body));

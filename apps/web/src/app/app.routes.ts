@@ -29,6 +29,24 @@ export const routes: Routes = [
     loadComponent: () => import('./features/goals/goals').then((m) => m.Goals),
   },
   {
+    path: 'historik',
+    canActivate: [authGuard, onboardedGuard],
+    title: 'Historik – Mundfuld.app',
+    loadComponent: () => import('./features/history/history').then((m) => m.History),
+  },
+  {
+    path: 'indstillinger',
+    canActivate: [authGuard, onboardedGuard],
+    title: 'Indstillinger – Mundfuld.app',
+    loadComponent: () => import('./features/settings/settings').then((m) => m.Settings),
+  },
+  {
+    // Public: the privacy text must be readable before sign-up. Placeholder until M9.
+    path: 'privatliv',
+    title: 'Privatliv – Mundfuld.app',
+    loadComponent: () => import('./features/privacy/privacy').then((m) => m.Privacy),
+  },
+  {
     path: 'onboarding',
     canActivate: [authGuard],
     title: 'Kom i gang – Mundfuld.app',

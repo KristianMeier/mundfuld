@@ -8,6 +8,8 @@ import { requireAuth } from './middleware/require-auth.js';
 import { diaryRouter } from './routes/diary.js';
 import { favoritesRouter, foodsRouter } from './routes/foods.js';
 import { healthRouter } from './routes/health.js';
+import { historyRouter } from './routes/history.js';
+import { meRouter } from './routes/me.js';
 import { logRouter } from './routes/log.js';
 import { profileRouter } from './routes/profile.js';
 import { type FoodParser, parserFromEnv } from './services/claude.js';
@@ -73,6 +75,8 @@ export function createApp(deps: AppDeps = defaultDeps()): Express {
   api.use('/foods', authed, foodsRouter(deps.db));
   api.use('/favorites', authed, favoritesRouter(deps.db));
   api.use('/diary', authed, diaryRouter(deps.db));
+  api.use('/history', authed, historyRouter(deps.db));
+  api.use('/me', authed, meRouter(deps.db, deps.auth));
   api.use(
     '/log',
     authed,

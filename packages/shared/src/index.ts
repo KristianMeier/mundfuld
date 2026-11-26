@@ -5,3 +5,5 @@ export * from './nutrition.js';
 export * from './profile.js';
 export * from './diary.js';
 export * from './parse.js';
+export * from './history.js';
+export * from './me.js';
