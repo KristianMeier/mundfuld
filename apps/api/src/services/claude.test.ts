@@ -179,6 +179,7 @@ describe('createClaudeParser', () => {
     const result = await createClaudeParser({ client, model: 'm' }).parse(textInput);
     expect(result.inputTokens).toBe(2 * (40 + 1200));
     expect(result.outputTokens).toBe(40);
+    expect(result.inputDetail).toEqual({ uncached: 80, cacheWrite: 1200, cacheRead: 1200 });
   });
 
   it('gives AI_BAD_OUTPUT after two invalid answers', async () => {

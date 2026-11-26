@@ -611,20 +611,20 @@ For hver AI-vare:
 
 Hver milepæl afsluttes med: tests grønne, kort status til brugeren, commit (`feat(mX): …`). Fortsæt derefter direkte til næste milepæl.
 
-| # | Milepæl | Indhold | Færdig når |
-|---|---|---|---|
-| M0 | Skelet | Monorepo, Angular + Express + shared, TypeScript strict, lint, Vitest, GitHub Actions, `/api/health`, `vercel.json` med rewrite til api-funktionen | Begge apps kører lokalt; health check svarer via frontend-proxy |
-| M1 | Database + FCDB | Drizzle-schema, migrationer, Neon-forbindelse, `import-fcdb.ts`, synonymer, portion_units seed, `/api/foods/search` | Søgning på "leverpostej" giver relevante FCDB-varer |
-| M2 | Auth + onboarding | Better Auth, samtykke, 18+, valgfrie mål | Ny bruger kan oprette konto og sætte (eller springe) mål |
-| M3 | Dagbog + manuel logning | F3, F6, F8 (seneste/favoritter/kopiér), næringsberegning | Man kan logge mad manuelt og se korrekte summer |
-| M4 | AI: tekst | `/api/log/parse` med tekst, Claude tool use, matching, review-skærm (F5), `ai_requests`, evals-setup. Byg `buildParseMessage` for alle tre input-typer fra start (afsnit 9.2.1), så M5/M6 kun tilføjer input. | "to rugbrød med leverpostej" → korrekt review-liste; evals kører |
-| M5 | AI: tale | Optagelse, Scribe, keyterms, transskription-redigering | Tale virker på mobil-Chrome og -Safari |
-| M6 | AI: billede + billede+tale | Komprimering i browser, vision-kald, kombineret input | Alle tre AI-input virker; body < 4,5 MB |
-| M7 | Stregkode | F7 + OFF-caching | Scan af en dansk vare viser næringsdata |
-| M8 | Historik, indstillinger | F10, F11 (eksport + slet) | Alle funktioner virker; slet konto fjerner alt |
-| M9 | Demo + polish | F12, seed-data, tomme tilstande, mørk tilstand, PWA, tilgængelighedstjek | Demo-knap virker på 10 sek. |
-| M10 | Deploy + README | Vercel-projekt (`fra1`), Neon via Marketplace, env vars, cron-jobs, README med skærmbilleder og eval-resultater | Live URL virker; README er færdig |
-| M11 | Apps til iOS og Android | Expo/React Native-app i `apps/mobile` mod samme API, EAS-builds, TestFlight + Google Play-test, butikstekster (afsnit 14.1) | Tekst, tale, billede og stregkode virker i en TestFlight-build og en Google Play-testbuild mod produktions-API'et; klar til at indsende til review |
+| # | Milepæl | Indhold | Færdig når | Status |
+|---|---|---|---|---|
+| M0 | Skelet | Monorepo, Angular + Express + shared, TypeScript strict, lint, Vitest, GitHub Actions, `/api/health`, `vercel.json` med rewrite til api-funktionen | Begge apps kører lokalt; health check svarer via frontend-proxy | ✅ 26. nov. 2026 |
+| M1 | Database + FCDB | Drizzle-schema, migrationer, Neon-forbindelse, `import-fcdb.ts`, synonymer, portion_units seed, `/api/foods/search` | Søgning på "leverpostej" giver relevante FCDB-varer | ✅ 26. nov. 2026 |
+| M2 | Auth + onboarding | Better Auth, samtykke, 18+, valgfrie mål | Ny bruger kan oprette konto og sætte (eller springe) mål | ✅ 26. nov. 2026 |
+| M3 | Dagbog + manuel logning | F3, F6, F8 (seneste/favoritter/kopiér), næringsberegning | Man kan logge mad manuelt og se korrekte summer | ✅ 26. nov. 2026 |
+| M4 | AI: tekst | `/api/log/parse` med tekst, Claude tool use, matching, review-skærm (F5), `ai_requests`, evals-setup. Byg `buildParseMessage` for alle tre input-typer fra start (afsnit 9.2.1), så M5/M6 kun tilføjer input. | "to rugbrød med leverpostej" → korrekt review-liste; evals kører | ✅ 26. nov. 2026 |
+| M5 | AI: tale | Optagelse, Scribe, keyterms, transskription-redigering | Tale virker på mobil-Chrome og -Safari | ✅ 26. nov. 2026 (mobil-Safari/-Chrome: Kristian tester) |
+| M6 | AI: billede + billede+tale | Komprimering i browser, vision-kald, kombineret input | Alle tre AI-input virker; body < 4,5 MB | ✅ 26. nov. 2026 (kamera/galleri på telefon: Kristian tester) |
+| M7 | Stregkode | F7 + OFF-caching | Scan af en dansk vare viser næringsdata | ✅ 26. nov. 2026 |
+| M8 | Historik, indstillinger | F10, F11 (eksport + slet) | Alle funktioner virker; slet konto fjerner alt | ✅ 26. nov. 2026 |
+| M9 | Demo + polish | F12, seed-data, tomme tilstande, mørk tilstand, PWA, tilgængelighedstjek | Demo-knap virker på 10 sek. | ✅ 27. nov. 2026 |
+| M10 | Deploy + README | Vercel-projekt (`fra1`), Neon via Marketplace, env vars, cron-jobs, README med skærmbilleder og eval-resultater | Live URL virker; README er færdig | ✅ 27. nov. 2026 (`docs/decisions/M10.md`) |
+| M11 | Apps til iOS og Android | Expo/React Native-app i `apps/mobile` mod samme API, EAS-builds, TestFlight + Google Play-test, butikstekster (afsnit 14.1) | Tekst, tale, billede og stregkode virker i en TestFlight-build og en Google Play-testbuild mod produktions-API'et; klar til at indsende til review | I gang: trin 1 (skelet) bygget 27. nov. 2026 – se 14.1 "Status" |
 
 ---
 
@@ -721,7 +721,7 @@ Bygges efter M10, når web-appen er live og gennemtestet. Erstatter punkt 5 i af
 
 ## 16. README (porteføljeversion) – skal indeholde
 
-1. Én sætning + GIF af "billede + tale → review → gemt".
+1. Én sætning + GIF af "billede + tale → review → gemt". *M10: statiske skærmbilleder (375 px, lys + mørk) i stedet for GIF – se `docs/decisions/M10.md`.*
 2. **Prøv demoen**-link.
 3. Problem og løsning (kort).
 4. Arkitekturdiagram (Mermaid) – flowet fra afsnit 6.1.

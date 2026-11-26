@@ -32,6 +32,11 @@ export type ParseCallResult = {
   model: string;
   inputTokens: number;
   outputTokens: number;
+  /**
+   * How `inputTokens` splits for billing (uncached / cache write / cache read). Only the evals
+   * use it, to compute the real cost; `ai_requests` stores the sum.
+   */
+  inputDetail?: { uncached: number; cacheWrite: number; cacheRead: number };
 };
 
 export type AiErrorCode = 'AI_TIMEOUT' | 'AI_FAILED' | 'AI_BAD_OUTPUT';
@@ -278,6 +283,7 @@ export function createClaudeParser(opts: {
     async parse(input) {
       const started = Date.now();
       const usage = { inputTokens: 0, outputTokens: 0 };
+      const inputDetail = { uncached: 0, cacheWrite: 0, cacheRead: 0 };
       for (let attempt = 0; attempt < 2; attempt++) {
         const remaining = timeoutMs - (Date.now() - started);
         let message: Anthropic.Message;
@@ -294,11 +300,14 @@ export function createClaudeParser(opts: {
         }
         usage.inputTokens += inputTokensOf(message.usage);
         usage.outputTokens += message.usage.output_tokens ?? 0;
+        inputDetail.uncached += message.usage.input_tokens ?? 0;
+        inputDetail.cacheWrite += message.usage.cache_creation_input_tokens ?? 0;
+        inputDetail.cacheRead += message.usage.cache_read_input_tokens ?? 0;
         if (message.stop_reason === 'refusal') {
           throw new AiError('AI_FAILED', 'Claude declined the request', usage);
         }
         const output = readParseOutput(message);
-        if (output) return { output, model: message.model ?? opts.model, ...usage };
+        if (output) return { output, model: message.model ?? opts.model, ...usage, inputDetail };
         if (timeoutMs - (Date.now() - started) < MIN_RETRY_MS) break;
       }
       throw new AiError('AI_BAD_OUTPUT', 'Claude returned invalid output twice', usage);

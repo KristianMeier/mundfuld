@@ -33,7 +33,7 @@ Angular 22 (apps/web) · Express 5 + TypeScript (apps/api) · Neon Postgres (Fra
 - `npm run db:migrate` – kør migrationer mod Neon (`DATABASE_URL_UNPOOLED` i `.env`)
 - `npm run import:fcdb` – importér FCDB + `data/synonyms.da.csv` + `data/portion-units.da.csv` (idempotent, ~1 min)
 - `npx tsx scripts/inspect-fcdb.ts` – vis arkene i FCDB-filen
-- `npm run evals` – kør AI-evals mod den rigtige model + Neon (koster API-kald; det gamle skøn "~1 kr. for 48 cases" var for lavt, fordi cache-tokens ikke blev talt – se næste resultatfil); skriver `evals/results/<dato>.md`. `npm run evals -- palaeg-01 varm-03` kører kun de cases og skriver intet.
+- `npm run evals -- --mode=text` – kør tekst-evals (68 cases) mod den rigtige model + Neon; skriver `evals/results/<dato>.md` (lokal dato) med tokens inkl. cache og pris (27. nov.: $0,17 for 68 cases). Uden `--mode` køres også billede-cases (koster mere, kræver Scribe). `npm run evals -- palaeg-01 varm-03` kører kun de cases og skriver intet.
 
 ## AI-logning (M4)
 - `POST /api/log/parse` (JSON `{ text, meal?, localTime }`) → `ParseResult`. Pipeline i `services/log-parse.ts`: reservér plads (`pending`-række) → `FoodParser` (Claude) → Zod → `matchParsedItems` (`services/food-match.ts`) → opdatér rækken (`ok`/`no_items`/`error` + tokens). Alle fejl efter reservationen sætter rækken til `error`. Varer med gram uden for 1–2000 kommer i `ParseResult.skipped` og vises som besked på review.
@@ -113,6 +113,14 @@ Angular 22 (apps/web) · Express 5 + TypeScript (apps/api) · Neon Postgres (Fra
 - `/privatliv` er en rigtig side (tekst i `da.privacy`); samtykketeksten nævner Anthropic og ElevenLabs og linker dertil. Ingen kontakt-email i repoet.
 - PWA-manifest `apps/web/public/manifest.webmanifest` (ingen service worker). Global `:focus-visible`. `src/app/a11y.spec.ts` kører axe-core på hovedskærmene (fejler på serious/critical).
 - `addEntries`/`copyMeal` spreder `created_at` med 1 ms pr. række, så rækkefølgen bevares.
+
+## Deploy og README (M10)
+- Beslutninger: `docs/decisions/M10.md`. Ingen migration.
+- README (engelsk, porteføljeversion) med skærmbilleder i `docs/screenshots/` (375 px, `<skærm>-light|dark.png`, hver < 200 KB; ingen GIF). Ret README, når eval-tal, grænser eller stack ændres – hver påstand skal være sand i repoet.
+- Evals 27. nov. (tekst, 68 cases): recall 100 %, precision 99 %, gram 98 %, FCDB-match 96 %, $0,17. Billede-evals: `evals/results/2026-11-26-photo.md`. `ParseCallResult.inputDetail` giver cache-opdelingen; prisen står i `PRICES` i `evals/run-evals.ts` (opdatér ved modelskift).
+- `vercel.json` "headers": nosniff, Referrer-Policy, X-Frame-Options DENY og Permissions-Policy (kamera/mikrofon kun self) på de statiske sider; hashede bundles caches 1 år (`immutable`). Ingen CSP på den statiske side endnu (inline-scripts) – API'et har helmets CSP.
+- Deploy-tjek: `vercel.cmd env ls production` (kun navne), `vercel.cmd crons ls`, og manuelt cron-kald med `CRON_SECRET` læst fra `.env` ind i en variabel (aldrig echo): `curl -H "Authorization: Bearer $CS" https://www.mundfuld.app/api/cron/demo-cleanup` → 200 + JSON.
+- Skærmbilleder tages mod produktion med demo-knappen; slet demo-brugeren bagefter med "Opret rigtig konto".
 
 ## Database og data
 - Én Neon-database (`mundfuld-db`, Frankfurt) deles af lokal udvikling og produktion.

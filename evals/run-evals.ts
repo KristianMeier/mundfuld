@@ -17,6 +17,7 @@ import { fileURLToPath } from 'node:url';
 import type { ParseItem } from '@mundfuld/shared';
 import { createDb } from '../apps/api/src/db/client.js';
 import {
+  AiError,
   type InputType,
   type ParseMessageInput,
   parserFromEnv,
@@ -71,6 +72,8 @@ type CaseResult = {
   ms: number;
   inputTokens: number;
   outputTokens: number;
+  /** inputTokens split for billing (uncached / cache write / cache read). */
+  inputDetail: { uncached: number; cacheWrite: number; cacheRead: number };
   /** photo_voice: what Scribe heard. */
   heard?: string;
   scribeSeconds?: number;
@@ -114,7 +117,14 @@ function itemText(i: ParseItem): string {
 function score(c: Case, items: ParseItem[]): { matched: ItemResult[]; extra: ParseItem[] } {
   const unused = [...items];
   const matched = c.expect.map((e) => {
-    const idx = unused.findIndex((i) => words(e).some((w) => itemText(i).includes(w)));
+    // Prefer an item that has the word as a whole word ("te" → "te, drikkeklar"), then fall back
+    // to a substring ("mælk" → "letmælk"). Substring-only matched "te" to "smør, saltet".
+    const whole = (i: ParseItem, w: string) =>
+      itemText(i)
+        .split(/[^\p{L}\p{N}]+/u)
+        .includes(w);
+    let idx = unused.findIndex((i) => words(e).some((w) => whole(i, w)));
+    if (idx < 0) idx = unused.findIndex((i) => words(e).some((w) => itemText(i).includes(w)));
     const item = idx >= 0 ? (unused.splice(idx, 1)[0] ?? null) : null;
     const gramsOk =
       !!item && item.quantity.grams >= e.grams[0] && item.quantity.grams <= e.grams[1];
@@ -129,6 +139,10 @@ function score(c: Case, items: ParseItem[]): { matched: ItemResult[]; extra: Par
   const allowed = (c.allow ?? []).map(normalizeName);
   const extra = unused.filter((i) => !allowed.some((a) => itemText(i).includes(a)));
   return { matched, extra };
+}
+
+function usageOf(err: unknown): { inputTokens: number; outputTokens: number } {
+  return err instanceof AiError ? err.usage : { inputTokens: 0, outputTokens: 0 };
 }
 
 async function runCase(
@@ -169,6 +183,7 @@ async function runCase(
       // Includes cached system-prompt tokens (inputTokensOf in services/claude.ts).
       inputTokens: r.inputTokens,
       outputTokens: r.outputTokens,
+      inputDetail: r.inputDetail ?? { uncached: r.inputTokens, cacheWrite: 0, cacheRead: 0 },
       ...(heard ? { heard: heard.text, scribeSeconds: heard.seconds ?? undefined } : {}),
       high: r.output.items.filter((i) => i.confidence === 'high').length,
     } satisfies CaseResult;
@@ -183,8 +198,10 @@ async function runCase(
           ? `${err.name}: ${(err as { code?: string }).code ?? err.message}`
           : String(err),
       ms: Date.now() - started,
-      inputTokens: 0,
-      outputTokens: 0,
+      // Failed calls still cost tokens; AiError only carries the sums, counted here as uncached.
+      inputTokens: usageOf(err).inputTokens,
+      outputTokens: usageOf(err).outputTokens,
+      inputDetail: { uncached: usageOf(err).inputTokens, cacheWrite: 0, cacheRead: 0 },
       ...(heard ? { heard: heard.text } : {}),
       high: 0,
     } satisfies CaseResult;
@@ -204,6 +221,33 @@ async function pool<T, R>(items: T[], size: number, fn: (t: T) => Promise<R>): P
   );
   return out;
 }
+
+/**
+ * USD per million tokens (Anthropic list prices, checked 2026-11-27). Cache writes (5 min TTL)
+ * cost 1.25 × input, cache reads 0.05 ×. Unknown model → no cost line.
+ */
+const PRICES: Record<
+  string,
+  { input: number; cacheWrite: number; cacheRead: number; output: number }
+> = {
+  'claude-sonnet-5-5': { input: 2, cacheWrite: 2.5, cacheRead: 0.1, output: 10 },
+};
+
+function costUsd(results: CaseResult[], model: string): number | null {
+  const p = PRICES[model];
+  if (!p) return null;
+  const sum = (f: (r: CaseResult) => number) => results.reduce((n, r) => n + f(r), 0);
+  return (
+    (sum((r) => r.inputDetail.uncached) * p.input +
+      sum((r) => r.inputDetail.cacheWrite) * p.cacheWrite +
+      sum((r) => r.inputDetail.cacheRead) * p.cacheRead +
+      sum((r) => r.outputTokens) * p.output) /
+    1_000_000
+  );
+}
+
+/** Today's date on this machine (YYYY-MM-DD) – a run just after midnight must not overwrite yesterday's file. */
+const localDate = () => new Date().toLocaleDateString('sv-SE');
 
 const pct = (a: number, b: number) => (b === 0 ? '–' : `${Math.round((a / b) * 100)} %`);
 const g = (n: number) => `${Math.round(n)} g`;
@@ -233,7 +277,7 @@ function report(results: CaseResult[], model: string): string {
   const inTok = results.reduce((n, r) => n + r.inputTokens, 0);
   const outTok = results.reduce((n, r) => n + r.outputTokens, 0);
   const lines: string[] = [];
-  lines.push(`# AI-evals ${new Date().toISOString().slice(0, 10)}`, '');
+  lines.push(`# AI-evals ${localDate()}`, '');
   const usedModes = [...new Set(results.map((r) => r.c.mode))];
   lines.push(
     `Model: \`${model}\` · ${s.cases} cases (mode: ${usedModes.join(', ')}) · pipeline: ${usedModes.includes('photo_voice') ? 'Scribe → ' : ''}parse → Zod → FCDB matching (same code as \`POST /api/log/parse\`).`,
@@ -250,7 +294,17 @@ function report(results: CaseResult[], model: string): string {
   lines.push(
     `| Latency (Claude + matching) | median ${ms[Math.floor(ms.length / 2)] ?? 0} ms, max ${ms.at(-1) ?? 0} ms |`,
   );
-  lines.push(`| Tokens | ${inTok} in (incl. cached prompt) / ${outTok} out |`);
+  const cacheW = results.reduce((n, r) => n + r.inputDetail.cacheWrite, 0);
+  const cacheR = results.reduce((n, r) => n + r.inputDetail.cacheRead, 0);
+  lines.push(
+    `| Tokens | ${inTok} in (incl. ${cacheW} cache write + ${cacheR} cache read) / ${outTok} out |`,
+  );
+  const cost = costUsd(results, model);
+  if (cost !== null) {
+    lines.push(
+      `| Claude cost (list prices) | $${cost.toFixed(3)} total · $${(cost / Math.max(results.length, 1)).toFixed(4)} per case |`,
+    );
+  }
   const scribe = results.reduce((n, r) => n + (r.scribeSeconds ?? 0), 0);
   if (scribe) lines.push(`| Scribe | ${scribe.toFixed(1)} s audio |`);
   const photoItems = results
@@ -350,12 +404,13 @@ const md = report(results, parser.model);
 if (only.length) console.log(md);
 else {
   // Photo-only runs get their own file so they don't overwrite the text results of the day.
+  // A text-only run is the day's main result file, same as a run without --mode.
   const suffix = modes?.every((m) => isPhoto(m as InputType))
     ? '-photo'
-    : modes
+    : modes && !(modes.length === 1 && modes[0] === 'text')
       ? `-${modes.join('-')}`
       : '';
-  const file = here(`./results/${new Date().toISOString().slice(0, 10)}${suffix}.md`);
+  const file = here(`./results/${localDate()}${suffix}.md`);
   mkdirSync(here('./results/'), { recursive: true });
   writeFileSync(file, md);
   console.log(md.split('\n## Per category')[0]);
