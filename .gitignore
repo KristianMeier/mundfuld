@@ -16,6 +16,7 @@ data/*
 !data/README.md
 !data/FCDB_*_Dataset.xlsx
 !data/synonyms.da.csv
+!data/portion-units.da.csv
 !data/info-about-FCDB-and-OFF.md
 
 # Eval runs

@@ -1,0 +1,43 @@
+# Hand-written synonyms: everyday Danish words -> the FCDB food we treat as the default.
+# Imported by `npm run import:fcdb`. food_id is the FCDB FoodID; fcdb_name must match FCDB exactly
+# (the import fails if FCDB renames a food, so this file never silently drifts).
+# Automatic synonyms (the part before the first comma) are added on top of these.
+synonym;food_id;fcdb_name
+rugbrød;1671;Rugbrød, fuldkorn, industrifremstillet
+franskbrød;861;Franskbrød
+toastbrød;701;Hvedebrød, toastbrød, fint, industrifremstillet
+æg;1664;Æg, høne, skrabehøns, rå
+hønseæg;1664;Æg, høne, skrabehøns, rå
+røræg;1668;Æg, høne, røræg, industrifremstillet
+kaffe;142;Kaffe, drikkeklar
+sort kaffe;142;Kaffe, drikkeklar
+te;115;Te, drikkeklar, uspec.
+vand;1860;Vand, postevand
+mælk;33;Letmælk, konventionel (ikke-økologisk)
+letmælk;33;Letmælk, konventionel (ikke-økologisk)
+sødmælk;6;Sødmælk, konventionel (ikke-økologisk)
+minimælk;1066;Minimælk, 0.5 % fedt
+skummetmælk;1049;Skummetmælk
+havremælk;1690;Havredrik, ikke beriget
+yoghurt;12;Yoghurt naturel, sødmælk
+smør;1052;Smør, saltet
+smørbar;986;Smørbart blandingsprodukt, 80% fedt
+ost;148;Ost, fast, 45+, alle typer
+skiveost;148;Ost, fast, 45+, alle typer
+havregryn;59;Havregryn, uspec.
+müsli;396;Müsli, uspec.
+kartofler;801;Kartoffel, kogt
+kogte kartofler;801;Kartoffel, kogt
+pasta;1296;Pasta, kogt
+ris;1973;Ris, kogte
+kylling;795;Kylling, kød, rå
+kyllingebryst;795;Kylling, kød, rå
+øl;1905;Pilsner, almindelig, 4-5 % vol.
+cola;1889;Sodavand, tilsat sukker
+sodavand;1889;Sodavand, tilsat sukker
+light sodavand;1890;Sodavand, tilsat kunstig sødestof
+chips;839;Kartoffel, chips (franske kartofler)
+chokolade;675;Chokolade, fløde
+mørk chokolade;1022;Chokolade, mørk
+ketchup;1262;Tomatketchup
+mayo;1964;Mayonnaise

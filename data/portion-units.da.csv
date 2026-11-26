@@ -1,0 +1,19 @@
+# Danish household units (SPEC.md 7 and 9.4). Imported by `npm run import:fcdb`.
+# Empty food_id = generic unit for any food. Food-specific rows win over generic ones.
+# Gram values are the standard amounts from SPEC.md 9.2 (portion sizes, not nutrition data).
+unit;grams;food_id;fcdb_name
+spsk;15;;
+tsk;5;;
+kop;250;;
+glas;200;;
+skive;45;1671;Rugbrød, fuldkorn, industrifremstillet
+skive;45;1670;Rugbrød, mørkt, industrifremstillet
+skive;45;413;Rugbrød, lyst
+skive;45;1673;Rugbrød, kun groft rugmel, detailbageri
+skive;45;379;Rugbrød, fuldkorn, importeret
+skive;30;861;Franskbrød
+skive;30;786;Grovfranskbrød
+stk;60;1662;Æg, høne, burhøns, rå
+stk;60;1663;Æg, høne, frilands høns, rå
+stk;60;1664;Æg, høne, skrabehøns, rå
+stk;60;1665;Æg, høne, økologisk drift, rå

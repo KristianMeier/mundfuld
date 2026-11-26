@@ -29,6 +29,16 @@ Angular 22 (apps/web) · Express 5 + TypeScript (apps/api) · Neon Postgres (Fra
 - `npm test` – alle tests (shared, api, web)
 - `npm run lint` · `npm run typecheck` · `npm run format`
 - `npm run build` – byg web (det Vercel kører)
-- `npm run db:migrate` – kør migrationer (M1)
-- `npm run import:fcdb` – importér FCDB fra `data/` (M1)
+- `npm run db:generate` – lav migration ud fra `apps/api/src/db/schema.ts` (navngiv filen bagefter + `meta/_journal.json`)
+- `npm run db:migrate` – kør migrationer mod Neon (`DATABASE_URL_UNPOOLED` i `.env`)
+- `npm run import:fcdb` – importér FCDB + `data/synonyms.da.csv` + `data/portion-units.da.csv` (idempotent, ~1 min)
+- `npx tsx scripts/inspect-fcdb.ts` – vis arkene i FCDB-filen
 - `npm run evals` – kør AI-evals (koster API-kald) (M4)
+
+## Database og data
+- Én Neon-database (`mundfuld-db`, Frankfurt) deles af lokal udvikling og produktion.
+- FCDB-felter = deklarationskolonnerne (kcal 359, protein 317, kulhydrat 318, fedt 141, fibre 168, sukker 245, salt 327); resten i `foods.extra`. Godkendt af Kristian.
+- Søgning: `f_unaccent(lower(...))` + pg_trgm (`apps/api/src/services/food-search.ts`). Håndskrevne synonymer vælger standardvaren for et ord og fjerner automatiske synonymer for samme ord.
+- Tests bruger PGlite med de rigtige migrationer og `apps/api/test/fixtures/fcdb-sample.json` (rigtige FCDB-rækker – opfind ikke værdier).
+- FCDB mangler almindelige frikadeller (svin/kalv) og brun sovs – relevant for AI-matching i M4.
+- Test søgning med dansk tegn fra Git Bash: brug `%C3%A6` (æ), `%C3%B8` (ø), `%C3%A5` (å) i URL'en; Windows-curl ødelægger æøå i argumenter.
