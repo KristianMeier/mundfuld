@@ -1,4 +1,13 @@
-import { Component, type OnInit, computed, inject, input, output, signal } from '@angular/core';
+import {
+  Component,
+  ElementRef,
+  type OnInit,
+  computed,
+  inject,
+  input,
+  output,
+  signal,
+} from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import {
@@ -7,7 +16,7 @@ import {
   type Meal,
   type ParseResult,
   type Per100g,
-  type PortionUnit,
+  type SkippedItem,
   nutritionForGrams,
   sumMacros,
 } from '@mundfuld/shared';
@@ -16,17 +25,9 @@ import { localDateString } from '../../shared/format/date';
 import { DaNumberPipe, formatDa } from '../../shared/format/number';
 import { da } from '../../shared/i18n/da';
 import { type Amount, AmountPicker } from '../../shared/ui/amount-picker';
+import { type PickTarget, ReviewDraftService, type ReviewRow } from './review-draft';
 
-type Row = {
-  key: number;
-  aiName: string;
-  candidate: FoodCandidate | null;
-  alternatives: FoodCandidate[];
-  amount: Amount;
-  needsReview: boolean;
-  open: 'none' | 'alternatives' | 'amount';
-  units: PortionUnit[] | null;
-};
+type Row = ReviewRow;
 
 /** "2 skiver ≈ 90 g" or "90 g". */
 export function amountLabel(a: Amount): string {
@@ -39,6 +40,13 @@ export function amountLabel(a: Amount): string {
   return `${formatDa(a.unitCount, 1)} ${unit} ≈ ${grams}`;
 }
 
+/** "Vi har ikke taget 5 kg kartofler med – …" */
+export function skippedLabel(s: SkippedItem): string {
+  const amount =
+    s.grams >= 1000 ? `${formatDa(s.grams / 1000, 1)} kg` : `${formatDa(s.grams, 1)} g`;
+  return da.review.skipped(amount, s.aiName);
+}
+
 function fullPer100g(c: FoodCandidate): Per100g {
   return { ...c.per100g, fiber: null, sugar: null, salt: null };
 }
@@ -46,15 +54,27 @@ function fullPer100g(c: FoodCandidate): Per100g {
 /**
  * Review screen (SPEC.md F5): the user checks and corrects every AI item before anything is
  * saved. Names and nutrition come from FCDB; the server recomputes nutrition when saving.
+ * "Søg selv" and "Tilføj vare manuelt" open /search in pick mode; the review is kept in
+ * ReviewDraftService meanwhile and restored with the chosen food.
  */
 @Component({
   selector: 'app-review',
   imports: [FormsModule, RouterLink, DaNumberPipe, AmountPicker],
   template: `
-    @if (rows().length === 0) {
+    @if (result().items.length === 0) {
       <section class="card flex flex-col gap-4" aria-labelledby="no-items-title">
-        <h2 id="no-items-title" class="text-lg font-semibold">{{ t.review.noItemsTitle }}</h2>
-        <p>{{ result().noFoodReason || t.review.noItems }}</p>
+        <h2 id="no-items-title" class="text-lg font-semibold">
+          {{ result().skipped.length ? t.review.skippedTitle : t.review.noItemsTitle }}
+        </h2>
+        @if (result().skipped.length) {
+          <ul class="flex flex-col gap-2" data-testid="skipped">
+            @for (s of result().skipped; track $index) {
+              <li>{{ skipped(s) }}</li>
+            }
+          </ul>
+        } @else {
+          <p>{{ result().noFoodReason || t.review.noItems }}</p>
+        }
         <div class="flex flex-col gap-3">
           <button type="button" class="btn-primary" (click)="retry.emit()">
             {{ t.review.tryAgain }}
@@ -74,146 +94,187 @@ function fullPer100g(c: FoodCandidate): Per100g {
           <span class="font-semibold">{{ t.review.aiNote }}:</span> {{ result().note }}
         </p>
       }
-
-      <ul class="flex flex-col gap-3" data-testid="review-items">
-        @for (row of rows(); track row.key) {
-          <li
-            class="card flex flex-col gap-3 p-4"
-            [class.border-amber-500]="row.needsReview"
-            [attr.data-review]="row.needsReview"
-          >
-            <div class="flex items-start justify-between gap-3">
-              <div class="min-w-0">
-                @if (row.candidate; as c) {
-                  <button
-                    type="button"
-                    class="min-h-11 text-left font-semibold underline-offset-4 hover:underline"
-                    [attr.aria-expanded]="row.open === 'alternatives'"
-                    [attr.aria-label]="t.review.showAlternatives(c.name)"
-                    (click)="toggle(row, 'alternatives')"
-                  >
-                    {{ c.name }}
-                  </button>
-                } @else {
-                  <p class="min-h-11 font-semibold">{{ row.aiName }}</p>
-                  <p class="muted text-sm">{{ t.review.noMatch }}</p>
-                }
-                @if (row.needsReview) {
-                  <p
-                    class="mt-1 inline-block rounded-md bg-amber-100 px-2 py-0.5 text-sm font-semibold text-amber-900"
-                  >
-                    {{ t.review.needsReview }}
-                  </p>
-                }
-              </div>
-              <button
-                type="button"
-                class="btn-secondary min-h-11 shrink-0 px-3 text-sm"
-                [attr.aria-label]="t.review.deleteLabel(row.candidate?.name ?? row.aiName)"
-                (click)="remove(row)"
-              >
-                {{ t.review.delete }}
-              </button>
-            </div>
-
-            <div class="flex items-center justify-between gap-3 text-sm">
-              <span data-testid="amount">{{ label(row.amount) }}</span>
-              @if (row.candidate; as c) {
-                <span class="text-right">
-                  {{ nutrition(c, row.amount).kcal | daNumber }} kcal ·
-                  {{ nutrition(c, row.amount).protein | daNumber: 1 }} g {{ t.review.protein }}
-                </span>
-              }
-            </div>
-
-            @if (row.candidate) {
-              <button
-                type="button"
-                class="link min-h-11 self-start text-sm"
-                [attr.aria-expanded]="row.open === 'amount'"
-                (click)="toggle(row, 'amount')"
-              >
-                {{ row.open === 'amount' ? t.review.doneAmount : t.review.editAmount }}
-              </button>
-            }
-
-            @if (row.open === 'amount' && row.candidate && row.units) {
-              <app-amount-picker
-                [per100g]="per100(row.candidate)"
-                [portionUnits]="row.units"
-                [initial]="row.amount"
-                (amountChange)="setAmount(row, $event)"
-              />
-            }
-
-            @if (row.open === 'alternatives' || !row.candidate) {
-              <div class="flex flex-col gap-1">
-                @if (row.alternatives.length) {
-                  <p class="label">{{ t.review.alternatives }}</p>
-                  <ul class="divide-y divide-[var(--color-line)]">
-                    @for (alt of row.alternatives; track alt.foodId) {
-                      <li>
-                        <button
-                          type="button"
-                          class="flex min-h-11 w-full items-center justify-between gap-3 py-2 text-left text-sm hover:bg-[var(--color-line)]/30"
-                          (click)="choose(row, alt)"
-                        >
-                          <span>{{ alt.name }}</span>
-                          <span class="muted shrink-0"
-                            >{{ alt.per100g.kcal | daNumber }} kcal {{ t.search.per100 }}</span
-                          >
-                        </button>
-                      </li>
-                    }
-                  </ul>
-                } @else if (!row.candidate) {
-                  <p class="muted text-sm">{{ t.review.noMatchHint }}</p>
-                }
-                <a
-                  class="link inline-flex min-h-11 items-center text-sm"
-                  routerLink="/search"
-                  [queryParams]="searchParams()"
-                  >{{ t.review.searchSelf }}</a
-                >
-              </div>
-            }
-          </li>
-        }
-      </ul>
-
-      <p class="flex justify-between px-1 font-semibold" data-testid="total">
-        <span>{{ t.review.total }}</span>
-        <span
-          >{{ total().kcal | daNumber }} kcal · {{ total().protein | daNumber: 1 }} g
-          {{ t.review.protein }}</span
-        >
-      </p>
-
-      <div>
-        <label class="label" for="review-meal">{{ t.review.meal }}</label>
-        <select id="review-meal" class="input" [(ngModel)]="meal">
-          @for (m of meals; track m) {
-            <option [value]="m">{{ t.diary.meals[m] }}</option>
+      @if (result().skipped.length) {
+        <ul class="alert flex flex-col gap-1 text-sm" data-testid="skipped">
+          @for (s of result().skipped; track $index) {
+            <li>{{ skipped(s) }}</li>
           }
-        </select>
-      </div>
-
-      @if (error()) {
-        <p class="alert" role="alert">{{ error() }}</p>
+        </ul>
       }
 
-      <button
-        type="button"
-        class="btn-primary"
-        [disabled]="busy() || savable().length === 0"
-        (click)="save()"
-      >
-        {{ busy() ? t.review.saving : t.review.save }}
-      </button>
+      @if (rows().length === 0) {
+        <section class="card flex flex-col gap-3" aria-labelledby="all-removed-title">
+          <h2
+            id="all-removed-title"
+            class="text-lg font-semibold"
+            tabindex="-1"
+            data-testid="all-removed"
+          >
+            {{ t.review.allRemovedTitle }}
+          </h2>
+          <p>{{ t.review.allRemoved }}</p>
+          <button type="button" class="btn-secondary" (click)="retry.emit()">
+            {{ t.review.tryAgain }}
+          </button>
+        </section>
+      } @else {
+        <ul class="flex flex-col gap-3" data-testid="review-items">
+          @for (row of rows(); track row.key) {
+            <li
+              class="card flex flex-col gap-3 p-4"
+              [class.border-amber-500]="row.needsReview"
+              [attr.data-review]="row.needsReview"
+              [attr.data-key]="row.key"
+            >
+              <div class="flex items-start justify-between gap-3">
+                <div class="min-w-0">
+                  @if (row.candidate; as c) {
+                    <button
+                      type="button"
+                      class="min-h-11 text-left font-semibold underline-offset-4 hover:underline"
+                      data-role="swap"
+                      [attr.aria-expanded]="row.open === 'alternatives'"
+                      [attr.aria-label]="t.review.showAlternatives(c.name)"
+                      (click)="toggle(row, 'alternatives')"
+                    >
+                      {{ c.name }}
+                    </button>
+                  } @else {
+                    <p class="min-h-11 font-semibold">{{ row.aiName }}</p>
+                    <p class="muted text-sm">{{ t.review.noMatch }}</p>
+                  }
+                  @if (row.needsReview) {
+                    <p
+                      class="mt-1 inline-block rounded-md bg-amber-100 px-2 py-0.5 text-sm font-semibold text-amber-900"
+                    >
+                      {{ t.review.needsReview }}
+                    </p>
+                  }
+                </div>
+                <button
+                  type="button"
+                  class="btn-secondary min-h-11 shrink-0 px-3 text-sm"
+                  data-role="delete"
+                  [attr.aria-label]="t.review.deleteLabel(row.candidate?.name ?? row.aiName)"
+                  (click)="remove(row)"
+                >
+                  {{ t.review.delete }}
+                </button>
+              </div>
+
+              <div class="flex items-center justify-between gap-3 text-sm">
+                <span data-testid="amount">{{ label(row.amount) }}</span>
+                @if (row.candidate; as c) {
+                  <span class="text-right">
+                    {{ nutrition(c, row.amount).kcal | daNumber }} kcal ·
+                    {{ nutrition(c, row.amount).protein | daNumber: 1 }} g {{ t.review.protein }}
+                  </span>
+                }
+              </div>
+
+              @if (row.candidate; as c) {
+                <button
+                  type="button"
+                  class="link min-h-11 self-start text-sm"
+                  [attr.aria-expanded]="row.open === 'amount'"
+                  [attr.aria-label]="
+                    row.open === 'amount'
+                      ? t.review.doneAmountLabel(c.name)
+                      : t.review.editAmountLabel(c.name)
+                  "
+                  (click)="toggle(row, 'amount')"
+                >
+                  {{ row.open === 'amount' ? t.review.doneAmount : t.review.editAmount }}
+                </button>
+              }
+
+              @if (row.open === 'amount' && row.candidate && row.units) {
+                <app-amount-picker
+                  [per100g]="per100(row.candidate)"
+                  [portionUnits]="row.units"
+                  [initial]="row.amount"
+                  (amountChange)="setAmount(row, $event)"
+                />
+              }
+
+              @if (row.open === 'alternatives' || !row.candidate) {
+                <div class="flex flex-col gap-1">
+                  @if (row.alternatives.length) {
+                    <p class="label">{{ t.review.alternatives }}</p>
+                    <ul class="divide-y divide-[var(--color-line)]">
+                      @for (alt of row.alternatives; track alt.foodId) {
+                        <li>
+                          <button
+                            type="button"
+                            class="flex min-h-11 w-full items-center justify-between gap-3 py-2 text-left text-sm hover:bg-[var(--color-line)]/30"
+                            (click)="choose(row, alt)"
+                          >
+                            <span>{{ alt.name }}</span>
+                            <span class="muted shrink-0"
+                              >{{ alt.per100g.kcal | daNumber }} kcal {{ t.search.per100 }}</span
+                            >
+                          </button>
+                        </li>
+                      }
+                    </ul>
+                  } @else if (!row.candidate) {
+                    <p class="muted text-sm">{{ t.review.noMatchHint }}</p>
+                  }
+                  <a
+                    class="link inline-flex min-h-11 items-center text-sm"
+                    routerLink="/search"
+                    [queryParams]="pickParams(row.key)"
+                    (click)="stash()"
+                    >{{ t.review.searchSelf }}</a
+                  >
+                </div>
+              }
+            </li>
+          }
+        </ul>
+
+        <p class="flex justify-between px-1 font-semibold" data-testid="total">
+          <span>{{ t.review.total }}</span>
+          <span
+            >{{ total().kcal | daNumber }} kcal · {{ total().protein | daNumber: 1 }} g
+            {{ t.review.protein }}</span
+          >
+        </p>
+
+        <div>
+          <label class="label" for="review-meal">{{ t.review.meal }}</label>
+          <select id="review-meal" class="input" [(ngModel)]="meal">
+            @for (m of meals; track m) {
+              <option [value]="m">{{ t.diary.meals[m] }}</option>
+            }
+          </select>
+        </div>
+
+        @if (error()) {
+          <p class="alert" role="alert">{{ error() }}</p>
+        }
+
+        @if (unmatched() > 0) {
+          <p id="review-unmatched" class="muted text-sm" data-testid="unmatched">
+            {{ t.review.unmatched(unmatched()) }}
+          </p>
+        }
+        <button
+          type="button"
+          class="btn-primary"
+          data-role="save"
+          [disabled]="busy() || savable().length === 0"
+          [attr.aria-describedby]="unmatched() > 0 ? 'review-unmatched' : null"
+          (click)="save()"
+        >
+          {{ busy() ? t.review.saving : t.review.save }}
+        </button>
+      }
       <a
         class="link inline-flex min-h-11 items-center justify-center"
         routerLink="/search"
-        [queryParams]="searchParams()"
+        [queryParams]="pickParams('new')"
+        (click)="stash()"
         >{{ t.review.addManually }}</a
       >
     }
@@ -223,6 +284,8 @@ export class Review implements OnInit {
   private readonly diary = inject(DiaryService);
   private readonly foods = inject(FoodService);
   private readonly router = inject(Router);
+  private readonly drafts = inject(ReviewDraftService);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   readonly result = input.required<ParseResult>();
   readonly date = input.required<string>();
@@ -236,20 +299,33 @@ export class Review implements OnInit {
   protected readonly rows = signal<Row[]>([]);
   protected readonly busy = signal(false);
   protected readonly error = signal<string | null>(null);
-  private readonly unitCache = new Map<string, PortionUnit[]>();
+  private readonly unitCache = new Map<string, Row['units']>();
+  private nextKey = 0;
 
   protected readonly savable = computed(() =>
     this.rows().filter((r): r is Row & { candidate: FoodCandidate } => r.candidate !== null),
   );
+  /** Rows without a food: not saved and not in the total. */
+  protected readonly unmatched = computed(() => this.rows().length - this.savable().length);
   protected readonly total = computed(() =>
     sumMacros(this.savable().map((r) => this.nutrition(r.candidate, r.amount))),
   );
   protected readonly searchParams = computed(() => ({ dato: this.date(), maaltid: this.meal }));
 
   ngOnInit(): void {
+    const restored = this.drafts.restore(this.result().aiRequestId);
+    if (restored) {
+      this.meal = restored.draft.meal;
+      this.rows.set(restored.draft.rows);
+      this.nextKey = restored.draft.nextKey;
+      if (restored.focusKey !== null) this.focusRow(restored.focusKey);
+      return;
+    }
     this.meal = this.initialMeal();
+    const items = this.result().items;
+    this.nextKey = items.length;
     this.rows.set(
-      this.result().items.map((item, key) => ({
+      items.map((item, key) => ({
         key,
         aiName: item.aiName,
         candidate: item.match,
@@ -270,12 +346,31 @@ export class Review implements OnInit {
     return amountLabel(a);
   }
 
+  protected skipped(s: SkippedItem): string {
+    return skippedLabel(s);
+  }
+
   protected per100(c: FoodCandidate): Per100g {
     return fullPer100g(c);
   }
 
   protected nutrition(c: FoodCandidate, a: Amount) {
     return nutritionForGrams(c.per100g, a.grams);
+  }
+
+  protected pickParams(target: PickTarget) {
+    return { pick: target, dato: this.date(), maaltid: this.meal };
+  }
+
+  /** Keeps the review while the user picks a food on /search (the link navigates). */
+  protected stash(): void {
+    this.drafts.stash({
+      result: this.result(),
+      date: this.date(),
+      meal: this.meal,
+      rows: this.rows().map((r) => ({ ...r, open: 'none' })),
+      nextKey: this.nextKey,
+    });
   }
 
   private update(key: number, patch: Partial<Row>): void {
@@ -290,7 +385,9 @@ export class Review implements OnInit {
       try {
         const units = this.unitCache.get(id) ?? (await this.foods.detail(id)).portionUnits;
         this.unitCache.set(id, units);
-        this.update(row.key, { units });
+        // The user may have picked another food while the units were loading.
+        const current = this.rows().find((r) => r.key === row.key);
+        if (current?.candidate?.foodId === id) this.update(row.key, { units });
       } catch (err) {
         this.error.set(apiErrorMessage(err));
       }
@@ -312,10 +409,26 @@ export class Review implements OnInit {
       open: 'none',
       units: null,
     });
+    this.focusRow(row.key);
   }
 
   protected remove(row: Row): void {
-    this.rows.update((rows) => rows.filter((r) => r.key !== row.key));
+    const rows = this.rows();
+    const index = rows.findIndex((r) => r.key === row.key);
+    const next = rows[index + 1];
+    this.rows.set(rows.filter((r) => r.key !== row.key));
+    if (next) this.focusRow(next.key);
+    else if (this.rows().length) this.focusLater('button[data-role=save]');
+    else this.focusLater('[data-testid=all-removed]');
+  }
+
+  /** Focus a row's "Skift vare" button (or its first button) after the next render. */
+  private focusRow(key: number): void {
+    this.focusLater(`li[data-key="${key}"] [data-role=swap], li[data-key="${key}"] button`);
+  }
+
+  private focusLater(selector: string): void {
+    setTimeout(() => this.host.nativeElement.querySelector<HTMLElement>(selector)?.focus());
   }
 
   protected async save(): Promise<void> {
@@ -339,6 +452,7 @@ export class Review implements OnInit {
           logSource: 'text' as const,
         })),
       });
+      this.drafts.clear();
       await this.router.navigate(['/'], {
         queryParams: this.date() === localDateString() ? {} : { dato: this.date() },
       });

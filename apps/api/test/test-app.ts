@@ -12,6 +12,7 @@ export type TestAppOptions = {
   /** Fake food parser; tests never call Claude. Default: the deterministic MOCK_AI parser. */
   parser?: FoodParser;
   aiDailyLimit?: number;
+  aiPerMinuteLimit?: number;
 };
 
 /** Full app on an in-memory database with real Better Auth. */
@@ -31,6 +32,8 @@ export async function createTestApp(opts: TestAppOptions = {}): Promise<{
     auth: () => auth,
     parser: () => parser,
     aiDailyLimit: opts.aiDailyLimit ?? 60,
+    // High by default so tests that parse often aren't stopped by the burst limiter.
+    aiPerMinuteLimit: opts.aiPerMinuteLimit ?? 1000,
   });
   return { app, db, close };
 }

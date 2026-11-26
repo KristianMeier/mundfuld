@@ -1,10 +1,21 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { type ParseToolItem, nutritionForGrams } from '@mundfuld/shared';
-import { foods } from '../db/schema.js';
+import { foods, portionUnits } from '../db/schema.js';
 import { foodId, per100 } from '../../test/foods.js';
 import { createTestDb } from '../../test/test-db.js';
 import type { AppDb, FoodHit } from './food-search.js';
-import { isRelated, matchItem, matchScore, normalizeName, resolveGrams } from './food-match.js';
+import {
+  MIN_ALTERNATIVE_SCORE,
+  MIN_MATCH_SCORE,
+  type Ranked,
+  isRelated,
+  matchItem,
+  matchScore,
+  normalizeName,
+  resolveGrams,
+  selectCandidates,
+  sharesToken,
+} from './food-match.js';
 
 let db: AppDb;
 let close: () => Promise<void>;
@@ -22,6 +33,11 @@ beforeAll(async () => {
     carbs100g: p.carbs,
     fat100g: p.fat,
   });
+  // Generic units from data/portion-units.da.csv (not in the shared test DB).
+  await db.insert(portionUnits).values([
+    { foodId: null, unit: 'kop', grams: 250 },
+    { foodId: null, unit: 'glas', grams: 200 },
+  ]);
 }, 60_000);
 afterAll(() => close());
 
@@ -68,6 +84,66 @@ describe('matchScore', () => {
   });
 });
 
+describe('selectCandidates', () => {
+  let order = 0;
+  const ranked = (name: string, score: number, over: Partial<Ranked> = {}): Ranked => ({
+    food: hit(name, score).food,
+    score,
+    order: order++,
+    viaName: true,
+    substitute: false,
+    ...over,
+  });
+
+  it('weak or unrelated best candidates are alternatives, not the match', () => {
+    // Scores as matchScore gives them for the M4 review findings.
+    const cases: [string, Ranked][] = [
+      [
+        'flæskesteg',
+        ranked('Flæskesvær, snacks', matchScore('flæskesteg', hit('Flæskesvær, snacks', 0.667))),
+      ],
+      ['snickers', ranked('Flødeskumskage', 0.35)],
+      ['frikadeller', ranked('Sandwich med frikadelle, salat og dressing, fastfood', 0.4)],
+      ['brun sovs', ranked('Soja sauce', 0.4, { viaName: false, substitute: true })],
+    ];
+    for (const [name, best] of cases) {
+      const { match, alternatives } = selectCandidates(name, [best]);
+      expect(match, name).toBeNull();
+      if (best.score >= MIN_ALTERNATIVE_SCORE && best.viaName) {
+        expect(alternatives[0]?.food.name, name).toBe(best.food.name);
+      }
+    }
+  });
+
+  it('keeps related and strong candidates as the match', () => {
+    const rugbrod = ranked('Rugbrød, fuldkorn, industrifremstillet', 1);
+    const lyst = ranked('Rugbrød, lyst', 0.8);
+    expect(selectCandidates('rugbrød', [rugbrod, lyst])).toEqual({
+      match: rugbrod,
+      alternatives: [lyst],
+    });
+    // Related but weak: still the match (flagged for review).
+    const pasta = ranked('Pasta kogt', 0.42);
+    expect(selectCandidates('pasta', [pasta]).match).toBe(pasta);
+  });
+
+  it('drops noise below 0.3 and search_terms-only hits without a shared word', () => {
+    const lever = ranked('Leverpostej', 1);
+    const vand = ranked('Vand, postevand', 0.38, { viaName: false, substitute: true });
+    const low = ranked('Leverpølse, pålæg', 0.25);
+    expect(selectCandidates('leverpostej', [lever, vand, low]).alternatives).toEqual([]);
+    const olie = ranked('Olivenolie', 0.35, { viaName: false, substitute: true });
+    expect(selectCandidates('øl', [olie])).toEqual({ match: null, alternatives: [] });
+    expect(MIN_MATCH_SCORE).toBe(0.4);
+  });
+
+  it('sharesToken also looks inside compounds', () => {
+    expect(sharesToken('mælk, let', 'Letmælk, konventionel (ikke-økologisk)')).toBe(true);
+    expect(sharesToken('leverpostej', 'Vand, postevand')).toBe(false);
+    expect(sharesToken('øl', 'Olivenolie')).toBe(false);
+  });
+});
+
 describe('resolveGrams', () => {
   const units = [
     { unit: 'skive', grams: 45 },
@@ -77,6 +153,21 @@ describe('resolveGrams', () => {
     expect(resolveGrams(item({ unit: 'skive', unit_count: 2, grams: 80 }), units)).toBe(90);
     expect(resolveGrams(item({ unit: 'spsk', unit_count: 1.5, grams: 10 }), units)).toBe(22.5);
   });
+  it('applies a generic kop/glas only when Claude’s grams are within ±40 %', () => {
+    // Generic rows as in data/portion-units.da.csv (portion sizes, not nutrition).
+    const generic = [
+      { unit: 'kop', grams: 250, generic: true },
+      { unit: 'glas', grams: 200, generic: true },
+    ];
+    expect(resolveGrams(item({ unit: 'kop', unit_count: 1, grams: 90 }), generic)).toBe(90);
+    expect(resolveGrams(item({ unit: 'kop', unit_count: 1, grams: 240 }), generic)).toBe(250);
+    expect(resolveGrams(item({ unit: 'glas', unit_count: 2, grams: 300 }), generic)).toBe(400);
+    expect(resolveGrams(item({ unit: 'glas', unit_count: 2, grams: 200 }), generic)).toBe(200);
+    // A food-specific kop always applies.
+    const specific = [{ unit: 'kop', grams: 90, generic: false }];
+    expect(resolveGrams(item({ unit: 'kop', unit_count: 2, grams: 400 }), specific)).toBe(180);
+  });
+
   it("falls back to Claude's grams otherwise", () => {
     expect(resolveGrams(item({ unit: 'kop', unit_count: 1, grams: 250 }), units)).toBe(250);
     expect(resolveGrams(item({ unit: 'g', unit_count: 30, grams: 30 }), units)).toBe(30);
@@ -113,14 +204,40 @@ describe('matchItem', () => {
     expect(result.needsReview).toBe(false);
   });
 
-  it('never makes an unrelated search-term hit a confident match', async () => {
+  it('never proposes an unrelated search-term hit that shares no word with the name', async () => {
     const result = await matchItem(
       db,
       item({ name_da: 'frikadelle', search_terms: ['leverpostej'], grams: 140 }),
     );
-    expect(result.match?.name).toBe('Leverpostej');
-    expect(result.match?.score).toBeLessThan(0.45);
+    expect(result.match).toBeNull();
+    expect(result.alternatives.map((a) => a.name)).not.toContain('Leverpostej');
     expect(result.needsReview).toBe(true);
+  });
+
+  it('keeps search-term hits that share a word with the name, but not as the match', async () => {
+    // "pålæg" is in "Leverpølse, pålæg" and "Paté, pålæg"; found only through search_terms.
+    const result = await matchItem(
+      db,
+      item({ name_da: 'pålæg', search_terms: ['leverpølse', 'paté'], grams: 20 }),
+    );
+    const names = [result.match?.name, ...result.alternatives.map((a) => a.name)];
+    expect(names.some((n) => n?.includes('pålæg'))).toBe(true);
+    expect(names).not.toContain('Leverpostej');
+  });
+
+  it('keeps Claude’s grams for a generic kop of a solid food ("en kop havregryn")', async () => {
+    const havregryn = await matchItem(
+      db,
+      item({ name_da: 'havregryn', unit: 'kop', unit_count: 1, grams: 90 }),
+    );
+    expect(havregryn.quantity).toEqual({ grams: 90, unit: 'kop', unitCount: 1 });
+    // A kop of coffee is close to the generic 250 g, so the unit applies.
+    const kaffe = await matchItem(
+      db,
+      item({ name_da: 'kaffe', unit: 'kop', unit_count: 2, grams: 480 }),
+    );
+    expect(kaffe.match?.name).toBe('Kaffe, drikkeklar');
+    expect(kaffe.quantity).toEqual({ grams: 500, unit: 'kop', unitCount: 2 });
   });
 
   it('ignores odd unit counts such as 200 ml', async () => {

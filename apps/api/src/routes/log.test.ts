@@ -2,7 +2,7 @@ import type Anthropic from '@anthropic-ai/sdk';
 import type { Express } from 'express';
 import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { ApiErrorBody, EntriesResponse, ParseResult, nutritionForGrams } from '@mundfuld/shared';
 import { aiRequests, diaryEntries } from '../db/schema.js';
 import { foodId, per100 } from '../../test/foods.js';
@@ -16,6 +16,7 @@ import {
   createClaudeParser,
 } from '../services/claude.js';
 import type { AppDb } from '../services/food-search.js';
+import { reserveAiRequest } from '../services/log-parse.js';
 
 let app: Express;
 let db: AppDb;
@@ -67,18 +68,35 @@ async function newUser() {
   return (await signUp(app)).agent;
 }
 
+async function newUserWithId() {
+  const { agent, res } = await signUp(app);
+  return { agent, userId: (res.body as { user: { id: string } }).user.id };
+}
+
+const rowsOf = (userId: string) =>
+  db.select().from(aiRequests).where(eq(aiRequests.userId, userId));
+
 describe('POST /api/log/parse', () => {
   it('requires a session', async () => {
     const res = await request(app).post('/api/log/parse').send(body);
     expect(res.status).toBe(401);
   });
 
-  it('validates the body', async () => {
+  it('validates the body with a message for the failing field', async () => {
     const agent = await newUser();
-    for (const bad of [{}, { ...body, text: '' }, { ...body, localTime: 'nu' }]) {
+    const textMsg = 'Skriv hvad du har spist (højst 1.000 tegn).';
+    const cases: [object, string][] = [
+      [{}, textMsg],
+      [{ ...body, text: '' }, textMsg],
+      [{ ...body, text: 'x'.repeat(1001) }, textMsg],
+      [{ ...body, localTime: 'nu' }, 'Ugyldigt tidspunkt.'],
+      [{ text: 'kaffe' }, 'Ugyldigt tidspunkt.'],
+      [{ ...body, meal: 'natmad' }, 'Ugyldigt måltid.'],
+    ];
+    for (const [bad, message] of cases) {
       const res = await agent.post('/api/log/parse').send(bad);
       expect(res.status).toBe(400);
-      expect(ApiErrorBody.parse(res.body).error.code).toBe('VALIDATION_FAILED');
+      expect(ApiErrorBody.parse(res.body).error).toEqual({ code: 'VALIDATION_FAILED', message });
     }
     expect(calls).toHaveLength(0);
   });
@@ -133,7 +151,7 @@ describe('POST /api/log/parse', () => {
     expect(row?.status).toBe('no_items');
   });
 
-  it('drops items with unbelievable grams and flags unknown foods for review', async () => {
+  it('skips items with unbelievable grams (returned in skipped), flags unknown foods', async () => {
     answer = () =>
       ok({
         items: [
@@ -146,18 +164,63 @@ describe('POST /api/log/parse', () => {
     const result = ParseResult.parse((await agent.post('/api/log/parse').send(body)).body);
     expect(result.items).toHaveLength(1);
     expect(result.items[0]).toMatchObject({ aiName: 'frikadelle', match: null, needsReview: true });
+    expect(result.skipped).toEqual([
+      { aiName: 'rugbrød', grams: 5000, reason: 'grams_out_of_range' },
+      { aiName: 'leverpostej', grams: 0, reason: 'grams_out_of_range' },
+    ]);
+    expect(result.noFoodReason).toBeUndefined();
   });
 
-  it('gives AI_TIMEOUT (504) and logs the error', async () => {
-    answer = () => Promise.reject(new AiError('AI_TIMEOUT', 'timeout'));
+  it('only skipped items: no no-food reason, so the review explains what was left out', async () => {
+    answer = () => ok({ items: [{ name_da: 'kartoffel', grams: 5000, confidence: 'high' }] });
     const agent = await newUser();
+    const result = ParseResult.parse((await agent.post('/api/log/parse').send(body)).body);
+    expect(result.items).toEqual([]);
+    expect(result.skipped).toHaveLength(1);
+    expect(result.noFoodReason).toBeUndefined();
+  });
+
+  it('gives AI_TIMEOUT (504) and turns the reserved row into an error with tokens', async () => {
+    answer = () =>
+      Promise.reject(new AiError('AI_TIMEOUT', 'timeout', { inputTokens: 900, outputTokens: 7 }));
+    const { agent, userId } = await newUserWithId();
     const res = await agent.post('/api/log/parse').send(body);
     expect(res.status).toBe(504);
     const err = ApiErrorBody.parse(res.body).error;
     expect(err.code).toBe('AI_TIMEOUT');
     expect(err.message).toMatch(/Prøv igen/);
-    const rows = await db.select().from(aiRequests).where(eq(aiRequests.errorCode, 'AI_TIMEOUT'));
-    expect(rows.at(-1)?.status).toBe('error');
+    const rows = await rowsOf(userId);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({
+      status: 'error',
+      errorCode: 'AI_TIMEOUT',
+      inputTokens: 900,
+      outputTokens: 7,
+    });
+  });
+
+  it('reserves a pending row before calling Claude and completes it afterwards', async () => {
+    const { agent, userId } = await newUserWithId();
+    let during: { status: string }[] = [];
+    answer = async () => {
+      during = await rowsOf(userId);
+      return ok(RUGBROD_OUTPUT);
+    };
+    const res = await agent.post('/api/log/parse').send(body);
+    expect(during.map((r) => r.status)).toEqual(['pending']);
+    const [row] = await rowsOf(userId);
+    expect(row).toMatchObject({ id: res.body.aiRequestId, status: 'ok', inputTokens: 120 });
+  });
+
+  it('an unexpected error after the reservation still marks the row as an error', async () => {
+    answer = () => Promise.reject(new TypeError('boom'));
+    const { agent, userId } = await newUserWithId();
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const res = await agent.post('/api/log/parse').send(body);
+    spy.mockRestore();
+    expect(res.status).toBe(500);
+    const [row] = await rowsOf(userId);
+    expect(row).toMatchObject({ status: 'error', errorCode: 'INTERNAL_ERROR' });
   });
 
   it('rate-limits per user over a rolling 24 h, counted in the database', async () => {
@@ -172,6 +235,62 @@ describe('POST /api/log/parse', () => {
     // Another user is not affected.
     expect((await (await newUser()).post('/api/log/parse').send(body)).status).toBe(200);
   });
+
+  it('parallel requests cannot exceed the daily limit (slot reserved before Claude)', async () => {
+    // Claude takes a while: with count-then-insert every request would pass the check.
+    answer = () => new Promise((r) => setTimeout(() => r(ok(RUGBROD_OUTPUT)), 30));
+    const { agent, userId } = await newUserWithId();
+    const statuses = await Promise.all(
+      Array.from({ length: LIMIT + 3 }, () =>
+        agent
+          .post('/api/log/parse')
+          .send(body)
+          .then((r) => r.status),
+      ),
+    );
+    expect(statuses.filter((s) => s === 200)).toHaveLength(LIMIT);
+    expect(statuses.filter((s) => s === 429)).toHaveLength(3);
+    const rows = await rowsOf(userId);
+    expect(rows).toHaveLength(LIMIT);
+    expect(rows.every((r) => r.status === 'ok')).toBe(true);
+  });
+});
+
+describe('reserveAiRequest', () => {
+  it('inserts a pending row only while the user is under the limit', async () => {
+    const { userId } = await newUserWithId();
+    const r = { userId, inputModes: ['photo', 'voice'], transcript: 't', model: 'm', limit: 2 };
+    const ids = await Promise.all([1, 2, 3, 4].map(() => reserveAiRequest(db, r)));
+    expect(ids.filter((id) => id !== null)).toHaveLength(2);
+    const rows = await db
+      .select()
+      .from(aiRequests)
+      .where(and(eq(aiRequests.userId, userId), eq(aiRequests.status, 'pending')));
+    expect(rows).toHaveLength(2);
+    expect(rows[0]?.inputModes).toEqual(['photo', 'voice']);
+    // A higher limit lets one more through.
+    expect(await reserveAiRequest(db, { ...r, limit: 3 })).not.toBeNull();
+  });
+});
+
+describe('per-minute limit on /api/log', () => {
+  it('answers 429 RATE_LIMITED in Danish after the burst limit, per user', async () => {
+    const burst = await createTestApp({ parser, aiPerMinuteLimit: 2 });
+    try {
+      const agent = (await signUp(burst.app)).agent;
+      expect((await agent.post('/api/log/parse').send(body)).status).toBe(200);
+      expect((await agent.post('/api/log/parse').send(body)).status).toBe(200);
+      const res = await agent.post('/api/log/parse').send(body);
+      expect(res.status).toBe(429);
+      const err = ApiErrorBody.parse(res.body).error;
+      expect(err.code).toBe('RATE_LIMITED');
+      expect(err.message).toMatch(/Vent et minut/);
+      const other = (await signUp(burst.app)).agent;
+      expect((await other.post('/api/log/parse').send(body)).status).toBe(200);
+    } finally {
+      await burst.close();
+    }
+  }, 60_000);
 });
 
 describe('POST /api/log/parse with the Claude parser and a fake client', () => {
@@ -260,5 +379,18 @@ describe('saving from review', () => {
       .from(diaryEntries)
       .where(eq(diaryEntries.foodId, await foodId(db, '1671')));
     expect(rows.some((r) => r.ai === parsed.aiRequestId)).toBe(true);
+
+    // Saving the same review again (double tap, retry) is refused.
+    const again = await agent.post('/api/diary/entries').send(save);
+    expect(again.status).toBe(409);
+    expect(ApiErrorBody.parse(again.body).error).toEqual({
+      code: 'ALREADY_SAVED',
+      message: 'Det her måltid er allerede gemt.',
+    });
+    const all = await db
+      .select()
+      .from(diaryEntries)
+      .where(eq(diaryEntries.aiRequestId, parsed.aiRequestId));
+    expect(all).toHaveLength(2);
   });
 });

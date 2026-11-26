@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { NewEntriesInput, ParseRequest, ParseToolInput, needsReview } from './index.js';
+import {
+  NewEntriesInput,
+  ParseRequest,
+  ParseResult,
+  ParseToolInput,
+  needsReview,
+} from './index.js';
 
 describe('ParseRequest', () => {
   it('trims text and accepts an optional meal', () => {
@@ -80,5 +86,17 @@ describe('NewEntriesInput.aiRequestId', () => {
         .success,
     ).toBe(true);
     expect(NewEntriesInput.safeParse({ ...base, aiRequestId: 'abc' }).success).toBe(false);
+  });
+});
+
+describe('ParseResult.skipped', () => {
+  const base = { aiRequestId: 'a', items: [] };
+  it('lists items left out because of their grams', () => {
+    const skipped = [{ aiName: 'kartofler', grams: 5000, reason: 'grams_out_of_range' }];
+    expect(ParseResult.safeParse({ ...base, skipped }).success).toBe(true);
+    expect(ParseResult.safeParse(base).success).toBe(false);
+    expect(
+      ParseResult.safeParse({ ...base, skipped: [{ ...skipped[0], reason: 'other' }] }).success,
+    ).toBe(false);
   });
 });

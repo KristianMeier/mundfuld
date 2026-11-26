@@ -26,7 +26,7 @@ export type AiUnit = z.infer<typeof AiUnit>;
 export const AiConfidence = z.enum(['high', 'medium', 'low']);
 export type AiConfidence = z.infer<typeof AiConfidence>;
 
-/** Items with grams outside this range are dropped (SPEC.md 9.2.1). */
+/** Items with grams outside this range are not matched; they come back as `skipped` (SPEC.md 9.2.1). */
 export const AI_GRAMS_MIN = 1;
 export const AI_GRAMS_MAX = 2000;
 export const PARSE_TEXT_MAX = 1000;
@@ -107,6 +107,14 @@ export const ParseItem = z.object({
 });
 export type ParseItem = z.infer<typeof ParseItem>;
 
+/** An AI item we did not take along because its grams are not believable for one item. */
+export const SkippedItem = z.object({
+  aiName: z.string(),
+  grams: z.number(),
+  reason: z.enum(['grams_out_of_range']),
+});
+export type SkippedItem = z.infer<typeof SkippedItem>;
+
 export const ParseResult = z.object({
   aiRequestId: z.string(),
   transcript: z.optional(z.string()),
@@ -114,6 +122,8 @@ export const ParseResult = z.object({
   /** Set when Claude found no food in the input ("jeg gik en tur"). items is then empty. */
   noFoodReason: z.optional(z.string()),
   items: z.array(ParseItem),
+  /** Items left out (grams outside 1–2000 g); the review screen tells the user. */
+  skipped: z.array(SkippedItem),
 });
 export type ParseResult = z.infer<typeof ParseResult>;
 

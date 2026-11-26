@@ -21,8 +21,8 @@ import type { AppDb } from './food-search.js';
 /** Thrown for user errors; routes turn it into a 4xx with a Danish message. */
 export class DiaryError extends Error {
   constructor(
-    readonly status: 400 | 404,
-    readonly code: 'NOT_FOUND' | 'INCOMPLETE_NUTRITION' | 'VALIDATION_FAILED',
+    readonly status: 400 | 404 | 409,
+    readonly code: 'NOT_FOUND' | 'INCOMPLETE_NUTRITION' | 'VALIDATION_FAILED' | 'ALREADY_SAVED',
     message: string,
   ) {
     super(message);
@@ -157,6 +157,13 @@ export async function addEntries(
       .from(aiRequests)
       .where(and(eq(aiRequests.id, input.aiRequestId), eq(aiRequests.userId, userId)));
     if (!own) throw new DiaryError(404, 'NOT_FOUND', 'AI-forespørgslen findes ikke.');
+    // A double tap on "Gem i dagbogen" (or a retry after a lost response) must not log twice.
+    const [saved] = await db
+      .select({ id: diaryEntries.id })
+      .from(diaryEntries)
+      .where(and(eq(diaryEntries.aiRequestId, input.aiRequestId), eq(diaryEntries.userId, userId)))
+      .limit(1);
+    if (saved) throw new DiaryError(409, 'ALREADY_SAVED', 'Det her måltid er allerede gemt.');
   }
   const foodsById = await loadFoodsForNutrition(db, [...new Set(input.items.map((i) => i.foodId))]);
   const values = input.items.map((item) => {
@@ -407,14 +414,31 @@ export async function foodDetail(db: AppDb, userId: string, foodId: string): Pro
 
 /** Household units for a food: food-specific units win over generic ones (SPEC.md 9.4). */
 export async function portionUnitsFor(db: AppDb, foodId: string): Promise<PortionUnit[]> {
+  return (await portionUnitsWithSource(db, foodId)).map(({ unit, grams }) => ({ unit, grams }));
+}
+
+/** A portion unit and whether it is a generic row (food_id null) rather than food-specific. */
+export type SourcedPortionUnit = PortionUnit & { generic: boolean };
+
+/** Like portionUnitsFor, but keeps where each unit came from. foodId null → generic units only. */
+export async function portionUnitsWithSource(
+  db: AppDb,
+  foodId: string | null,
+): Promise<SourcedPortionUnit[]> {
   const units = await db
     .select({ unit: portionUnits.unit, grams: portionUnits.grams, foodId: portionUnits.foodId })
     .from(portionUnits)
-    .where(or(eq(portionUnits.foodId, foodId), isNull(portionUnits.foodId)));
-  const byUnit = new Map<string, number>();
-  for (const u of units.filter((x) => x.foodId !== null)) byUnit.set(u.unit, u.grams);
-  for (const u of units.filter((x) => x.foodId === null)) {
-    if (!byUnit.has(u.unit)) byUnit.set(u.unit, u.grams);
+    .where(
+      foodId
+        ? or(eq(portionUnits.foodId, foodId), isNull(portionUnits.foodId))
+        : isNull(portionUnits.foodId),
+    );
+  const byUnit = new Map<string, SourcedPortionUnit>();
+  for (const u of units.filter((x) => x.foodId !== null)) {
+    byUnit.set(u.unit, { unit: u.unit, grams: u.grams, generic: false });
   }
-  return [...byUnit].map(([unit, grams]) => ({ unit, grams }));
+  for (const u of units.filter((x) => x.foodId === null)) {
+    if (!byUnit.has(u.unit)) byUnit.set(u.unit, { unit: u.unit, grams: u.grams, generic: true });
+  }
+  return [...byUnit.values()];
 }

@@ -368,6 +368,8 @@ type ParseResult = {
     alternatives: FoodCandidate[]; // op til 5
     needsReview: boolean;        // true hvis lav sikkerhed eller lav match-score
   }>;
+  // Tilføjet i M4: varer med gram uden for 1–2000 matches ikke, men vises som besked på review.
+  skipped: Array<{ aiName: string; grams: number; reason: 'grams_out_of_range' }>;
 };
 type FoodCandidate = {
   foodId: string; name: string; source: 'fcdb' | 'off';
@@ -458,7 +460,7 @@ Regler:
   </kontekst>
   ```
 - Brugerens ord sendes **altid** i et `<brugerinput>`-tag og aldrig flettet ind i systemprompten (prompt injection, afsnit 11).
-- Output valideres med Zod (`ParseToolInput` i `packages/shared`). Ugyldigt output → ét nyt forsøg; fejler det igen → `AI_BAD_OUTPUT`. Grams uden for 1–2000 → afvis varen. Tal som `unit_count` tjekkes løst og renses ved matching ("200 ml" kommer som `unit_count: 200`), så én mærkelig værdi ikke vælter hele svaret.
+- Output valideres med Zod (`ParseToolInput` i `packages/shared`). Ugyldigt output → ét nyt forsøg; fejler det igen → `AI_BAD_OUTPUT`. Grams uden for 1–2000 → varen matches ikke, men returneres i `skipped`, og review-skærmen skriver "Vi har ikke taget 5 kg kartofler med – tilføj det selv, hvis det er rigtigt." Tal som `unit_count` tjekkes løst og renses ved matching ("200 ml" kommer som `unit_count: 200`), så én mærkelig værdi ikke vælter hele svaret.
 - Intet mad fundet → HTTP 200 med tom `items` og `noFoodReason` (review-skærmens tomme tilstand), ikke en fejl.
 - `ai_requests.input_modes` sættes til `{text}`, `{voice}`, `{photo}` eller `{photo,voice}`.
 
@@ -495,14 +497,17 @@ For hver AI-vare:
 3. Rangér: højeste similarity; let bonus til FCDB over OFF for generiske varer; bonus til varer brugeren tidligere har logget.
 4. Top 1 = `match`, top 2–6 = `alternatives`.
 5. `needsReview = aiConfidence === 'low' || score < 0.45` (tunes med evals). Match-scoren er ikke den rå trigram-score: sammensatte ord og fraser ("Fiskefrikadelle", "Sandwich med frikadelle") og hits, der kun findes via Claudes `search_terms` og ikke ligner varenavnet ("frikadelle" → "Kødboller"), holdes under 0,45. Varer uden kcal/protein/kulhydrat/fedt foreslås aldrig. (`services/food-match.ts`)
+   *Skærpet efter M4-review:* bedste kandidat bliver kun `match`, hvis scoren er ≥ 0,4, den ikke er et begrænset search_terms-hit, og – når den alligevel ville få "Er det rigtigt?" (< 0,45) – den ligner varenavnet. Ellers `match: null`, og kandidaten står først blandt alternativerne, så brugeren selv vælger (flæskesteg → "Flæskesvær, snacks" er ikke et match). Kandidater under 0,3 og search_terms-hits uden fælles ord med varenavnet ("Vand, postevand" for leverpostej) foreslås ikke.
 6. **Valgfri forbedring (bag feature flag `RERANK_WITH_CLAUDE`):** Hvis top-scoren er lav, send AI-navnet + top 8 kandidater til Claude og lad den vælge det bedste foodId (den vælger kun blandt kandidater – aldrig nye tal).
 
 ### 9.4 Mængdeberegning
 - Hvis `unit` + `unit_count` og der findes en `portion_units`-række for varen eller generisk → `grams = unit_count × unit.grams`. Ellers brug AI'ens `grams`.
+- *Præciseret efter M4:* en **generisk** volumenenhed (`kop`, `glas` – rækker med `food_id` null) bruges kun, når AI'ens gram ligger inden for ±40 % af `unit_count × unit.grams`; ellers beholdes AI'ens gram (en kop havregryn ≈ 90 g, ikke 250 g), men enheden vises stadig. Varespecifikke enheder (skive rugbrød, stk æg) bruges altid.
 - Næring = `grams / 100 × per100g`. Rund kcal til heltal, makroer til 1 decimal. (Funktion i `packages/shared`, unit-testet.)
 
 ### 9.5 Omkostninger og grænser
-- Rate limit pr. bruger: 60 AI-logninger pr. døgn (demo: 10 pr. session). Fejl `RATE_LIMITED` med dansk besked.
+- Rate limit pr. bruger: 60 AI-logninger pr. døgn (demo: 10 pr. session). Fejl `RATE_LIMITED` med dansk besked. Pladsen reserveres i `ai_requests` (status `pending`) i ét atomisk kald (`reserve_ai_request()`, migration 0006) *før* Claude kaldes, og rækken opdateres bagefter til `ok`/`no_items`/`error` – så parallelle kald ikke kan overskride grænsen. Derudover `express-rate-limit` på `/api/log`: 10 kald pr. minut pr. bruger (i hukommelsen, kun mod bursts).
+- `ai_requests.input_tokens` = `input_tokens + cache_creation_input_tokens + cache_read_input_tokens` (mængde, ikke vægtet pris).
 - Maks lyd 60 sek., maks billede 4 MB efter komprimering (afvis større).
 - Log tokens og Scribe-sekunder i `ai_requests` for at kunne vise forbrug.
 - Timeout: Claude-kald 30 sek., Scribe 20 sek. Ved timeout: fejl `AI_TIMEOUT` og "Prøv igen".

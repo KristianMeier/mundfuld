@@ -234,7 +234,8 @@ export const LOG_SOURCES = [
 // (or the speech transcript from M5) and is deleted after 30 days by a cron (M10).
 // ---------------------------------------------------------------------------
 
-export const AI_REQUEST_STATUSES = ['ok', 'no_items', 'error'] as const;
+/** 'pending' = slot reserved before calling Claude (rate limit), updated afterwards. */
+export const AI_REQUEST_STATUSES = ['pending', 'ok', 'no_items', 'error'] as const;
 
 export const aiRequests = pgTable(
   'ai_requests',
@@ -256,7 +257,7 @@ export const aiRequests = pgTable(
   },
   (t) => [
     index('ai_requests_user_created_idx').on(t.userId, t.createdAt),
-    check('ai_requests_status_ck', sql`${t.status} in ('ok', 'no_items', 'error')`),
+    check('ai_requests_status_ck', sql`${t.status} in ('pending', 'ok', 'no_items', 'error')`),
   ],
 );
 

@@ -25,6 +25,7 @@ import { addDays, formatDayDa, isValidDateString, localDateString } from '../../
 import { DaNumberPipe } from '../../shared/format/number';
 import { da } from '../../shared/i18n/da';
 import { type Amount, AmountPicker } from '../../shared/ui/amount-picker';
+import { ReviewDraftService } from '../log/review-draft';
 
 /** The diary (SPEC.md F3): one day, four meals, totals against optional targets. */
 @Component({
@@ -271,6 +272,7 @@ export class Diary {
   private readonly diary = inject(DiaryService);
   private readonly foods = inject(FoodService);
   private readonly profiles = inject(ProfileService);
+  private readonly reviewDrafts = inject(ReviewDraftService);
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
 
@@ -431,6 +433,8 @@ export class Diary {
   protected async logout(): Promise<void> {
     await this.auth.signOut();
     this.profiles.clear();
+    // An unsaved review holds the user's food text; never show it to the next user.
+    this.reviewDrafts.clear();
     await this.router.navigateByUrl('/login');
   }
 }

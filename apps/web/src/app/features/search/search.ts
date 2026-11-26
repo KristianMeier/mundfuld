@@ -18,18 +18,22 @@ import {
   type Meal,
   Meal as MealSchema,
   hasCompleteNutrition,
+  nutritionForGrams,
 } from '@mundfuld/shared';
 import { DiaryService, FoodService, apiErrorMessage } from '../../core/api/diary.service';
 import { isValidDateString, localDateString } from '../../shared/format/date';
 import { DaNumberPipe } from '../../shared/format/number';
 import { da } from '../../shared/i18n/da';
 import { type Amount, AmountPicker } from '../../shared/ui/amount-picker';
+import { ReviewDraftService, parsePickTarget } from '../log/review-draft';
 
 export const SEARCH_DEBOUNCE_MS = 250;
 
 /**
  * Manual search (SPEC.md F6): live search in our own database only (FCDB + cached OFF),
  * favourites and recent foods when the field is empty (F8), then pick an amount and save.
+ * Pick mode (?pick=<row>|new, from the review screen): "Vælg" hands the food and amount back to
+ * the review instead of saving.
  */
 @Component({
   selector: 'app-search',
@@ -41,6 +45,14 @@ export const SEARCH_DEBOUNCE_MS = 250;
           <button type="button" class="link min-h-11" (click)="selected.set(null)">
             ← {{ t.search.back }}
           </button>
+        } @else if (pickMode()) {
+          <a
+            class="link inline-flex min-h-11 items-center"
+            routerLink="/log"
+            [queryParams]="logParams()"
+            (click)="cancelPick()"
+            >← {{ t.search.back }}</a
+          >
         } @else {
           <a
             class="link inline-flex min-h-11 items-center"
@@ -81,22 +93,29 @@ export const SEARCH_DEBOUNCE_MS = 250;
             [portionUnits]="f.portionUnits"
             (amountChange)="amount.set($event)"
           />
-          <div>
-            <label class="label" for="meal">{{ t.search.meal }}</label>
-            <select id="meal" name="meal" class="input" [(ngModel)]="meal">
-              @for (m of meals; track m) {
-                <option [value]="m">{{ t.diary.meals[m] }}</option>
-              }
-            </select>
-          </div>
-          <button
-            type="button"
-            class="btn-primary"
-            [disabled]="!amount() || busy()"
-            (click)="save(f)"
-          >
-            {{ busy() ? t.common.loading : t.search.save }}
-          </button>
+          @if (pickMode()) {
+            <p class="muted text-sm">{{ t.search.pickHint }}</p>
+            <button type="button" class="btn-primary" [disabled]="!amount()" (click)="pickFood(f)">
+              {{ t.search.pick }}
+            </button>
+          } @else {
+            <div>
+              <label class="label" for="meal">{{ t.search.meal }}</label>
+              <select id="meal" name="meal" class="input" [(ngModel)]="meal">
+                @for (m of meals; track m) {
+                  <option [value]="m">{{ t.diary.meals[m] }}</option>
+                }
+              </select>
+            </div>
+            <button
+              type="button"
+              class="btn-primary"
+              [disabled]="!amount() || busy()"
+              (click)="save(f)"
+            >
+              {{ busy() ? t.common.loading : t.search.save }}
+            </button>
+          }
         </section>
       } @else {
         <div>
@@ -197,9 +216,12 @@ export class Search {
   private readonly foods = inject(FoodService);
   private readonly diary = inject(DiaryService);
   private readonly router = inject(Router);
+  private readonly drafts = inject(ReviewDraftService);
 
   readonly dato = input<string | undefined>();
   readonly maaltid = input<string | undefined>();
+  /** Review row key or 'new' (pick mode). */
+  readonly pick = input<string | undefined>();
 
   protected readonly t = da;
   protected readonly meals = MEAL_ORDER;
@@ -218,6 +240,15 @@ export class Search {
   private readonly date = computed(() => {
     const d = this.dato();
     return isValidDateString(d) ? d : localDateString();
+  });
+  private readonly pickTarget = computed(() => parsePickTarget(this.pick()));
+  /** Only with a kept review; after a page reload the search saves as usual. */
+  protected readonly pickMode = computed(
+    () => this.pickTarget() !== null && this.drafts.draft() !== null,
+  );
+  protected readonly logParams = computed(() => {
+    const m = MealSchema.safeParse(this.maaltid());
+    return { dato: this.date(), ...(m.success ? { maaltid: m.data } : {}) };
   });
   protected readonly backParams = computed(() =>
     this.date() === localDateString() ? {} : { dato: this.date() },
@@ -307,6 +338,37 @@ export class Search {
     } catch (err) {
       this.error.set(apiErrorMessage(err));
     }
+  }
+
+  protected cancelPick(): void {
+    this.drafts.cancelPick();
+  }
+
+  /** Pick mode: back to the review with this food; nutrition is computed like other rows. */
+  protected async pickFood(f: FoodDetail): Promise<void> {
+    const amount = this.amount();
+    const target = this.pickTarget();
+    if (!amount || target === null) return;
+    const per100g = {
+      kcal: f.per100g.kcal ?? 0,
+      protein: f.per100g.protein ?? 0,
+      carbs: f.per100g.carbs ?? 0,
+      fat: f.per100g.fat ?? 0,
+    };
+    this.drafts.completePick({
+      target,
+      candidate: {
+        foodId: f.id,
+        name: f.name,
+        source: f.source,
+        score: 1,
+        per100g,
+        computed: nutritionForGrams(per100g, amount.grams),
+      },
+      amount,
+      units: f.portionUnits,
+    });
+    await this.router.navigate(['/log'], { queryParams: this.logParams() });
   }
 
   protected async save(f: FoodDetail): Promise<void> {

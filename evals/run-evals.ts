@@ -98,13 +98,15 @@ async function runCase(db: AppDb, parser: ReturnType<typeof parserFromEnv>, c: C
       meal: 'lunch',
       mealChosenByUser: false,
     });
-    const items = await matchParsedItems(db, r.output);
+    // Skipped items (grams outside 1–2000) count as missing.
+    const { items } = await matchParsedItems(db, r.output);
     return {
       c,
       items,
       note: r.output.note ?? undefined,
       ...score(c, items),
       ms: Date.now() - started,
+      // Includes cached system-prompt tokens (inputTokensOf in services/claude.ts).
       inputTokens: r.inputTokens,
       outputTokens: r.outputTokens,
     } satisfies CaseResult;
@@ -183,7 +185,7 @@ function report(results: CaseResult[], model: string): string {
   lines.push(
     `| Latency (Claude + matching) | median ${ms[Math.floor(ms.length / 2)] ?? 0} ms, max ${ms.at(-1) ?? 0} ms |`,
   );
-  lines.push(`| Tokens | ${inTok} in / ${outTok} out |`, '');
+  lines.push(`| Tokens | ${inTok} in (incl. cached prompt) / ${outTok} out |`, '');
 
   lines.push(
     '## Per category',

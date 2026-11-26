@@ -16,6 +16,13 @@ import {
 import { firstValueFrom } from 'rxjs';
 import { da } from '../../shared/i18n/da';
 
+/** The stable error code from an API error body (e.g. 'RATE_LIMITED'), or null. */
+export function apiErrorCode(err: unknown): string | null {
+  if (!(err instanceof HttpErrorResponse)) return null;
+  const parsed = ApiErrorBody.safeParse(err.error);
+  return parsed.success ? parsed.data.error.code : null;
+}
+
 /** Danish message from an API error body, or a generic one. */
 export function apiErrorMessage(err: unknown): string {
   if (err instanceof HttpErrorResponse) {

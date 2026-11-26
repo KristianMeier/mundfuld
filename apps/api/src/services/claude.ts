@@ -215,6 +215,20 @@ export function readParseOutput(message: Anthropic.Message): ParseToolInput | nu
   return parsed.success ? parsed.data : null;
 }
 
+/**
+ * All input tokens of a call. With prompt caching, `input_tokens` only counts the uncached
+ * part; the system prompt is in `cache_creation_input_tokens` (first call, billed 1.25×) or
+ * `cache_read_input_tokens` (later calls, billed 0.1×). We store the sum in
+ * ai_requests.input_tokens, so it shows the real volume (not the cost-weighted amount).
+ */
+export function inputTokensOf(usage: Anthropic.Usage): number {
+  return (
+    (usage.input_tokens ?? 0) +
+    (usage.cache_creation_input_tokens ?? 0) +
+    (usage.cache_read_input_tokens ?? 0)
+  );
+}
+
 export function createClaudeParser(opts: {
   client: MessagesClient;
   model: string;
@@ -278,7 +292,7 @@ export function createClaudeParser(opts: {
           );
           throw new AiError('AI_FAILED', 'Claude call failed', usage);
         }
-        usage.inputTokens += message.usage.input_tokens ?? 0;
+        usage.inputTokens += inputTokensOf(message.usage);
         usage.outputTokens += message.usage.output_tokens ?? 0;
         if (message.stop_reason === 'refusal') {
           throw new AiError('AI_FAILED', 'Claude declined the request', usage);

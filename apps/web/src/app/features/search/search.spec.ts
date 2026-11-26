@@ -1,8 +1,9 @@
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
-import type { FoodDetail, FoodSummary } from '@mundfuld/shared';
+import { type FoodDetail, type FoodSummary, nutritionForGrams } from '@mundfuld/shared';
 import { DiaryService, FoodService } from '../../core/api/diary.service';
 import { da } from '../../shared/i18n/da';
+import { ReviewDraftService } from '../log/review-draft';
 import { SEARCH_DEBOUNCE_MS, Search } from './search';
 
 // FCDB 1010 Leverpostej per 100 g (from the API test fixture).
@@ -59,10 +60,11 @@ describe('Search', () => {
   });
   afterEach(() => vi.useRealTimers());
 
-  async function setup() {
+  async function setup(pick?: string) {
     const fixture = TestBed.createComponent(Search);
     fixture.componentRef.setInput('dato', '2026-11-26');
     fixture.componentRef.setInput('maaltid', 'lunch');
+    if (pick !== undefined) fixture.componentRef.setInput('pick', pick);
     const el = fixture.nativeElement as HTMLElement;
     const settle = async () => {
       fixture.detectChanges();
@@ -110,6 +112,53 @@ describe('Search', () => {
         { foodId: leverpostej.id, grams: 100, unit: null, unitCount: null, logSource: 'search' },
       ],
     });
+  });
+
+  it('pick mode: "Vælg" hands the food back to the review instead of saving', async () => {
+    const drafts = TestBed.inject(ReviewDraftService);
+    drafts.stash({
+      result: { aiRequestId: '44444444-4444-4444-8444-444444444444', items: [], skipped: [] },
+      date: '2026-11-26',
+      meal: 'lunch',
+      rows: [],
+      nextKey: 0,
+    });
+    const complete = vi.spyOn(drafts, 'completePick');
+    const { el, settle } = await setup('2');
+    (el.querySelector('section ul button') as HTMLButtonElement).click();
+    await settle();
+    expect(el.textContent).not.toContain(da.search.save);
+    expect(el.querySelector('#meal')).toBeNull();
+    [...el.querySelectorAll('button')]
+      .find((b) => b.textContent?.trim() === da.search.pick)!
+      .click();
+    await settle();
+    expect(add).not.toHaveBeenCalled();
+    expect(complete).toHaveBeenCalledWith({
+      target: 2,
+      candidate: {
+        foodId: leverpostej.id,
+        name: 'Leverpostej',
+        source: 'fcdb',
+        score: 1,
+        per100g: { kcal: 237.467, protein: 11.267, carbs: 4.7, fat: 19.2 },
+        computed: nutritionForGrams(per100g, 100),
+      },
+      amount: { grams: 100, unit: null, unitCount: null },
+      units: detail.portionUnits,
+    });
+    expect(TestBed.inject(Router).navigate).toHaveBeenCalledWith(['/log'], {
+      queryParams: { dato: '2026-11-26', maaltid: 'lunch' },
+    });
+    expect(drafts.resume()).not.toBeNull();
+  });
+
+  it('without a kept review, ?pick saves as usual (e.g. after a reload)', async () => {
+    const { el, settle } = await setup('new');
+    (el.querySelector('section ul button') as HTMLButtonElement).click();
+    await settle();
+    expect(el.textContent).toContain(da.search.save);
+    expect(el.textContent).not.toContain(da.search.pick);
   });
 
   it('refuses foods with incomplete nutrition', async () => {

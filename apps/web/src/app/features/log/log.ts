@@ -18,11 +18,12 @@ import {
   type ParseResult,
   mealForTime,
 } from '@mundfuld/shared';
-import { apiErrorMessage } from '../../core/api/diary.service';
+import { apiErrorCode, apiErrorMessage } from '../../core/api/diary.service';
 import { LogService, localTimeString } from '../../core/api/log.service';
 import { isValidDateString, localDateString } from '../../shared/format/date';
 import { da } from '../../shared/i18n/da';
 import { Review } from './review';
+import { ReviewDraftService } from './review-draft';
 
 type Mode = 'voice' | 'photo' | 'photoVoice' | 'text';
 const MODES: { id: Mode; enabled: boolean }[] = [
@@ -51,8 +52,8 @@ export const STEP_DELAYS_MS = { matching: 1500, almost: 5000 } as const;
           [queryParams]="backParams()"
           >← {{ t.log.back }}</a
         >
-        <h1 class="text-xl font-bold tracking-tight">
-          {{ result() ? t.review.title : t.log.title }}
+        <h1 #heading class="text-xl font-bold tracking-tight" tabindex="-1">
+          {{ result()?.items.length ? t.review.title : t.log.title }}
         </h1>
       </header>
 
@@ -64,6 +65,8 @@ export const STEP_DELAYS_MS = { matching: 1500, almost: 5000 } as const;
             <button
               type="button"
               role="tab"
+              [id]="'tab-' + m.id"
+              [attr.tabindex]="mode() === m.id ? 0 : -1"
               class="flex min-h-14 flex-col items-center justify-center rounded-xl border px-1 text-sm font-semibold"
               [class]="
                 mode() === m.id
@@ -72,8 +75,9 @@ export const STEP_DELAYS_MS = { matching: 1500, almost: 5000 } as const;
               "
               [attr.aria-selected]="mode() === m.id"
               [attr.aria-disabled]="!m.enabled"
-              [attr.aria-controls]="'panel-' + m.id"
+              [attr.aria-controls]="m.id === mode() && m.id === 'text' ? 'panel-text' : null"
               (click)="m.enabled && mode.set(m.id)"
+              (keydown)="onTabKey($event)"
             >
               <span>{{ t.log.tabs[m.id] }}</span>
               @if (!m.enabled) {
@@ -86,6 +90,7 @@ export const STEP_DELAYS_MS = { matching: 1500, almost: 5000 } as const;
         <form
           id="panel-text"
           role="tabpanel"
+          aria-labelledby="tab-text"
           class="flex flex-col gap-3"
           (ngSubmit)="submit()"
           novalidate
@@ -102,11 +107,13 @@ export const STEP_DELAYS_MS = { matching: 1500, almost: 5000 } as const;
             (ngModelChange)="text.set($event)"
             [disabled]="busy()"
             [attr.aria-invalid]="!!inputError()"
-            aria-describedby="log-text-hint"
+            [attr.aria-describedby]="
+              inputError() ? 'log-text-hint log-text-error' : 'log-text-hint'
+            "
           ></textarea>
           <p id="log-text-hint" class="muted text-sm">{{ t.log.textHint }}</p>
           @if (inputError()) {
-            <p class="field-error">{{ inputError() }}</p>
+            <p id="log-text-error" class="field-error">{{ inputError() }}</p>
           }
           <button type="submit" class="btn-primary" [disabled]="busy()">
             {{ busy() ? t.common.loading : t.log.submit }}
@@ -127,9 +134,11 @@ export const STEP_DELAYS_MS = { matching: 1500, almost: 5000 } as const;
           <div class="alert flex flex-col gap-3" role="alert">
             <p>{{ error() }}</p>
             <div class="flex flex-wrap gap-4">
-              <button type="button" class="link min-h-11" (click)="submit()">
-                {{ t.review.tryAgain }}
-              </button>
+              @if (errorCode() !== 'RATE_LIMITED') {
+                <button type="button" class="link min-h-11" (click)="submit()">
+                  {{ t.review.tryAgain }}
+                </button>
+              }
               <a
                 class="link inline-flex min-h-11 items-center"
                 routerLink="/search"
@@ -145,6 +154,7 @@ export const STEP_DELAYS_MS = { matching: 1500, almost: 5000 } as const;
 })
 export class Log implements OnDestroy {
   private readonly log = inject(LogService);
+  private readonly drafts = inject(ReviewDraftService);
 
   /** Query params ?dato=YYYY-MM-DD&maaltid=lunch (bound by the router). */
   readonly dato = input<string | undefined>();
@@ -157,6 +167,7 @@ export class Log implements OnDestroy {
   protected readonly busy = signal(false);
   protected readonly step = signal('');
   protected readonly error = signal<string | null>(null);
+  protected readonly errorCode = signal<string | null>(null);
   protected readonly inputError = signal<string | null>(null);
   protected readonly result = signal<ParseResult | null>(null);
 
@@ -174,10 +185,33 @@ export class Log implements OnDestroy {
   );
 
   private readonly textarea = viewChild<ElementRef<HTMLTextAreaElement>>('textarea');
+  private readonly heading = viewChild<ElementRef<HTMLHeadingElement>>('heading');
   private timers: ReturnType<typeof setTimeout>[] = [];
 
   constructor() {
-    afterNextRender(() => this.textarea()?.nativeElement.focus());
+    // Back from /search in pick mode: show the kept review (it restores its own rows and focus).
+    const draft = this.drafts.resume();
+    if (draft) this.result.set(draft.result);
+    else afterNextRender(() => this.textarea()?.nativeElement.focus());
+  }
+
+  /** Roving tabindex: arrow keys, Home and End move focus between the tabs. */
+  protected onTabKey(event: KeyboardEvent): void {
+    const keys = ['ArrowLeft', 'ArrowRight', 'Home', 'End'];
+    if (!keys.includes(event.key)) return;
+    const tabs = [
+      ...((event.currentTarget as HTMLElement).parentElement?.querySelectorAll<HTMLElement>(
+        '[role=tab]',
+      ) ?? []),
+    ];
+    const current = tabs.indexOf(document.activeElement as HTMLElement);
+    const last = tabs.length - 1;
+    let next = current <= 0 ? last : current - 1; // ArrowLeft, wrapping
+    if (event.key === 'ArrowRight') next = current >= last ? 0 : current + 1;
+    if (event.key === 'Home') next = 0;
+    if (event.key === 'End') next = last;
+    event.preventDefault();
+    tabs[next]?.focus();
   }
 
   ngOnDestroy(): void {
@@ -193,6 +227,7 @@ export class Log implements OnDestroy {
     if (this.busy()) return;
     const text = this.text().trim();
     this.error.set(null);
+    this.errorCode.set(null);
     if (!text) return this.inputError.set(da.log.empty);
     if (text.length > PARSE_TEXT_MAX) return this.inputError.set(da.log.tooLong);
     this.inputError.set(null);
@@ -210,9 +245,13 @@ export class Log implements OnDestroy {
         localTime: localTimeString(),
         ...(meal ? { meal } : {}),
       });
+      this.drafts.clear();
       this.result.set(result);
+      // Screen readers and keyboard users start at the review heading.
+      focusWhenReady(this.heading);
     } catch (err) {
       this.error.set(apiErrorMessage(err));
+      this.errorCode.set(apiErrorCode(err));
     } finally {
       this.clearTimers();
       this.step.set('');
@@ -221,19 +260,17 @@ export class Log implements OnDestroy {
   }
 
   protected tryAgain(): void {
+    this.drafts.clear();
     this.result.set(null);
-    afterNextRenderFocus(this.textarea);
+    focusWhenReady(this.textarea);
   }
 }
 
-function afterNextRenderFocus(
-  ref: () => ElementRef<HTMLTextAreaElement> | undefined,
-  attempts = 5,
-): void {
-  // The textarea is re-created when leaving the review; focus it once it exists.
+function focusWhenReady(ref: () => ElementRef<HTMLElement> | undefined, attempts = 5): void {
+  // Elements are (re)created by the next render; focus once it exists.
   setTimeout(() => {
     const el = ref()?.nativeElement;
     if (el) el.focus();
-    else if (attempts > 0) afterNextRenderFocus(ref, attempts - 1);
+    else if (attempts > 0) focusWhenReady(ref, attempts - 1);
   });
 }

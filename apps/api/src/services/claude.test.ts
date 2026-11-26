@@ -152,6 +152,23 @@ describe('createClaudeParser', () => {
     expect(result.inputTokens).toBe(200);
   });
 
+  it('counts cached prompt tokens as input tokens', async () => {
+    const usage = {
+      input_tokens: 40,
+      output_tokens: 20,
+      cache_creation_input_tokens: 1200,
+      cache_read_input_tokens: 0,
+    } as Anthropic.Usage;
+    const cachedRead = { ...usage, cache_creation_input_tokens: 0, cache_read_input_tokens: 1200 };
+    const { client } = fakeClient(
+      message('ikke json', { usage }),
+      message(valid, { usage: cachedRead }),
+    );
+    const result = await createClaudeParser({ client, model: 'm' }).parse(textInput);
+    expect(result.inputTokens).toBe(2 * (40 + 1200));
+    expect(result.outputTokens).toBe(40);
+  });
+
   it('gives AI_BAD_OUTPUT after two invalid answers', async () => {
     const bad = JSON.stringify({ items: [{ name_da: 'rugbrød', grams: 'mange' }] });
     const { client } = fakeClient(message(bad), message(bad));

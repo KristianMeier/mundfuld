@@ -6,10 +6,12 @@ import { DiaryService, FoodService } from '../../core/api/diary.service';
 import { LogService } from '../../core/api/log.service';
 import { da } from '../../shared/i18n/da';
 import { Log, STEP_DELAYS_MS } from './log';
+import { ReviewDraftService } from './review-draft';
 
 const empty: ParseResult = {
   aiRequestId: '44444444-4444-4444-8444-444444444444',
   items: [],
+  skipped: [],
   noFoodReason: 'Ingen mad.',
 };
 
@@ -110,5 +112,89 @@ describe('Log', () => {
     fixture.detectChanges();
     expect(el.querySelector('[role=alert]')?.textContent).toContain('Det tog for lang tid.');
     expect(el.querySelector('[role=alert]')?.textContent).toContain(da.review.searchManually);
+    expect(el.querySelector('[role=alert]')?.textContent).toContain(da.review.tryAgain);
+  });
+
+  it('hides "Prøv igen" when the daily limit is reached', async () => {
+    parseText.mockRejectedValue(
+      new HttpErrorResponse({
+        status: 429,
+        error: { error: { code: 'RATE_LIMITED', message: 'Du har brugt dine 60 AI-logninger.' } },
+      }),
+    );
+    const { el, fixture, type, submit } = await render();
+    type('kaffe');
+    submit();
+    await vi.runAllTimersAsync();
+    fixture.detectChanges();
+    const alert = el.querySelector('[role=alert]')?.textContent ?? '';
+    expect(alert).toContain('Du har brugt dine 60 AI-logninger.');
+    expect(alert).not.toContain(da.review.tryAgain);
+    expect(alert).toContain(da.review.searchManually);
+  });
+
+  it('roving tabindex: only the selected tab is tabbable, arrow keys move focus', async () => {
+    const { el } = await render();
+    const tabs = [...el.querySelectorAll<HTMLElement>('[role=tab]')];
+    expect(tabs.map((t) => t.getAttribute('tabindex'))).toEqual(['-1', '-1', '-1', '0']);
+    expect(tabs.map((t) => t.getAttribute('aria-controls'))).toEqual([
+      null,
+      null,
+      null,
+      'panel-text',
+    ]);
+    expect(el.querySelector('[role=tabpanel]')?.getAttribute('aria-labelledby')).toBe('tab-text');
+    tabs[3]!.focus();
+    const key = (k: string) =>
+      document.activeElement!.dispatchEvent(
+        new KeyboardEvent('keydown', { key: k, bubbles: true }),
+      );
+    key('ArrowRight');
+    expect(document.activeElement).toBe(tabs[0]);
+    key('ArrowLeft');
+    expect(document.activeElement).toBe(tabs[3]);
+    key('Home');
+    expect(document.activeElement).toBe(tabs[0]);
+    key('End');
+    expect(document.activeElement).toBe(tabs[3]);
+  });
+
+  it('links the field error to the textarea', async () => {
+    const { el, submit } = await render();
+    const ta = el.querySelector('textarea')!;
+    expect(ta.getAttribute('aria-describedby')).toBe('log-text-hint');
+    submit();
+    expect(ta.getAttribute('aria-describedby')).toBe('log-text-hint log-text-error');
+    expect(el.querySelector('#log-text-error')?.textContent).toContain(da.log.empty);
+  });
+
+  it('moves focus to the heading when the result appears; neutral heading when empty', async () => {
+    parseText.mockResolvedValue(empty);
+    const { el, fixture, type, submit } = await render();
+    type('jeg gik en tur');
+    submit();
+    await vi.runAllTimersAsync();
+    fixture.detectChanges();
+    const h1 = el.querySelector('h1')!;
+    expect(h1.textContent?.trim()).toBe(da.log.title);
+    expect(h1.getAttribute('tabindex')).toBe('-1');
+    expect(document.activeElement).toBe(h1);
+  });
+
+  it('uses plain words for the matching step', () => {
+    expect(da.log.steps.matching).toBe('Finder varer i fødevaredatabasen…');
+  });
+
+  it('shows the kept review again when coming back from pick mode', async () => {
+    const drafts = TestBed.inject(ReviewDraftService);
+    drafts.stash({ result: empty, date: '2026-11-26', meal: 'dinner', rows: [], nextKey: 0 });
+    drafts.cancelPick();
+    const { el } = await render();
+    expect(el.textContent).toContain(da.review.noItemsTitle);
+    // Opening /log afresh drops a stale review.
+    drafts.stash({ result: empty, date: '2026-11-26', meal: 'dinner', rows: [], nextKey: 0 });
+    const fresh = await render();
+    expect(fresh.el.querySelector('textarea')).not.toBeNull();
+    expect(drafts.draft()).toBeNull();
   });
 });

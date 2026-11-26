@@ -114,6 +114,9 @@ export const da = {
     unit: 'Enhed',
     meal: 'Måltid',
     save: 'Gem i dagbogen',
+    /** Pick mode (from the review screen): the food goes back to the review, nothing is saved. */
+    pick: 'Vælg',
+    pickHint: 'Varen kommer med på din liste. Intet er gemt endnu.',
     saved: 'Gemt ✓',
     back: 'Tilbage',
     searching: 'Søger…',
@@ -132,7 +135,7 @@ export const da = {
     empty: 'Skriv hvad du har spist.',
     steps: {
       understanding: 'Forstår hvad du skrev…',
-      matching: 'Finder varer i FCDB…',
+      matching: 'Finder varer i fødevaredatabasen…',
       almost: 'Næsten færdig…',
     },
   },
@@ -146,7 +149,9 @@ export const da = {
     showAlternatives: (name: string) => `Skift vare: ${name}`,
     searchSelf: 'Søg selv',
     editAmount: 'Ret mængde',
+    editAmountLabel: (name: string) => `Ret mængde for ${name}`,
     doneAmount: 'Færdig',
+    doneAmountLabel: (name: string) => `Færdig med mængde for ${name}`,
     delete: 'Slet',
     deleteLabel: (name: string) => `Slet ${name}`,
     meal: 'Måltid',
@@ -158,6 +163,13 @@ export const da = {
     youWrote: 'Du skrev',
     noItemsTitle: 'Vi fandt ikke noget mad',
     noItems: 'Vi kunne ikke finde noget mad i det, du skrev.',
+    allRemovedTitle: 'Du har fjernet alle varer',
+    allRemoved: 'Tilføj en vare manuelt, eller prøv igen.',
+    skippedTitle: 'Vi har ikke taget alt med',
+    skipped: (amount: string, name: string) =>
+      `Vi har ikke taget ${amount} ${name} med – tilføj det selv, hvis det er rigtigt.`,
+    unmatched: (n: number) =>
+      `${n} ${n === 1 ? 'vare' : 'varer'} uden match bliver ikke gemt og tæller ikke med i “I alt”.`,
     tryAgain: 'Prøv igen',
     searchManually: 'Søg manuelt',
     addManually: '+ Tilføj vare manuelt',

@@ -11,6 +11,7 @@ export const ErrorCode = z.enum([
   'NOT_FOUND',
   'VALIDATION_FAILED',
   'INCOMPLETE_NUTRITION',
+  'ALREADY_SAVED',
   'RATE_LIMITED',
   'NO_ITEMS_FOUND',
   'AI_TIMEOUT',

@@ -23,6 +23,8 @@ export type AppDeps = {
   parser: () => FoodParser;
   /** AI parses per user per rolling 24 h (env AI_DAILY_LIMIT). */
   aiDailyLimit: number;
+  /** Burst limit on /api/log per user per minute (default 10). */
+  aiPerMinuteLimit?: number;
 };
 
 function lazy<T>(make: () => T): () => T {
@@ -67,7 +69,14 @@ export function createApp(deps: AppDeps = defaultDeps()): Express {
   api.use('/foods', authed, foodsRouter(deps.db));
   api.use('/favorites', authed, favoritesRouter(deps.db));
   api.use('/diary', authed, diaryRouter(deps.db));
-  api.use('/log', authed, logRouter(deps.db, deps.parser, deps.aiDailyLimit));
+  api.use(
+    '/log',
+    authed,
+    logRouter(deps.db, deps.parser, {
+      daily: deps.aiDailyLimit,
+      ...(deps.aiPerMinuteLimit ? { perMinute: deps.aiPerMinuteLimit } : {}),
+    }),
+  );
 
   app.use('/api', api);
   app.use(notFoundHandler);

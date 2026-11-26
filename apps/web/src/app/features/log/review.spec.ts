@@ -1,9 +1,11 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { type FoodCandidate, type ParseResult, nutritionForGrams } from '@mundfuld/shared';
 import { DiaryService, FoodService } from '../../core/api/diary.service';
 import { da } from '../../shared/i18n/da';
-import { Review, amountLabel } from './review';
+import { Review, amountLabel, skippedLabel } from './review';
+import { ReviewDraftService } from './review-draft';
 
 // Real FCDB values from apps/api/test/fixtures/fcdb-sample.json.
 const RUGBROD = { kcal: 197.742, protein: 5.463, carbs: 36.466, fat: 1.454 }; // 1671
@@ -57,6 +59,7 @@ const result: ParseResult = {
       needsReview: true,
     },
   ],
+  skipped: [],
 };
 
 describe('amountLabel', () => {
@@ -64,6 +67,15 @@ describe('amountLabel', () => {
     expect(amountLabel({ grams: 90, unit: 'skive', unitCount: 2 })).toBe('2 skiver ≈ 90 g');
     expect(amountLabel({ grams: 45, unit: 'skive', unitCount: 1 })).toBe('1 skive ≈ 45 g');
     expect(amountLabel({ grams: 12.5, unit: null, unitCount: null })).toBe('12,5 g');
+  });
+
+  it('describes skipped items in kg or g', () => {
+    expect(skippedLabel({ aiName: 'kartofler', grams: 5000, reason: 'grams_out_of_range' })).toBe(
+      'Vi har ikke taget 5 kg kartofler med – tilføj det selv, hvis det er rigtigt.',
+    );
+    expect(skippedLabel({ aiName: 'smør', grams: 0.5, reason: 'grams_out_of_range' })).toContain(
+      '0,5 g smør',
+    );
   });
 });
 
@@ -93,7 +105,12 @@ describe('Review', () => {
       ],
     }).compileComponents();
     navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    // RouterLink clicks (pick mode links) go through navigateByUrl.
+    vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+    TestBed.inject(ReviewDraftService).clear();
   });
+
+  const tick = () => new Promise((r) => setTimeout(r));
 
   async function render(r: ParseResult = result) {
     const fixture = TestBed.createComponent(Review);
@@ -184,6 +201,7 @@ describe('Review', () => {
     const { el, button, fixture } = await render({
       aiRequestId: ID.ai,
       items: [],
+      skipped: [],
       noFoodReason: 'Det lyder som en gåtur, ikke mad.',
     });
     expect(el.textContent).toContain('Det lyder som en gåtur, ikke mad.');
@@ -196,5 +214,180 @@ describe('Review', () => {
     );
     expect(manual?.getAttribute('href')).toBe('/search?dato=2026-11-26&maaltid=lunch');
     expect(button(da.review.save)).toBeUndefined();
+  });
+
+  it('tells the user about skipped items, also when nothing else was found', async () => {
+    const skipped = [{ aiName: 'kartofler', grams: 5000, reason: 'grams_out_of_range' as const }];
+    const { el } = await render({ ...result, skipped });
+    expect(el.querySelector('[data-testid=skipped]')?.textContent).toContain(
+      'Vi har ikke taget 5 kg kartofler med',
+    );
+    const only = await render({ aiRequestId: ID.ai, items: [], skipped });
+    expect(only.el.textContent).toContain(da.review.skippedTitle);
+    expect(only.el.textContent).toContain('5 kg kartofler');
+    expect(only.el.textContent).not.toContain(da.review.noItems);
+  });
+
+  it('says that rows without a match are not saved and not in the total', async () => {
+    const { el } = await render();
+    expect(el.querySelector('[data-testid=unmatched]')?.textContent).toContain(
+      '1 vare uden match bliver ikke gemt',
+    );
+    const save = el.querySelector('button[data-role=save]');
+    expect(save?.getAttribute('aria-describedby')).toBe('review-unmatched');
+    const expected = nutritionForGrams(RUGBROD, 90).kcal + nutritionForGrams(LEVERPOSTEJ, 40).kcal;
+    expect(el.querySelector('[data-testid=total]')?.textContent).toContain(`${expected} kcal`);
+  });
+
+  it('shows "Du har fjernet alle varer" when the user deletes every row', async () => {
+    const { el, settle } = await render();
+    for (let i = 0; i < 3; i++) {
+      (items(el)[0]?.querySelector('button[data-role=delete]') as HTMLElement).click();
+      await settle();
+    }
+    expect(el.textContent).toContain(da.review.allRemovedTitle);
+    expect(el.textContent).not.toContain(da.review.noItemsTitle);
+    await tick();
+    expect(document.activeElement?.getAttribute('data-testid')).toBe('all-removed');
+  });
+
+  const buttonIn = (li: Element | undefined, text: string) =>
+    [...(li?.querySelectorAll('button') ?? [])].find((b) =>
+      b.textContent?.includes(text),
+    ) as HTMLButtonElement;
+
+  it('moves focus sensibly after choosing an alternative and after deleting', async () => {
+    const { el, settle } = await render();
+    (items(el)[0]?.querySelector('button[data-role=swap]') as HTMLButtonElement).click();
+    await settle();
+    buttonIn(items(el)[0], 'Rugbrød, lyst').click();
+    await settle();
+    await tick();
+    expect(document.activeElement?.getAttribute('aria-label')).toBe(
+      da.review.showAlternatives('Rugbrød, lyst'),
+    );
+
+    // Deleting the first row focuses the next row; deleting the last focuses "Gem i dagbogen".
+    (items(el)[0]?.querySelector('button[data-role=delete]') as HTMLElement).click();
+    await settle();
+    await tick();
+    expect(document.activeElement?.getAttribute('aria-label')).toBe(
+      da.review.showAlternatives('Leverpostej'),
+    );
+    (items(el)[1]?.querySelector('button[data-role=delete]') as HTMLElement).click();
+    await settle();
+    await tick();
+    expect(document.activeElement?.getAttribute('data-role')).toBe('save');
+  });
+
+  it('labels the amount buttons with the food name', async () => {
+    const { el } = await render();
+    const amountButtons = [...el.querySelectorAll('button')].filter(
+      (b) => b.textContent?.trim() === da.review.editAmount,
+    );
+    expect(amountButtons.map((b) => b.getAttribute('aria-label'))).toEqual([
+      'Ret mængde for Rugbrød, fuldkorn, industrifremstillet',
+      'Ret mængde for Leverpostej',
+    ]);
+  });
+
+  it('ignores portion units that arrive after the user picked another food', async () => {
+    let resolveDetail!: (v: unknown) => void;
+    detail.mockReturnValueOnce(new Promise((r) => (resolveDetail = r)));
+    const { el, settle } = await render();
+    buttonIn(items(el)[0], da.review.editAmount).click();
+    await settle();
+    // Meanwhile: choose "Rugbrød, lyst", then open its amount picker before the old units arrive.
+    (items(el)[0]?.querySelector('button[data-role=swap]') as HTMLButtonElement).click();
+    await settle();
+    buttonIn(items(el)[0], 'Rugbrød, lyst').click();
+    await settle();
+    resolveDetail({ portionUnits: [{ unit: 'skive', grams: 45 }] });
+    await settle();
+    // The old units were not applied to the new food, so its own units are fetched.
+    buttonIn(items(el)[0], da.review.editAmount).click();
+    await settle();
+    expect(detail).toHaveBeenLastCalledWith(ID.lyst);
+  });
+
+  it('shows "allerede gemt" when the meal was saved before', async () => {
+    add.mockRejectedValue(
+      new HttpErrorResponse({
+        status: 409,
+        error: { error: { code: 'ALREADY_SAVED', message: 'Det her måltid er allerede gemt.' } },
+      }),
+    );
+    const { el, settle, button } = await render();
+    button(da.review.save)!.click();
+    await settle();
+    expect(el.querySelector('[role=alert]')?.textContent).toContain(
+      'Det her måltid er allerede gemt.',
+    );
+    expect(navigate).not.toHaveBeenCalled();
+  });
+
+  it('"Søg selv" keeps the review; the picked food replaces that row on return', async () => {
+    const drafts = TestBed.inject(ReviewDraftService);
+    const first = await render();
+    // Delete the bread first: the kept review must remember that too.
+    (items(first.el)[0]?.querySelector('button[data-role=delete]') as HTMLElement).click();
+    await first.settle();
+    const link = [...first.el.querySelectorAll('a')].find(
+      (a) => a.textContent?.trim() === da.review.searchSelf,
+    )!;
+    expect(link.getAttribute('href')).toBe('/search?pick=2&dato=2026-11-26&maaltid=lunch');
+    link.click();
+    expect(drafts.draft()?.rows.map((r) => r.key)).toEqual([1, 2]);
+    first.fixture.destroy();
+
+    // The search page hands back a food (real FCDB 1671 values) and /log resumes.
+    drafts.completePick({
+      target: 2,
+      candidate: cand(ID.rugbrod, 'Rugbrød, fuldkorn, industrifremstillet', RUGBROD, 45),
+      amount: { grams: 45, unit: 'skive', unitCount: 1 },
+      units: [{ unit: 'skive', grams: 45 }],
+    });
+    expect(drafts.resume()?.result.aiRequestId).toBe(ID.ai);
+    const back = await render();
+    const rows = items(back.el);
+    expect(rows).toHaveLength(2);
+    expect(rows[0]?.textContent).toContain('Leverpostej');
+    expect(rows[1]?.textContent).toContain('Rugbrød, fuldkorn, industrifremstillet');
+    expect(rows[1]?.textContent).toContain('1 skive ≈ 45 g');
+    expect(rows[1]?.textContent).toContain(`${nutritionForGrams(RUGBROD, 45).kcal} kcal`);
+    expect(back.el.querySelector('[data-testid=unmatched]')).toBeNull();
+
+    back.button(da.review.save)!.click();
+    await back.settle();
+    expect(add).toHaveBeenCalledWith(
+      expect.objectContaining({
+        items: [
+          { foodId: ID.lever, grams: 40, unit: null, unitCount: null, logSource: 'text' },
+          { foodId: ID.rugbrod, grams: 45, unit: 'skive', unitCount: 1, logSource: 'text' },
+        ],
+      }),
+    );
+    expect(drafts.draft()).toBeNull();
+  });
+
+  it('"Tilføj vare manuelt" adds the picked food as a new row', async () => {
+    const drafts = TestBed.inject(ReviewDraftService);
+    const first = await render();
+    const addLink = [...first.el.querySelectorAll('a')].find(
+      (a) => a.textContent?.trim() === da.review.addManually,
+    )!;
+    expect(addLink.getAttribute('href')).toBe('/search?pick=new&dato=2026-11-26&maaltid=lunch');
+    addLink.click();
+    first.fixture.destroy();
+    drafts.completePick({
+      target: 'new',
+      candidate: cand(ID.lyst, 'Rugbrød, lyst', RUGBROD_LYST, 30),
+      amount: { grams: 30, unit: null, unitCount: null },
+      units: [],
+    });
+    drafts.resume();
+    const back = await render();
+    expect(items(back.el)).toHaveLength(4);
+    expect(items(back.el)[3]?.textContent).toContain('Rugbrød, lyst');
   });
 });
