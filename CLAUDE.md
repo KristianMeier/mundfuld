@@ -41,8 +41,15 @@ Angular 22 (apps/web) · Express 5 + TypeScript (apps/api) · Neon Postgres (Fra
 - Alle andre `/api`-ruter (undtagen `/health`) bag `requireAuth`; bruger-id altid fra `res.locals`, aldrig fra body.
 - Frontend kalder Better Auths REST-endpoints med HttpClient (biblioteket er ikke i browser-bundlen).
 - Angular-guards: alle `inject()` før første `await` (ellers NG0203 – testet i `guards.spec.ts`).
-- Mål beregnes altid på serveren (`calculateGoals` i shared); klientens tal ignoreres.
+- **Kun tracking:** appen spørger aldrig om vægt/højde/alder og beregner ikke mål. Valgfrit kaloriemål (1.200–6.000) og proteinmål (20–400) i `profiles`. Ingen vægtdata (F9 fjernet).
 - `AUTH_SECRET` er sat i `.env` og i Vercel (production + preview, forskellige værdier). `APP_URL` i Vercel production = https://www.mundfuld.app.
+
+## Dagbog (M3)
+- `/api/diary` (dag, entries, PATCH/DELETE, copy), `/api/foods/recent`, `/api/foods/:id` (med portionsenheder), `/api/favorites`.
+- Næring beregnes altid på serveren ud fra `foods` og gemmes som snapshot i `diary_entries`; klientens tal ignoreres. Varer uden kcal/protein/kulhydrat/fedt afvises (`INCOMPLETE_NUTRITION`).
+- Datoer er brugerens lokale dato (`?dato=YYYY-MM-DD`). Måltid vælges ud fra klokken (`mealForTime` i shared).
+- Gemte måltider (resten af F8) er ikke bygget endnu.
+- `ELEVENLABS_API_KEY` er sat i `.env` og i Vercel (production + preview).
 
 ## Database og data
 - Én Neon-database (`mundfuld-db`, Frankfurt) deles af lokal udvikling og produktion.

@@ -5,7 +5,8 @@ import { type Auth, createAuth } from './auth.js';
 import { getDb } from './db/client.js';
 import { errorHandler, notFoundHandler } from './middleware/error-handler.js';
 import { requireAuth } from './middleware/require-auth.js';
-import { foodsRouter } from './routes/foods.js';
+import { diaryRouter } from './routes/diary.js';
+import { favoritesRouter, foodsRouter } from './routes/foods.js';
 import { healthRouter } from './routes/health.js';
 import { profileRouter } from './routes/profile.js';
 import type { AppDb } from './services/food-search.js';
@@ -51,6 +52,8 @@ export function createApp(deps: AppDeps = defaultDeps()): Express {
   api.use('/health', healthRouter);
   api.use('/profile', authed, profileRouter(deps.db));
   api.use('/foods', authed, foodsRouter(deps.db));
+  api.use('/favorites', authed, favoritesRouter(deps.db));
+  api.use('/diary', authed, diaryRouter(deps.db));
 
   app.use('/api', api);
   app.use(notFoundHandler);

@@ -1,6 +1,6 @@
 import type { Express } from 'express';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { ApiErrorBody, GoalResultSchema, ProfileResponse } from '@mundfuld/shared';
+import { ApiErrorBody, ProfileResponse } from '@mundfuld/shared';
 import { createTestApp, signUp } from '../../test/test-app.js';
 
 let app: Express;
@@ -11,77 +11,52 @@ beforeAll(async () => {
 }, 60_000);
 afterAll(() => close());
 
-const answers = {
-  sex: 'male',
-  birthYear: 1992,
-  heightCm: 182,
-  weightKg: 85,
-  activityFactor: 1.55,
-  goal: 'lose',
-  paceKgPerWeek: 0.5,
-};
+const profileOf = (body: unknown) => ProfileResponse.parse(body).profile;
 
 describe('/api/profile', () => {
   it('is null before onboarding', async () => {
     const { agent } = await signUp(app);
-    const res = await agent.get('/api/profile');
-    expect(ProfileResponse.parse(res.body).profile).toBeNull();
+    expect(profileOf((await agent.get('/api/profile')).body)).toBeNull();
   });
 
-  it('calculates goals without saving', async () => {
+  it('saves optional targets', async () => {
     const { agent } = await signUp(app);
-    const res = await agent.post('/api/profile/calculate').send(answers);
+    const res = await agent.put('/api/profile').send({ kcalTarget: 2000, proteinGTarget: 150 });
     expect(res.status).toBe(200);
-    const goals = GoalResultSchema.parse(res.body);
-    expect(goals.kcalTarget).toBe(goals.tdee - 550);
-    expect(ProfileResponse.parse((await agent.get('/api/profile')).body).profile).toBeNull();
-  });
-
-  it('saves onboarding with server-calculated targets and today’s weight', async () => {
-    const { agent } = await signUp(app);
-    const calc = GoalResultSchema.parse(
-      (await agent.post('/api/profile/calculate').send(answers)).body,
-    );
-    const res = await agent
-      .put('/api/profile')
-      .send({ ...answers, localDate: '2026-11-26', kcalTarget: 900 });
-    expect(res.status).toBe(200);
-    const { profile } = ProfileResponse.parse(res.body);
-    expect(profile).toMatchObject({
-      sex: 'male',
-      goal: 'lose',
-      kcalTarget: calc.kcalTarget, // the client's kcalTarget: 900 is ignored
-      proteinGTarget: calc.proteinG,
-      latestWeightKg: 85,
+    expect(profileOf(res.body)).toEqual({
+      kcalTarget: 2000,
+      proteinGTarget: 150,
+      autoSendTranscript: false,
     });
   });
 
-  it('updates the profile and overwrites the weight for the same date', async () => {
+  it('skipping onboarding stores a profile without targets', async () => {
     const { agent } = await signUp(app);
-    await agent.put('/api/profile').send({ ...answers, localDate: '2026-11-26' });
-    const res = await agent
-      .put('/api/profile')
-      .send({ ...answers, goal: 'maintain', weightKg: 84, localDate: '2026-11-26' });
-    const { profile } = ProfileResponse.parse(res.body);
-    expect(profile).toMatchObject({ goal: 'maintain', paceKgPerWeek: 0, latestWeightKg: 84 });
+    await agent.put('/api/profile').send({ kcalTarget: null, proteinGTarget: null });
+    expect(profileOf((await agent.get('/api/profile')).body)).toMatchObject({
+      kcalTarget: null,
+      proteinGTarget: null,
+    });
   });
 
-  it('keeps users apart', async () => {
+  it('updates targets and keeps users apart', async () => {
     const a = await signUp(app);
     const b = await signUp(app);
-    await a.agent.put('/api/profile').send({ ...answers, localDate: '2026-11-26' });
-    expect(ProfileResponse.parse((await b.agent.get('/api/profile')).body).profile).toBeNull();
+    await a.agent.put('/api/profile').send({ kcalTarget: 2000, proteinGTarget: null });
+    await a.agent.put('/api/profile').send({ kcalTarget: 2200, proteinGTarget: 120 });
+    expect(profileOf((await a.agent.get('/api/profile')).body)?.kcalTarget).toBe(2200);
+    expect(profileOf((await b.agent.get('/api/profile')).body)).toBeNull();
   });
 
   it.each([
-    ['under 18', { birthYear: new Date().getFullYear() - 17 }],
-    ['pace above 0.5', { paceKgPerWeek: 1 }],
-    ['unknown activity factor', { activityFactor: 2 }],
-    ['missing height', { heightCm: undefined }],
-  ])('rejects %s with a Danish message', async (_label, patch) => {
+    ['a kcal target below 1200', { kcalTarget: 900, proteinGTarget: null }],
+    ['a kcal target above 6000', { kcalTarget: 7000, proteinGTarget: null }],
+    ['a missing field', { kcalTarget: 2000 }],
+    ['text', { kcalTarget: 'masser', proteinGTarget: null }],
+  ])('rejects %s with a Danish message', async (_label, body) => {
     const { agent } = await signUp(app);
-    const res = await agent.post('/api/profile/calculate').send({ ...answers, ...patch });
+    const res = await agent.put('/api/profile').send(body);
     expect(res.status).toBe(400);
-    expect(ApiErrorBody.parse(res.body).error.code).toBe('VALIDATION_FAILED');
+    expect(ApiErrorBody.parse(res.body).error.message).toMatch(/1\.200/);
   });
 });

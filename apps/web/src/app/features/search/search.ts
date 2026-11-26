@@ -1,0 +1,330 @@
+import {
+  Component,
+  type ElementRef,
+  afterNextRender,
+  computed,
+  effect,
+  inject,
+  input,
+  signal,
+  viewChild,
+} from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { Router, RouterLink } from '@angular/router';
+import {
+  type FoodDetail,
+  type FoodSummary,
+  MEAL_ORDER,
+  type Meal,
+  Meal as MealSchema,
+  hasCompleteNutrition,
+} from '@mundfuld/shared';
+import { DiaryService, FoodService, apiErrorMessage } from '../../core/api/diary.service';
+import { isValidDateString, localDateString } from '../../shared/format/date';
+import { DaNumberPipe } from '../../shared/format/number';
+import { da } from '../../shared/i18n/da';
+import { type Amount, AmountPicker } from '../../shared/ui/amount-picker';
+
+export const SEARCH_DEBOUNCE_MS = 250;
+
+/**
+ * Manual search (SPEC.md F6): live search in our own database only (FCDB + cached OFF),
+ * favourites and recent foods when the field is empty (F8), then pick an amount and save.
+ */
+@Component({
+  selector: 'app-search',
+  imports: [FormsModule, RouterLink, DaNumberPipe, AmountPicker],
+  template: `
+    <main class="page">
+      <header class="flex items-center gap-3">
+        @if (selected()) {
+          <button type="button" class="link min-h-11" (click)="selected.set(null)">
+            ← {{ t.search.back }}
+          </button>
+        } @else {
+          <a
+            class="link inline-flex min-h-11 items-center"
+            routerLink="/"
+            [queryParams]="backParams()"
+            >← {{ t.search.back }}</a
+          >
+        }
+        <h1 class="text-xl font-bold tracking-tight">{{ t.search.title }}</h1>
+      </header>
+
+      @if (error()) {
+        <p class="alert" role="alert">{{ error() }}</p>
+      }
+
+      @if (selected(); as f) {
+        <section class="card flex flex-col gap-4" aria-labelledby="food-name">
+          <div class="flex items-start justify-between gap-3">
+            <div>
+              <h2 id="food-name" class="text-lg font-semibold">{{ f.name }}</h2>
+              <p class="muted text-sm">
+                {{ sourceLabel(f.source) }} · {{ f.per100g.kcal | daNumber }} kcal
+                {{ t.search.per100 }}
+              </p>
+            </div>
+            <button
+              type="button"
+              class="btn-secondary min-h-11 w-11 shrink-0 px-0 text-lg"
+              [attr.aria-pressed]="isFav(f.id)"
+              [attr.aria-label]="isFav(f.id) ? t.search.removeFavorite : t.search.addFavorite"
+              (click)="toggleFavorite(f)"
+            >
+              {{ isFav(f.id) ? '★' : '☆' }}
+            </button>
+          </div>
+          <app-amount-picker
+            [per100g]="f.per100g"
+            [portionUnits]="f.portionUnits"
+            (amountChange)="amount.set($event)"
+          />
+          <div>
+            <label class="label" for="meal">{{ t.search.meal }}</label>
+            <select id="meal" name="meal" class="input" [(ngModel)]="meal">
+              @for (m of meals; track m) {
+                <option [value]="m">{{ t.diary.meals[m] }}</option>
+              }
+            </select>
+          </div>
+          <button
+            type="button"
+            class="btn-primary"
+            [disabled]="!amount() || busy()"
+            (click)="save(f)"
+          >
+            {{ busy() ? t.common.loading : t.search.save }}
+          </button>
+        </section>
+      } @else {
+        <div>
+          <label class="sr-only" for="q">{{ t.search.label }}</label>
+          <input
+            #q
+            id="q"
+            class="input"
+            type="search"
+            autocomplete="off"
+            enterkeyhint="search"
+            [placeholder]="t.search.placeholder"
+            [ngModel]="query()"
+            (ngModelChange)="onQuery($event)"
+          />
+        </div>
+        <p class="sr-only" aria-live="polite">
+          {{ searching() ? t.search.searching : resultsStatus() }}
+        </p>
+
+        @if (query().trim()) {
+          <ul class="card divide-y divide-[var(--color-line)] p-0" data-testid="results">
+            @for (item of results(); track item.id) {
+              <li>
+                <button
+                  type="button"
+                  class="flex min-h-14 w-full items-center justify-between gap-3 px-4 py-2 text-left hover:bg-[var(--color-line)]/30"
+                  (click)="choose(item)"
+                >
+                  <span>
+                    <span class="block">{{ item.name }}</span>
+                    <span class="muted block text-xs">
+                      {{ sourceLabel(item.source) }}
+                      @if (!complete(item)) {
+                        · {{ t.search.incomplete }}
+                      }
+                    </span>
+                  </span>
+                  <span class="shrink-0 text-right text-sm"
+                    >{{ item.per100g.kcal | daNumber }} kcal<span class="muted block text-xs">{{
+                      t.search.per100
+                    }}</span></span
+                  >
+                </button>
+              </li>
+            } @empty {
+              @if (!searching()) {
+                <li class="muted px-4 py-3">{{ t.search.noResults }}</li>
+              }
+            }
+          </ul>
+        } @else {
+          @if (favorites().length) {
+            <section aria-labelledby="fav-title">
+              <h2 id="fav-title" class="label">{{ t.search.favorites }}</h2>
+              <ul class="card divide-y divide-[var(--color-line)] p-0">
+                @for (item of favorites(); track item.id) {
+                  <li>
+                    <button
+                      type="button"
+                      class="min-h-12 w-full px-4 py-2 text-left hover:bg-[var(--color-line)]/30"
+                      (click)="choose(item)"
+                    >
+                      ★ {{ item.name }}
+                    </button>
+                  </li>
+                }
+              </ul>
+            </section>
+          }
+          @if (recent().length) {
+            <section aria-labelledby="recent-title">
+              <h2 id="recent-title" class="label">{{ t.search.recent }}</h2>
+              <ul class="card divide-y divide-[var(--color-line)] p-0">
+                @for (item of recent(); track item.id) {
+                  <li>
+                    <button
+                      type="button"
+                      class="min-h-12 w-full px-4 py-2 text-left hover:bg-[var(--color-line)]/30"
+                      (click)="choose(item)"
+                    >
+                      {{ item.name }}
+                    </button>
+                  </li>
+                }
+              </ul>
+            </section>
+          }
+          @if (!favorites().length && !recent().length) {
+            <p class="muted">{{ t.search.emptyHint }}</p>
+          }
+        }
+      }
+    </main>
+  `,
+})
+export class Search {
+  private readonly foods = inject(FoodService);
+  private readonly diary = inject(DiaryService);
+  private readonly router = inject(Router);
+
+  readonly dato = input<string | undefined>();
+  readonly maaltid = input<string | undefined>();
+
+  protected readonly t = da;
+  protected readonly meals = MEAL_ORDER;
+  protected meal: Meal = 'breakfast';
+
+  protected readonly query = signal('');
+  protected readonly results = signal<FoodSummary[]>([]);
+  protected readonly searching = signal(false);
+  protected readonly favorites = signal<FoodSummary[]>([]);
+  protected readonly recent = signal<FoodSummary[]>([]);
+  protected readonly selected = signal<FoodDetail | null>(null);
+  protected readonly amount = signal<Amount | null>(null);
+  protected readonly busy = signal(false);
+  protected readonly error = signal<string | null>(null);
+
+  private readonly date = computed(() => {
+    const d = this.dato();
+    return isValidDateString(d) ? d : localDateString();
+  });
+  protected readonly backParams = computed(() =>
+    this.date() === localDateString() ? {} : { dato: this.date() },
+  );
+  protected readonly resultsStatus = computed(() =>
+    this.query().trim() ? `${this.results().length} resultater` : '',
+  );
+
+  private readonly qInput = viewChild<ElementRef<HTMLInputElement>>('q');
+  private timer: ReturnType<typeof setTimeout> | undefined;
+  private requestId = 0;
+
+  constructor() {
+    effect(() => {
+      const m = MealSchema.safeParse(this.maaltid());
+      if (m.success) this.meal = m.data;
+    });
+    void this.loadLists();
+    afterNextRender(() => this.qInput()?.nativeElement.focus());
+  }
+
+  private async loadLists(): Promise<void> {
+    try {
+      const [favorites, recent] = await Promise.all([this.foods.favorites(), this.foods.recent()]);
+      this.favorites.set(favorites);
+      this.recent.set(recent);
+    } catch (err) {
+      this.error.set(apiErrorMessage(err));
+    }
+  }
+
+  protected onQuery(q: string): void {
+    this.query.set(q);
+    clearTimeout(this.timer);
+    if (!q.trim()) {
+      this.results.set([]);
+      this.searching.set(false);
+      return;
+    }
+    this.searching.set(true);
+    this.timer = setTimeout(() => void this.runSearch(q.trim()), SEARCH_DEBOUNCE_MS);
+  }
+
+  private async runSearch(q: string): Promise<void> {
+    const id = ++this.requestId;
+    try {
+      const items = await this.foods.search(q);
+      if (id === this.requestId) this.results.set(items);
+    } catch (err) {
+      if (id === this.requestId) this.error.set(apiErrorMessage(err));
+    } finally {
+      if (id === this.requestId) this.searching.set(false);
+    }
+  }
+
+  protected complete(item: FoodSummary): boolean {
+    return hasCompleteNutrition(item.per100g);
+  }
+
+  protected sourceLabel(source: FoodSummary['source']): string {
+    return da.search.source[source];
+  }
+
+  protected isFav(id: string): boolean {
+    return this.favorites().some((f) => f.id === id);
+  }
+
+  protected async choose(item: FoodSummary): Promise<void> {
+    this.error.set(null);
+    if (!this.complete(item)) {
+      this.error.set('Varen har ufuldstændige næringsdata. Vælg en anden vare.');
+      return;
+    }
+    try {
+      this.amount.set(null);
+      this.selected.set(await this.foods.detail(item.id));
+    } catch (err) {
+      this.error.set(apiErrorMessage(err));
+    }
+  }
+
+  protected async toggleFavorite(f: FoodDetail): Promise<void> {
+    const next = !this.isFav(f.id);
+    try {
+      await this.foods.setFavorite(f.id, next);
+      this.favorites.set(await this.foods.favorites());
+    } catch (err) {
+      this.error.set(apiErrorMessage(err));
+    }
+  }
+
+  protected async save(f: FoodDetail): Promise<void> {
+    const amount = this.amount();
+    if (!amount) return;
+    this.busy.set(true);
+    this.error.set(null);
+    try {
+      await this.diary.add({
+        date: this.date(),
+        meal: this.meal,
+        items: [{ foodId: f.id, ...amount, logSource: 'search' }],
+      });
+      await this.router.navigate(['/'], { queryParams: this.backParams() });
+    } catch (err) {
+      this.error.set(apiErrorMessage(err));
+    } finally {
+      this.busy.set(false);
+    }
+  }
+}

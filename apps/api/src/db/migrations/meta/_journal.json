@@ -22,6 +22,20 @@
       "when": 1795719049214,
       "tag": "0002_auth_profiles",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1795720137368,
+      "tag": "0003_tracking_only",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1795720139230,
+      "tag": "0004_diary",
+      "breakpoints": true
     }
   ]
 }

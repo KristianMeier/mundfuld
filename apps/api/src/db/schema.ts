@@ -8,6 +8,7 @@ import {
   jsonb,
   numeric,
   pgTable,
+  primaryKey,
   text,
   timestamp,
   unique,
@@ -15,7 +16,7 @@ import {
 } from 'drizzle-orm/pg-core';
 
 /**
- * Food data (M1), auth + profile + weight (M2). Diary tables arrive in M3.
+ * Food data (M1), auth + profile (M2), diary + favorites (M3).
  * Fuzzy search indexes use f_unaccent() from migration 0000 (unaccent() itself is not IMMUTABLE).
  */
 
@@ -187,7 +188,8 @@ export const accountsRelations = relations(accounts, ({ one }) => ({
 }));
 
 // ---------------------------------------------------------------------------
-// Profile and goals (SPEC.md F2). Health-data consent lives on users (set at sign-up).
+// Profile: optional, user-chosen targets only. Mundfuld never asks for weight,
+// height or age. Health-data consent lives on users (set at sign-up).
 // ---------------------------------------------------------------------------
 
 export const profiles = pgTable(
@@ -196,16 +198,8 @@ export const profiles = pgTable(
     userId: text('user_id')
       .primaryKey()
       .references(() => users.id, { onDelete: 'cascade' }),
-    sex: text('sex').notNull(),
-    birthYear: integer('birth_year').notNull(),
-    heightCm: numeric('height_cm', { mode: 'number' }).notNull(),
-    activityFactor: numeric('activity_factor', { mode: 'number' }).notNull(),
-    goal: text('goal').notNull(),
-    paceKgPerWeek: numeric('pace_kg_per_week', { mode: 'number' }).notNull(),
-    kcalTarget: integer('kcal_target').notNull(),
-    proteinGTarget: integer('protein_g_target').notNull(),
-    carbsGTarget: integer('carbs_g_target').notNull(),
-    fatGTarget: integer('fat_g_target').notNull(),
+    kcalTarget: integer('kcal_target'),
+    proteinGTarget: integer('protein_g_target'),
     autoSendTranscript: boolean('auto_send_transcript').default(false).notNull(),
     createdAt: timestamp('created_at', tz).defaultNow().notNull(),
     updatedAt: timestamp('updated_at', tz)
@@ -214,26 +208,73 @@ export const profiles = pgTable(
       .notNull(),
   },
   (t) => [
-    check('profiles_sex_ck', sql`${t.sex} in ('male', 'female', 'other')`),
-    check('profiles_goal_ck', sql`${t.goal} in ('lose', 'maintain', 'gain')`),
-    check('profiles_pace_ck', sql`${t.paceKgPerWeek} between 0 and 0.5`),
+    check('profiles_kcal_target_ck', sql`${t.kcalTarget} between 1200 and 6000`),
+    check('profiles_protein_target_ck', sql`${t.proteinGTarget} between 20 and 400`),
   ],
 );
 
-/** One weight per user per local date; a new value overwrites (SPEC.md F9). */
-export const weightLogs = pgTable(
-  'weight_logs',
+// ---------------------------------------------------------------------------
+// Diary (SPEC.md F3/F8). Nutrition is snapshotted at save time so later changes in
+// foods (e.g. a new FCDB version) never rewrite history.
+// ---------------------------------------------------------------------------
+
+export const MEALS = ['breakfast', 'lunch', 'dinner', 'snack'] as const;
+export const LOG_SOURCES = [
+  'voice',
+  'photo',
+  'photo_voice',
+  'text',
+  'search',
+  'barcode',
+  'repeat',
+] as const;
+
+export const diaryEntries = pgTable(
+  'diary_entries',
   {
     id: uuid('id').primaryKey().defaultRandom(),
     userId: text('user_id')
       .notNull()
       .references(() => users.id, { onDelete: 'cascade' }),
+    /** The user's local calendar date. */
     date: date('date', { mode: 'string' }).notNull(),
-    weightKg: numeric('weight_kg', { mode: 'number' }).notNull(),
+    meal: text('meal').notNull(),
+    foodId: uuid('food_id')
+      .notNull()
+      .references(() => foods.id, { onDelete: 'restrict' }),
+    grams: numeric('grams', { mode: 'number' }).notNull(),
+    unit: text('unit'),
+    unitCount: numeric('unit_count', { mode: 'number' }),
+    kcal: numeric('kcal', { mode: 'number' }).notNull(),
+    proteinG: numeric('protein_g', { mode: 'number' }).notNull(),
+    carbsG: numeric('carbs_g', { mode: 'number' }).notNull(),
+    fatG: numeric('fat_g', { mode: 'number' }).notNull(),
+    logSource: text('log_source').notNull(),
+    /** Set from M4 when the entry came from an AI parse (FK added with ai_requests). */
+    aiRequestId: uuid('ai_request_id'),
     createdAt: timestamp('created_at', tz).defaultNow().notNull(),
   },
   (t) => [
-    unique('weight_logs_user_date_uq').on(t.userId, t.date),
-    check('weight_logs_weight_ck', sql`${t.weightKg} > 0 and ${t.weightKg} < 500`),
+    index('diary_entries_user_date_idx').on(t.userId, t.date),
+    check('diary_entries_meal_ck', sql`${t.meal} in ('breakfast', 'lunch', 'dinner', 'snack')`),
+    check(
+      'diary_entries_log_source_ck',
+      sql`${t.logSource} in ('voice', 'photo', 'photo_voice', 'text', 'search', 'barcode', 'repeat')`,
+    ),
+    check('diary_entries_grams_ck', sql`${t.grams} > 0 and ${t.grams} <= 5000`),
   ],
+);
+
+export const favorites = pgTable(
+  'favorites',
+  {
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    foodId: uuid('food_id')
+      .notNull()
+      .references(() => foods.id, { onDelete: 'cascade' }),
+    createdAt: timestamp('created_at', tz).defaultNow().notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.foodId] })],
 );

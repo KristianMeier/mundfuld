@@ -10,6 +10,7 @@ export const ErrorCode = z.enum([
   'FORBIDDEN',
   'NOT_FOUND',
   'VALIDATION_FAILED',
+  'INCOMPLETE_NUTRITION',
   'RATE_LIMITED',
   'PAYLOAD_TOO_LARGE',
   'INTERNAL_ERROR',

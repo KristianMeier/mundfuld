@@ -5,7 +5,7 @@
  * Final palette is tuned in M9; components use these tokens, never raw colours.
  */
 @theme {
-  --color-accent: #c2410c;
+  --color-accent: #24786a;
   --color-accent-ink: #ffffff;
   --color-surface: #fbf8f4;
   --color-surface-raised: #ffffff;
@@ -18,7 +18,7 @@
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --color-accent: #fb923c;
+    --color-accent: #5cc4ae;
     --color-accent-ink: #1f1b16;
     --color-surface: #171411;
     --color-surface-raised: #221e1a;

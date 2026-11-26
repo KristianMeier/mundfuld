@@ -79,5 +79,13 @@ export async function createTestDb(): Promise<{ db: AppDb; close: () => Promise<
   ];
   await db.insert(schema.foodSynonyms).values(synonyms);
 
+  // Same values as data/portion-units.da.csv for the foods in the fixture.
+  await db.insert(schema.portionUnits).values([
+    { foodId: null, unit: 'spsk', grams: 15 },
+    { foodId: null, unit: 'skive', grams: 30 },
+    { foodId: idBySource.get('1671') as string, unit: 'skive', grams: 45 },
+    { foodId: idBySource.get('1664') as string, unit: 'stk', grams: 60 },
+  ]);
+
   return { db: db as unknown as AppDb, close: () => client.close() };
 }
