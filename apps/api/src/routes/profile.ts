@@ -1,6 +1,12 @@
 import { eq } from 'drizzle-orm';
 import { Router } from 'express';
-import { GoalsInput, type Profile, type ProfileResponse, apiError } from '@mundfuld/shared';
+import {
+  GoalsInput,
+  type Profile,
+  ProfilePatchInput,
+  type ProfileResponse,
+  apiError,
+} from '@mundfuld/shared';
 import { profiles } from '../db/schema.js';
 import { userIdOf } from '../middleware/require-auth.js';
 import type { AppDb } from '../services/food-search.js';
@@ -43,6 +49,23 @@ export function profileRouter(getDb: () => AppDb): Router {
     await db
       .insert(profiles)
       .values({ userId, ...parsed.data })
+      .onConflictDoUpdate({ target: profiles.userId, set: parsed.data });
+    const body: ProfileResponse = { profile: await loadProfile(db, userId) };
+    res.json(body);
+  });
+
+  /** Changes single settings (F11: "Send automatisk"). Without a profile row, targets stay null. */
+  router.patch('/', async (req, res) => {
+    const parsed = ProfilePatchInput.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json(apiError('VALIDATION_FAILED', 'Indstillingen kunne ikke gemmes.'));
+      return;
+    }
+    const userId = userIdOf(res.locals);
+    const db = getDb();
+    await db
+      .insert(profiles)
+      .values({ userId, kcalTarget: null, proteinGTarget: null, ...parsed.data })
       .onConflictDoUpdate({ target: profiles.userId, set: parsed.data });
     const body: ProfileResponse = { profile: await loadProfile(db, userId) };
     res.json(body);

@@ -209,7 +209,7 @@ Liste over de genkendte varer. For hver:
 Fjernet 26. nov. 2026: appen gemmer ingen vægtdata.
 
 ### F10 – Historik
-- Ugeoversigt: kcal pr. dag som søjler (mod målet, hvis der er et), gennemsnitligt protein.
+- Ugeoversigt (mandag–søndag): kcal pr. dag som søjler (mod målet, hvis der er et), gennemsnitlig kcal og protein. *(M8: gennemsnittet regnes kun over dage med registreringer; søjlerne har en tabel som tekstalternativ.)*
 - Ingen "skam"-farver (rød ved overskridelse undgås – brug neutral farve og en tekst).
 
 ### F11 – Indstillinger og data
@@ -337,7 +337,7 @@ Beskeder til brugeren er på **dansk**; `code` er på engelsk.
 |---|---|---|
 | * | `/api/auth/*` | Auth-biblioteket |
 | POST | `/api/demo/start` | Opretter demo-bruger + session |
-| GET/PUT | `/api/profile` | Profil og mål |
+| GET/PUT/PATCH | `/api/profile` | Profil og mål *(M8: PATCH `{ autoSendTranscript }`)* |
 | POST | `/api/log/transcribe` | `multipart: audio` → `{ transcript, aiRequestId }` *(M5: aiRequestId tilføjet)* |
 | POST | `/api/log/parse` | `multipart: image?, audio?, text?, meal?, localTime` eller JSON `{ text, meal?, localTime, aiRequestId? }` → `ParseResult` *(M5: aiRequestId = genbrug af /transcribe-rækken)* |
 | GET | `/api/foods/search?q=` | Fuzzy søgning (FCDB + cache + evt. OFF) |
@@ -350,8 +350,9 @@ Beskeder til brugeren er på **dansk**; `code` er på engelsk.
 | GET/POST/DELETE | `/api/favorites` | |
 | GET/POST/DELETE | `/api/saved-meals` | |
 | GET | `/api/history?from=&to=` | Dagssummer |
-| GET | `/api/me/export` | JSON-eksport |
-| DELETE | `/api/me` | Slet konto og alle data |
+| GET | `/api/me/export` | JSON-eksport *(M8: `?dato=` = lokal dato i filnavnet)* |
+| GET | `/api/me/sources` | Importerede datasætversioner (`data_sources`) *(M8)* |
+| DELETE | `/api/me` | Slet konto og alle data *(M8: body `{ "confirm": "SLET" }`)* |
 | GET | `/api/health` | Health check |
 
 ### 8.1 `ParseResult`

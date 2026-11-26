@@ -1,0 +1,182 @@
+import { asc, eq } from 'drizzle-orm';
+import { type DataSourcesResponse, EXPORT_FORMAT_VERSION, type UserExport } from '@mundfuld/shared';
+import {
+  accounts,
+  aiRequests,
+  dataSources,
+  diaryEntries,
+  favorites,
+  foods,
+  profiles,
+  sessions,
+  users,
+} from '../db/schema.js';
+import type { AppDb } from './food-search.js';
+
+const iso = (d: Date) => d.toISOString();
+const isoOrNull = (d: Date | null) => (d ? d.toISOString() : null);
+
+/**
+ * Everything Mundfuld stores about one user (SPEC.md F11, GDPR access/portability).
+ * Columns are picked explicitly: password hashes, session tokens and OAuth tokens are never
+ * selected, so they cannot leak by accident when new columns appear.
+ */
+export async function exportUserData(db: AppDb, userId: string): Promise<UserExport | null> {
+  const [user] = await db
+    .select({
+      id: users.id,
+      name: users.name,
+      email: users.email,
+      emailVerified: users.emailVerified,
+      image: users.image,
+      createdAt: users.createdAt,
+      updatedAt: users.updatedAt,
+      isDemo: users.isDemo,
+      demoExpiresAt: users.demoExpiresAt,
+      healthDataConsentAt: users.healthDataConsentAt,
+      adultConfirmedAt: users.adultConfirmedAt,
+    })
+    .from(users)
+    .where(eq(users.id, userId));
+  if (!user) return null;
+
+  const [accountRows, sessionRows, profileRows, entryRows, favoriteRows, aiRows] =
+    await Promise.all([
+      db
+        .select({
+          providerId: accounts.providerId,
+          createdAt: accounts.createdAt,
+          updatedAt: accounts.updatedAt,
+        })
+        .from(accounts)
+        .where(eq(accounts.userId, userId))
+        .orderBy(asc(accounts.createdAt)),
+      db
+        .select({
+          createdAt: sessions.createdAt,
+          updatedAt: sessions.updatedAt,
+          expiresAt: sessions.expiresAt,
+          ipAddress: sessions.ipAddress,
+          userAgent: sessions.userAgent,
+        })
+        .from(sessions)
+        .where(eq(sessions.userId, userId))
+        .orderBy(asc(sessions.createdAt)),
+      db
+        .select({
+          kcalTarget: profiles.kcalTarget,
+          proteinGTarget: profiles.proteinGTarget,
+          autoSendTranscript: profiles.autoSendTranscript,
+          createdAt: profiles.createdAt,
+          updatedAt: profiles.updatedAt,
+        })
+        .from(profiles)
+        .where(eq(profiles.userId, userId)),
+      db
+        .select({
+          id: diaryEntries.id,
+          date: diaryEntries.date,
+          meal: diaryEntries.meal,
+          foodId: diaryEntries.foodId,
+          foodName: foods.nameDa,
+          foodSource: foods.source,
+          grams: diaryEntries.grams,
+          unit: diaryEntries.unit,
+          unitCount: diaryEntries.unitCount,
+          kcal: diaryEntries.kcal,
+          proteinG: diaryEntries.proteinG,
+          carbsG: diaryEntries.carbsG,
+          fatG: diaryEntries.fatG,
+          logSource: diaryEntries.logSource,
+          aiRequestId: diaryEntries.aiRequestId,
+          createdAt: diaryEntries.createdAt,
+        })
+        .from(diaryEntries)
+        .innerJoin(foods, eq(foods.id, diaryEntries.foodId))
+        .where(eq(diaryEntries.userId, userId))
+        .orderBy(asc(diaryEntries.date), asc(diaryEntries.createdAt)),
+      db
+        .select({
+          foodId: favorites.foodId,
+          foodName: foods.nameDa,
+          createdAt: favorites.createdAt,
+        })
+        .from(favorites)
+        .innerJoin(foods, eq(foods.id, favorites.foodId))
+        .where(eq(favorites.userId, userId))
+        .orderBy(asc(favorites.createdAt)),
+      db
+        .select({
+          id: aiRequests.id,
+          inputModes: aiRequests.inputModes,
+          transcript: aiRequests.transcript,
+          model: aiRequests.model,
+          inputTokens: aiRequests.inputTokens,
+          outputTokens: aiRequests.outputTokens,
+          scribeSeconds: aiRequests.scribeSeconds,
+          latencyMs: aiRequests.latencyMs,
+          status: aiRequests.status,
+          errorCode: aiRequests.errorCode,
+          createdAt: aiRequests.createdAt,
+        })
+        .from(aiRequests)
+        .where(eq(aiRequests.userId, userId))
+        .orderBy(asc(aiRequests.createdAt)),
+    ]);
+
+  const profile = profileRows[0];
+  return {
+    format: 'mundfuld-export',
+    version: EXPORT_FORMAT_VERSION,
+    exportedAt: new Date().toISOString(),
+    user: {
+      ...user,
+      createdAt: iso(user.createdAt),
+      updatedAt: iso(user.updatedAt),
+      demoExpiresAt: isoOrNull(user.demoExpiresAt),
+      healthDataConsentAt: isoOrNull(user.healthDataConsentAt),
+      adultConfirmedAt: isoOrNull(user.adultConfirmedAt),
+    },
+    accounts: accountRows.map((a) => ({
+      providerId: a.providerId,
+      createdAt: iso(a.createdAt),
+      updatedAt: iso(a.updatedAt),
+    })),
+    sessions: sessionRows.map((s) => ({
+      ...s,
+      createdAt: iso(s.createdAt),
+      updatedAt: iso(s.updatedAt),
+      expiresAt: iso(s.expiresAt),
+    })),
+    profile: profile
+      ? { ...profile, createdAt: iso(profile.createdAt), updatedAt: iso(profile.updatedAt) }
+      : null,
+    diaryEntries: entryRows.map((e) => ({ ...e, createdAt: iso(e.createdAt) })),
+    favorites: favoriteRows.map((f) => ({ ...f, createdAt: iso(f.createdAt) })),
+    aiRequests: aiRows.map((r) => ({ ...r, createdAt: iso(r.createdAt) })),
+  };
+}
+
+/**
+ * Deletes the user row. Every table with user data references users with ON DELETE CASCADE
+ * (sessions, accounts, profiles, diary_entries, favorites, ai_requests – checked by a test
+ * against the real migrations), so one statement removes everything atomically.
+ * Returns false if the user did not exist.
+ */
+export async function deleteUserData(db: AppDb, userId: string): Promise<boolean> {
+  const deleted = await db.delete(users).where(eq(users.id, userId)).returning({ id: users.id });
+  return deleted.length > 0;
+}
+
+/** Imported dataset versions (data_sources), for "Kilder og licenser". */
+export async function listDataSources(db: AppDb): Promise<DataSourcesResponse> {
+  const rows = await db.select().from(dataSources).orderBy(asc(dataSources.name));
+  return {
+    sources: rows.map((r) => ({
+      name: r.name,
+      version: r.version,
+      doi: r.doi,
+      importedAt: iso(r.importedAt),
+    })),
+  };
+}

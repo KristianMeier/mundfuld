@@ -74,6 +74,16 @@ Angular 22 (apps/web) · Express 5 + TypeScript (apps/api) · Neon Postgres (Fra
 - Gemte måltider (resten af F8) er ikke bygget endnu.
 - `ELEVENLABS_API_KEY` er sat i `.env` og i Vercel (production + preview).
 
+## Historik og indstillinger (M8)
+- Beslutninger: `docs/decisions/M8.md`. Ingen migration.
+- `GET /api/history?from=&to=` (inklusive, maks 92 dage, `HistoryQuery` i shared) → én række pr. dato (tomme dage `entryCount: 0`) + mål. Summer i SQL over snapshots. Datoaritmetik (`addIsoDays`, `dateRange`, `mondayOf`) på `YYYY-MM-DD`-strenge i UTC – aldrig lokal tidszone.
+- Web `/historik?uge=` (mandag–søndag): søjler `aria-hidden` + synlig tabel; målstreg stiplet; ingen skamfarver ("over målet" som dæmpet tekst). Gennemsnit (`historyAverages`) kun over dage med registreringer.
+- `/indstillinger`: mål (link til `/goals`, som nu går tilbage til `/indstillinger` i redigeringstilstand), "Send automatisk" (`PATCH /api/profile { autoSendTranscript }`), tema, eksport, slet konto, log ud, kilder/licenser (FCDB-tekst ordret fra `data/README.md`), ansvarlighedstekst, link til `/privatliv` (offentlig pladsholder til M9). Dagbogens header har kun "Historik" og "Indstillinger".
+- `GET /api/me/export?dato=` → `UserExport` (shared), `Content-Disposition: attachment; filename=mundfuld-data-YYYY-MM-DD.json`, `no-store`. Kolonner vælges eksplicit – aldrig `accounts.password`/tokens eller `sessions.token`.
+- `DELETE /api/me` med `{ "confirm": "SLET" }`: ét `DELETE FROM users` (alle brugertabeller har `ON DELETE CASCADE`), derefter `auth.api.signOut({ returnHeaders: true })` for at udløbe cookien. Better Auths `deleteUser` bruges ikke (kræver kodeord/frisk session og et ekstra endpoint).
+- **Ny tabel med `user_id`?** Giv den `ON DELETE CASCADE`, tilføj den i `exportUserData` og i listen i `me.test.ts` (testen læser `information_schema` og fejler ellers).
+- Web efter sletning: `AuthService.forgetSession()`, `ProfileService.clear()`, `ReviewDraftService.clear()` (temaet bliver) → `/login?slettet=1` med dansk bekræftelse.
+
 ## Database og data
 - Én Neon-database (`mundfuld-db`, Frankfurt) deles af lokal udvikling og produktion.
 - FCDB-felter = deklarationskolonnerne (kcal 359, protein 317, kulhydrat 318, fedt 141, fibre 168, sukker 245, salt 327); resten i `foods.extra`. Godkendt af Kristian.

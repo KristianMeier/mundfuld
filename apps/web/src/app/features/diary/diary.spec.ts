@@ -100,6 +100,16 @@ describe('Diary', () => {
     expect(link?.getAttribute('href')).toMatch(/^\/log\?dato=\d{4}-\d{2}-\d{2}&maaltid=\w+$/);
   });
 
+  it('links to history and settings from a compact header', async () => {
+    const el = await render(dayWith(null, []));
+    const nav = el.querySelector('header nav')!;
+    expect([...nav.querySelectorAll('a')].map((a) => a.getAttribute('href'))).toEqual([
+      '/historik',
+      '/indstillinger',
+    ]);
+    expect(nav.querySelector('select, button')).toBeNull();
+  });
+
   it('shows a helpful prompt on an empty day', async () => {
     const el = await render(dayWith(null, []));
     expect(el.textContent).toContain(da.diary.emptyDay);

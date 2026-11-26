@@ -1,6 +1,11 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject, signal } from '@angular/core';
-import { type GoalsInput, type Profile, ProfileResponse } from '@mundfuld/shared';
+import {
+  type GoalsInput,
+  type Profile,
+  type ProfilePatchInput,
+  ProfileResponse,
+} from '@mundfuld/shared';
 import { firstValueFrom } from 'rxjs';
 
 @Injectable({ providedIn: 'root' })
@@ -21,6 +26,12 @@ export class ProfileService {
 
   async saveGoals(input: GoalsInput): Promise<Profile | null> {
     const res = ProfileResponse.parse(await firstValueFrom(this.http.put('/api/profile', input)));
+    this._profile.set(res.profile);
+    return res.profile;
+  }
+
+  async patch(input: ProfilePatchInput): Promise<Profile | null> {
+    const res = ProfileResponse.parse(await firstValueFrom(this.http.patch('/api/profile', input)));
     this._profile.set(res.profile);
     return res.profile;
   }

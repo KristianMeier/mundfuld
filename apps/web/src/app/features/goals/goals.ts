@@ -25,7 +25,7 @@ type KcalError = 'kcalLow' | 'kcalHigh' | 'kcalInvalid' | null;
     <main class="page">
       <header>
         @if (editing()) {
-          <a class="link text-sm" routerLink="/">← {{ t.search.back }}</a>
+          <a class="link text-sm" routerLink="/indstillinger">← {{ t.search.back }}</a>
         }
         <h1 class="mt-2 text-2xl font-bold tracking-tight">
           {{ editing() ? t.goals.editTitle : t.goals.title }}
@@ -132,7 +132,8 @@ export class Goals {
     this.error.set(null);
     try {
       await this.profiles.saveGoals({ kcalTarget, proteinGTarget });
-      await this.router.navigateByUrl('/');
+      // Editing is opened from Indstillinger (M8); onboarding continues to the diary.
+      await this.router.navigateByUrl(this.editing() ? '/indstillinger' : '/');
     } catch (err) {
       this.error.set(apiErrorMessage(err));
     } finally {
