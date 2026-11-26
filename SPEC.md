@@ -262,8 +262,10 @@ Landing/login → "Opret konto" → samtykke + 18+ → onboarding (3 skærme) �
 Alle tabeller har `id uuid pk default gen_random_uuid()`, `created_at timestamptz default now()` hvor relevant.
 
 ```
-users                    (håndteres af auth-biblioteket + disse felter)
+users                    (Better Auth: users/sessions/accounts/verifications, id er tekst + disse felter)
   id, email, name, is_demo boolean default false, demo_expires_at timestamptz null
+  health_data_consent_at timestamptz, adult_confirmed_at timestamptz
+  -- samtykke og 18+ sættes ved oprettelse (før profilen findes), derfor her og ikke i profiles
 
 profiles
   user_id pk fk users on delete cascade
@@ -271,8 +273,8 @@ profiles
   birth_year int, height_cm numeric, activity_factor numeric
   goal text check in ('lose','maintain','gain'), pace_kg_per_week numeric
   kcal_target int, protein_g_target int, carbs_g_target int, fat_g_target int
-  health_data_consent_at timestamptz not null
   auto_send_transcript boolean default false
+  -- vægt fra onboarding gemmes i weight_logs for dagens dato
 
 foods                    (både FCDB og Open Food Facts)
   id
@@ -566,7 +568,7 @@ For hver AI-vare:
 
 ## 14. Milepæle (byg i denne rækkefølge)
 
-Hver milepæl afsluttes med: tests grønne, kort status til brugeren, commit (`feat(mX): …`). Spørg brugeren, før du går videre til næste milepæl.
+Hver milepæl afsluttes med: tests grønne, kort status til brugeren, commit (`feat(mX): …`). Fortsæt derefter direkte til næste milepæl.
 
 | # | Milepæl | Indhold | Færdig når |
 |---|---|---|---|
@@ -593,6 +595,14 @@ Hver milepæl afsluttes med: tests grønne, kort status til brugeren, commit (`f
 2. **Adaptivt kalorieforbrug** (à la MacroFactor): estimér faktisk TDEE ud fra vægtudvikling + indtag over 2–3 uger og foreslå justering.
 3. **Opskrifter:** indsæt en opskrift (tekst/URL) → beregn næring pr. portion.
 4. **Ugentlig AI-opsummering** baseret på brugerens egne tal (stadig ingen opfundne næringsværdier).
+5. **Mobilapp (iOS + Android)** – først når web-appen er gennemtestet og brugt i en periode.
+   - Expo / React Native (EAS er allerede sat op), genbruger API'et og `packages/shared`. Ikke en web-wrapper (Apple 4.2).
+   - Gratis i første version. Evt. betaling senere kun via App Store / Google Play-køb (se `MOBILE-IAP-PLAYBOOK.md`).
+   - Kræver: privatlivspolitik på `mundfuld.app/privatliv`, samtykke der nævner Anthropic og ElevenLabs ved navn (Apple 5.1.2), danske tilladelsestekster til kamera/mikrofon, slet konto i appen, demo-konto til reviewere, ingen medicinske løfter, ingen HealthKit / Health Connect i første version.
+   - Kun email + kodeord (eller også "Log ind med Apple", hvis Google-login tilføjes – Apple 4.8).
+   - Android: Google Play "Data safety"-formular, Health apps-erklæring, ny personlig udviklerkonto kræver lukket test med mindst 12 testere i 14 dage før produktion.
+
+   **Beslutninger allerede nu, så mobilappen bliver nem:** Better Auth (har Expo-plugin), samtykketekst i M2 nævner Anthropic og ElevenLabs, privatlivssiden er en rigtig side på `/privatliv`.
 
 ---
 
@@ -638,7 +648,7 @@ Frontend kalder altid `/api` (samme origin), så den behøver ingen env vars.
 
 ## 18. Arbejdsregler for Claude Code
 
-- Byg **én milepæl ad gangen** og stop for godkendelse mellem milepælene.
+- Byg hurtigt og parallelt, hvor opgaverne er uafhængige. Stop kun ved beslutninger om datamodel, privatliv eller omkostninger.
 - Verificér eksterne API'er (ElevenLabs, Open Food Facts, Claude SDK, Better Auth, Vercel) mod deres aktuelle dokumentation i stedet for at gætte parameternavne.
 - **Opfind aldrig næringsdata** – heller ikke i seed- eller testdata. Seed-data skal referere til rigtige FCDB-varer.
 - Skriv tests sammen med koden, ikke bagefter.

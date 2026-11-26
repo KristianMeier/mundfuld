@@ -10,7 +10,7 @@ Læs også `C:\Users\kmia\Documents\Kristian\DEV-SETUP.md` (værktøjer, logins,
 Angular 22 (apps/web) · Express 5 + TypeScript (apps/api) · Neon Postgres (Frankfurt) + Drizzle · Claude API · ElevenLabs Scribe v2 · **ét** Vercel-projekt (`api/index.ts` = Express-funktion, region `fra1`) · npm workspaces · Zod-schemas (`zod/mini`) i packages/shared.
 
 ## Regler
-- Byg én milepæl ad gangen (SPEC.md afsnit 14) og stop for godkendelse mellem dem.
+- Byg hurtigt: fortsæt fra milepæl til milepæl uden at vente på godkendelse. Stop kun ved beslutninger om datamodel, privatliv eller omkostninger. Uafhængige opgaver køres parallelt (subagenter eller egne sessioner i worktrees).
 - Claude-kald må aldrig returnere eller opfinde næringsværdier – kun navne og mængder.
 - Verificér eksterne API'er mod aktuel dokumentation; gæt ikke parameternavne.
 - Svar til Kristian på dansk. UI-tekster og fejlbeskeder til brugeren på dansk (samlet i `apps/web/src/app/shared/i18n/da.ts`). Kode, kommentarer, commits, README og fejlkoder på engelsk.
@@ -34,6 +34,15 @@ Angular 22 (apps/web) · Express 5 + TypeScript (apps/api) · Neon Postgres (Fra
 - `npm run import:fcdb` – importér FCDB + `data/synonyms.da.csv` + `data/portion-units.da.csv` (idempotent, ~1 min)
 - `npx tsx scripts/inspect-fcdb.ts` – vis arkene i FCDB-filen
 - `npm run evals` – kør AI-evals (koster API-kald) (M4)
+
+## Auth og profil (M2)
+- Better Auth i `apps/api/src/auth.ts` (email + kodeord, min. 10 tegn, cookie `better-auth.session_token`, httpOnly, SameSite=Lax). Mountet på `/api/auth/*splat` før `express.json()`.
+- Sign-up kræver `healthDataConsent: true` og `isAdult: true` i body (hook) → tidsstempler på `users`.
+- Alle andre `/api`-ruter (undtagen `/health`) bag `requireAuth`; bruger-id altid fra `res.locals`, aldrig fra body.
+- Frontend kalder Better Auths REST-endpoints med HttpClient (biblioteket er ikke i browser-bundlen).
+- Angular-guards: alle `inject()` før første `await` (ellers NG0203 – testet i `guards.spec.ts`).
+- Mål beregnes altid på serveren (`calculateGoals` i shared); klientens tal ignoreres.
+- `AUTH_SECRET` er sat i `.env` og i Vercel (production + preview, forskellige værdier). `APP_URL` i Vercel production = https://www.mundfuld.app.
 
 ## Database og data
 - Én Neon-database (`mundfuld-db`, Frankfurt) deles af lokal udvikling og produktion.

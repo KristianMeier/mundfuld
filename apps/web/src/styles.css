@@ -12,6 +12,7 @@
   --color-ink: #1f1b16;
   --color-ink-muted: #5c544b;
   --color-line: #e7e0d6;
+  --color-danger: #b42318;
   --font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
 }
 
@@ -24,6 +25,7 @@
     --color-ink: #f4efe8;
     --color-ink-muted: #b5aca1;
     --color-line: #38322c;
+    --color-danger: #f97066;
   }
 }
 
@@ -37,4 +39,47 @@ body {
   color: var(--color-ink);
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
+}
+
+/* Shared building blocks. Touch targets are at least 44 px (SPEC.md 13). */
+@layer components {
+  .page {
+    @apply mx-auto flex min-h-dvh w-full max-w-[480px] flex-col gap-6 px-5 py-8;
+  }
+  .card {
+    @apply rounded-2xl border border-[var(--color-line)] bg-[var(--color-surface-raised)] p-5;
+  }
+  .label {
+    @apply mb-1 block text-sm font-semibold;
+  }
+  .input {
+    @apply min-h-11 w-full rounded-xl border border-[var(--color-line)] bg-[var(--color-surface-raised)] px-3 text-base text-[var(--color-ink)] outline-none focus:border-[var(--color-accent)] focus:ring-2 focus:ring-[var(--color-accent)]/30;
+  }
+  .input[aria-invalid='true'] {
+    @apply border-[var(--color-danger)];
+  }
+  .field-error {
+    @apply mt-1 text-sm text-[var(--color-danger)];
+  }
+  .btn-primary {
+    @apply min-h-12 w-full rounded-xl bg-[var(--color-accent)] px-4 font-semibold text-[var(--color-accent-ink)] transition hover:brightness-95 focus-visible:ring-2 focus-visible:ring-[var(--color-accent)] focus-visible:ring-offset-2 disabled:opacity-60;
+  }
+  .btn-secondary {
+    @apply min-h-12 rounded-xl border border-[var(--color-line)] px-4 font-semibold text-[var(--color-ink)] hover:bg-[var(--color-line)]/40 focus-visible:ring-2 focus-visible:ring-[var(--color-accent)];
+  }
+  .link {
+    @apply font-semibold text-[var(--color-accent)] underline-offset-4 hover:underline;
+  }
+  .choice {
+    @apply flex min-h-12 cursor-pointer items-center gap-3 rounded-xl border border-[var(--color-line)] bg-[var(--color-surface-raised)] px-4 py-3 has-[:checked]:border-[var(--color-accent)] has-[:checked]:ring-2 has-[:checked]:ring-[var(--color-accent)]/30 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-[var(--color-accent)];
+  }
+  .choice input {
+    @apply size-5 shrink-0 accent-[var(--color-accent)];
+  }
+  .alert {
+    @apply rounded-xl border border-[var(--color-danger)]/40 bg-[var(--color-danger)]/10 px-4 py-3 text-sm;
+  }
+  .muted {
+    @apply text-[var(--color-ink-muted)];
+  }
 }

@@ -15,6 +15,13 @@
       "when": 1795717900519,
       "tag": "0001_food_tables",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1795719049214,
+      "tag": "0002_auth_profiles",
+      "breakpoints": true
     }
   ]
 }

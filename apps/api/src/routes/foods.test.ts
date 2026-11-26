@@ -1,15 +1,14 @@
-import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { ApiErrorBody, FoodSearchResponse } from '@mundfuld/shared';
-import { createTestDb } from '../../test/test-db.js';
-import { createApp } from '../app.js';
-import type { AppDb } from '../services/food-search.js';
+import { createTestApp, signUp } from '../../test/test-app.js';
 
-let db: AppDb;
+let agent: Awaited<ReturnType<typeof signUp>>['agent'];
 let close: () => Promise<void>;
 
 beforeAll(async () => {
-  ({ db, close } = await createTestDb());
+  const t = await createTestApp();
+  close = t.close;
+  ({ agent } = await signUp(t.app));
 }, 60_000);
 
 afterAll(async () => {
@@ -17,11 +16,7 @@ afterAll(async () => {
 });
 
 async function search(q: string, limit?: number) {
-  const app = createApp({ db: () => db });
-  const res = await request(app)
-    .get('/api/foods/search')
-    .query(limit ? { q, limit } : { q });
-  return res;
+  return agent.get('/api/foods/search').query(limit ? { q, limit } : { q });
 }
 
 async function names(q: string) {
