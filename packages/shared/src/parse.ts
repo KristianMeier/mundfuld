@@ -38,15 +38,39 @@ export const LocalTime = z.string().check(
 );
 
 /**
- * POST /api/log/parse (M4: JSON with text only). M5/M6 add audio and image as multipart
- * fields next to the same fields.
+ * POST /api/log/parse as JSON. `aiRequestId` (M5) is the id returned by /api/log/transcribe:
+ * the text is then the (possibly edited) transcript and the parse reuses that ai_requests row,
+ * so one voice logging counts as one AI request.
  */
 export const ParseRequest = z.object({
   text: z.string().check(z.trim(), z.minLength(1), z.maxLength(PARSE_TEXT_MAX)),
   meal: z.optional(Meal),
   localTime: LocalTime,
+  aiRequestId: z.optional(z.string().check(z.uuid())),
 });
 export type ParseRequest = z.infer<typeof ParseRequest>;
+
+/**
+ * The text fields of a multipart POST /api/log/parse (M5: audio and/or text). Text is optional
+ * when audio is sent; the route checks that at least one of them is present.
+ */
+export const ParseFormFields = z.object({
+  text: z.optional(z.string().check(z.trim(), z.maxLength(PARSE_TEXT_MAX))),
+  meal: z.optional(Meal),
+  localTime: LocalTime,
+});
+export type ParseFormFields = z.infer<typeof ParseFormFields>;
+
+/** Voice limits (SPEC.md 9.5). The size stays below Vercel's 4.5 MB request body limit. */
+export const AUDIO_MAX_BYTES = 4 * 1024 * 1024;
+export const AUDIO_MAX_SECONDS = 60;
+
+/** POST /api/log/transcribe (multipart field `audio`) → the transcript to show and edit. */
+export const TranscribeResponse = z.object({
+  transcript: z.string(),
+  aiRequestId: z.string(),
+});
+export type TranscribeResponse = z.infer<typeof TranscribeResponse>;
 
 const optionalText = (max: number) => z.optional(z.nullable(z.string().check(z.maxLength(max))));
 

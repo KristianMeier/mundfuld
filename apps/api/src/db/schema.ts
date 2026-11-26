@@ -257,7 +257,10 @@ export const aiRequests = pgTable(
   },
   (t) => [
     index('ai_requests_user_created_idx').on(t.userId, t.createdAt),
-    check('ai_requests_status_ck', sql`${t.status} in ('pending', 'ok', 'no_items', 'error')`),
+    check(
+      'ai_requests_status_ck',
+      sql`${t.status} in ('pending', 'transcribed', 'ok', 'no_items', 'error')`,
+    ),
   ],
 );
 

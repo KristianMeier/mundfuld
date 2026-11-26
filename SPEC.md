@@ -338,8 +338,8 @@ Beskeder til brugeren er på **dansk**; `code` er på engelsk.
 | * | `/api/auth/*` | Auth-biblioteket |
 | POST | `/api/demo/start` | Opretter demo-bruger + session |
 | GET/PUT | `/api/profile` | Profil og mål |
-| POST | `/api/log/transcribe` | `multipart: audio` → `{ transcript }` |
-| POST | `/api/log/parse` | `multipart: image?, audio?, text?, meal?, localTime` → `ParseResult` |
+| POST | `/api/log/transcribe` | `multipart: audio` → `{ transcript, aiRequestId }` *(M5: aiRequestId tilføjet)* |
+| POST | `/api/log/parse` | `multipart: image?, audio?, text?, meal?, localTime` eller JSON `{ text, meal?, localTime, aiRequestId? }` → `ParseResult` *(M5: aiRequestId = genbrug af /transcribe-rækken)* |
 | GET | `/api/foods/search?q=` | Fuzzy søgning (FCDB + cache + evt. OFF) |
 | GET | `/api/foods/barcode/:ean` | Opslag (cache → OFF) |
 | GET | `/api/foods/:id` | Detaljer + portion_units |
@@ -386,7 +386,10 @@ type FoodCandidate = {
 ### 9.1 Tale → tekst (ElevenLabs Scribe v2)
 - Endpoint: ElevenLabs Speech-to-Text (verificér parameternavne i ElevenLabs' docs).
 - Model: Scribe v2 (batch – ikke realtime i MVP). Sprog: dansk.
-- **Keyterms:** send en liste over ~100 almindelige danske madord (rugbrød, leverpostej, rullepølse, frikadeller, remoulade, skyr, havregryn, kartofler, sovs, …) – ligger i `apps/api/src/prompts/keyterms.da.txt`.
+- **Keyterms:** send en liste over ~100 almindelige danske madord (rugbrød, leverpostej, rullepølse, frikadeller, remoulade, skyr, havregryn, kartofler, sovs, …) – ligger i `apps/api/src/prompts/keyterms.da.ts` (eksporteret array, ikke .txt – Vercel-bundling). *Højst 100 termer:* over 100 giver 20 s minimumsafregning pr. kald; keyterms koster +20 %.
+- *Verificeret i M5 (nov. 2026, https://elevenlabs.io/docs/api-reference/speech-to-text/convert):* `POST https://api.elevenlabs.io/v1/speech-to-text`, header `xi-api-key`, multipart `model_id=scribe_v2`, `file`, `language_code=dan` (ISO-639-3), `tag_audio_events=false`, `keyterms` (ét felt pr. term). Svar: `text`, `words`, `audio_duration_secs` (→ `scribe_seconds`). ElevenLabs anbefaler nu Scribe v3 til optaget lyd – ikke skiftet, da SPEC siger v2.
+- Én tale-logning = **ét** AI-kald i rate limit: `/transcribe` reserverer rækken (`input_modes {voice}`, status `transcribed`, transcript, scribe_seconds); den efterfølgende parse sender `aiRequestId` og overtager rækken (skal tilhøre brugeren, være < 30 min gammel og ikke parset før → ellers 404 `NOT_FOUND` / 409 `ALREADY_PARSED` / 409 `TRANSCRIPT_EXPIRED`). Multipart-parse med lyd laver transskription + parse i én række.
+- Lyd: maks 4 MB (413 `PAYLOAD_TOO_LARGE`), filtype via magic bytes (webm/EBML, ogg, mp4/m4a `ftyp`, wav, mp3 – ellers 415 `UNSUPPORTED_AUDIO`), maks 60 s (+2 s tolerance; læses fra mp4/wav-headeren før Scribe, ellers fra Scribes `audio_duration_secs` → 413 `AUDIO_TOO_LONG`).
 - Tom eller meget kort transskription (< 2 ord) → fejl `EMPTY_TRANSCRIPT`: "Vi hørte ikke noget – prøv igen tættere på mikrofonen."
 
 ### 9.2 Fortolkning (Claude)

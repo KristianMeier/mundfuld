@@ -1,10 +1,26 @@
-import { type RequestHandler, Router } from 'express';
+import { type Request, type RequestHandler, type Response, Router } from 'express';
 import { rateLimit } from 'express-rate-limit';
-import { ParseRequest, apiError } from '@mundfuld/shared';
+import multer from 'multer';
+import {
+  AUDIO_MAX_BYTES,
+  ParseFormFields,
+  ParseRequest,
+  type TranscribeResponse,
+  apiError,
+} from '@mundfuld/shared';
 import { userIdOf } from '../middleware/require-auth.js';
+import { AUDIO_MIME, audioDurationSeconds, detectAudioKind } from '../services/audio.js';
 import type { FoodParser } from '../services/claude.js';
 import type { AppDb } from '../services/food-search.js';
-import { LogError, parseLog } from '../services/log-parse.js';
+import {
+  LogError,
+  type LogInput,
+  VOICE_MESSAGES,
+  isAudioTooLong,
+  parseLog,
+  transcribeLog,
+} from '../services/log-parse.js';
+import type { AudioInput, Transcriber } from '../services/scribe.js';
 
 /** Burst limit on /api/log per user (SPEC.md 11); the daily limit is counted in the database. */
 export const DEFAULT_LOG_PER_MINUTE = 10;
@@ -13,14 +29,25 @@ const FIELD_MESSAGES: Record<string, string> = {
   text: 'Skriv hvad du har spist (højst 1.000 tegn).',
   localTime: 'Ugyldigt tidspunkt.',
   meal: 'Ugyldigt måltid.',
+  aiRequestId: 'Ugyldig optagelse. Optag igen.',
 };
 const GENERIC_INVALID = 'Tjek dine oplysninger – noget er ikke udfyldt korrekt.';
 
+export const AUDIO_MESSAGES = {
+  missing: 'Vi fik ingen optagelse. Prøv igen.',
+  tooBig: 'Optagelsen er for stor (højst 4 MB). Prøv en kortere optagelse.',
+  unsupported: 'Vi kan ikke læse den slags lydfil. Optag igen i appen.',
+  badForm: 'Optagelsen kunne ikke sendes. Prøv igen.',
+} as const;
+
 /** The Danish message for the first failing field of a parse request. */
-export function parseRequestErrorMessage(body: unknown): string {
+export function parseRequestErrorMessage(
+  body: unknown,
+  schema: typeof ParseRequest | typeof ParseFormFields = ParseRequest,
+): string {
   // A missing or non-object body fails on `text` first – that's what the user has to fix.
   if (typeof body !== 'object' || body === null) return FIELD_MESSAGES['text'] as string;
-  const result = ParseRequest.safeParse(body);
+  const result = schema.safeParse(body);
   if (result.success) return GENERIC_INVALID;
   const field = result.error.issues[0]?.path[0];
   return (typeof field === 'string' && FIELD_MESSAGES[field]) || GENERIC_INVALID;
@@ -52,37 +79,137 @@ function perMinuteLimiter(limit: number): RequestHandler {
 }
 
 /**
- * Mounted behind requireAuth at /api/log. M4 accepts JSON text; M5/M6 add a multipart
- * branch (audio/image) in front of the same parseLog() pipeline.
+ * Multipart with one `audio` file, kept in memory only (never written to disk or stored).
+ * 4 MB keeps the request under Vercel's 4.5 MB body limit (SPEC.md 9.5).
+ */
+const upload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: AUDIO_MAX_BYTES, files: 1, fields: 10, fieldSize: 16 * 1024 },
+}).single('audio');
+
+/** Runs multer and turns its errors into Danish API errors. Resolves false if it answered. */
+function readMultipart(req: Request, res: Response): Promise<boolean> {
+  return new Promise((resolve, reject) => {
+    upload(req, res, (err: unknown) => {
+      if (!err) return resolve(true);
+      if (err instanceof multer.MulterError) {
+        if (err.code === 'LIMIT_FILE_SIZE') {
+          res.status(413).json(apiError('PAYLOAD_TOO_LARGE', AUDIO_MESSAGES.tooBig));
+        } else {
+          res.status(400).json(apiError('BAD_REQUEST', AUDIO_MESSAGES.badForm));
+        }
+        return resolve(false);
+      }
+      reject(err);
+    });
+  });
+}
+
+/**
+ * Checks the uploaded audio by its magic bytes (not the client's MIME type) and, where the
+ * container says so, its duration. Throws a LogError with a Danish message.
+ */
+export function checkAudio(file: { buffer: Buffer; size: number } | undefined): AudioInput {
+  if (!file) throw new LogError(400, 'VALIDATION_FAILED', AUDIO_MESSAGES.missing);
+  if (file.size === 0) throw new LogError(422, 'EMPTY_TRANSCRIPT', VOICE_MESSAGES.empty);
+  const kind = detectAudioKind(file.buffer);
+  if (!kind) throw new LogError(415, 'UNSUPPORTED_AUDIO', AUDIO_MESSAGES.unsupported);
+  if (isAudioTooLong(audioDurationSeconds(file.buffer, kind))) {
+    throw new LogError(413, 'AUDIO_TOO_LONG', VOICE_MESSAGES.tooLong);
+  }
+  const ext = kind === 'mp4' ? 'm4a' : kind === 'mpeg' ? 'mp3' : kind;
+  return { buffer: file.buffer, mimeType: AUDIO_MIME[kind], filename: `optagelse.${ext}` };
+}
+
+function sendLogError(res: Response, err: unknown): void {
+  if (err instanceof LogError) {
+    res.status(err.status).json(apiError(err.code, err.message));
+    return;
+  }
+  throw err;
+}
+
+/** Text fields of a multipart body; empty strings (FormData) count as missing. */
+function formFields(body: unknown): Record<string, string> {
+  const out: Record<string, string> = {};
+  if (typeof body !== 'object' || body === null) return out;
+  for (const [k, v] of Object.entries(body as Record<string, unknown>)) {
+    if (typeof v === 'string' && v.trim() !== '') out[k] = v;
+  }
+  return out;
+}
+
+/**
+ * Mounted behind requireAuth at /api/log.
+ * - POST /transcribe (multipart `audio`) → { transcript, aiRequestId } (M5).
+ * - POST /parse as JSON `{ text, meal?, localTime, aiRequestId? }` (M4; aiRequestId = M5 reuse of
+ *   the /transcribe row), or multipart `audio?`, `text?`, `meal?`, `localTime` (M5: transcribe +
+ *   parse in one row). M6 adds `image` to the multipart branch.
  */
 export function logRouter(
   getDb: () => AppDb,
   getParser: () => FoodParser,
+  getTranscriber: () => Transcriber,
   limits: { daily: number; perMinute?: number },
 ): Router {
   const router = Router();
   router.use(perMinuteLimiter(limits.perMinute ?? DEFAULT_LOG_PER_MINUTE));
+  const deps = () => ({
+    db: getDb(),
+    parser: getParser(),
+    transcriber: getTranscriber(),
+    dailyLimit: limits.daily,
+  });
 
-  router.post('/parse', async (req, res) => {
-    const input = ParseRequest.safeParse(req.body);
-    if (!input.success) {
-      res.status(400).json(apiError('VALIDATION_FAILED', parseRequestErrorMessage(req.body)));
+  router.post('/transcribe', async (req, res) => {
+    if (!req.is('multipart/form-data')) {
+      res.status(400).json(apiError('VALIDATION_FAILED', AUDIO_MESSAGES.missing));
       return;
     }
+    if (!(await readMultipart(req, res))) return;
     try {
-      res.json(
-        await parseLog(
-          { db: getDb(), parser: getParser(), dailyLimit: limits.daily },
-          userIdOf(res.locals),
-          input.data,
-        ),
-      );
+      const audio = checkAudio(req.file);
+      const out: TranscribeResponse = await transcribeLog(deps(), userIdOf(res.locals), audio);
+      res.json(out);
     } catch (err) {
-      if (err instanceof LogError) {
-        res.status(err.status).json(apiError(err.code, err.message));
+      sendLogError(res, err);
+    }
+  });
+
+  router.post('/parse', async (req, res) => {
+    let input: LogInput;
+    if (req.is('multipart/form-data')) {
+      if (!(await readMultipart(req, res))) return;
+      const fields = formFields(req.body);
+      const parsed = ParseFormFields.safeParse(fields);
+      if (!parsed.success) {
+        res
+          .status(400)
+          .json(apiError('VALIDATION_FAILED', parseRequestErrorMessage(fields, ParseFormFields)));
         return;
       }
-      throw err;
+      if (!req.file && !parsed.data.text) {
+        res.status(400).json(apiError('VALIDATION_FAILED', FIELD_MESSAGES['text'] as string));
+        return;
+      }
+      try {
+        input = { ...parsed.data, ...(req.file ? { audio: checkAudio(req.file) } : {}) };
+      } catch (err) {
+        sendLogError(res, err);
+        return;
+      }
+    } else {
+      const parsed = ParseRequest.safeParse(req.body);
+      if (!parsed.success) {
+        res.status(400).json(apiError('VALIDATION_FAILED', parseRequestErrorMessage(req.body)));
+        return;
+      }
+      input = parsed.data;
+    }
+    try {
+      res.json(await parseLog(deps(), userIdOf(res.locals), input));
+    } catch (err) {
+      sendLogError(res, err);
     }
   });
 

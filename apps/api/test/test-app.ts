@@ -4,6 +4,7 @@ import { createApp } from '../src/app.js';
 import { createAuth } from '../src/auth.js';
 import { type FoodParser, createMockParser } from '../src/services/claude.js';
 import type { AppDb } from '../src/services/food-search.js';
+import { type Transcriber, createMockTranscriber } from '../src/services/scribe.js';
 import { createTestDb } from './test-db.js';
 
 export const TEST_ORIGIN = 'http://localhost:3000';
@@ -11,6 +12,8 @@ export const TEST_ORIGIN = 'http://localhost:3000';
 export type TestAppOptions = {
   /** Fake food parser; tests never call Claude. Default: the deterministic MOCK_AI parser. */
   parser?: FoodParser;
+  /** Fake speech-to-text; tests never call ElevenLabs. Default: the MOCK_AI transcriber. */
+  transcriber?: Transcriber;
   aiDailyLimit?: number;
   aiPerMinuteLimit?: number;
 };
@@ -27,10 +30,12 @@ export async function createTestApp(opts: TestAppOptions = {}): Promise<{
     secret: 'test-secret-for-vitest-only-0123456789',
   });
   const parser = opts.parser ?? createMockParser();
+  const transcriber = opts.transcriber ?? createMockTranscriber();
   const app = createApp({
     db: () => db,
     auth: () => auth,
     parser: () => parser,
+    transcriber: () => transcriber,
     aiDailyLimit: opts.aiDailyLimit ?? 60,
     // High by default so tests that parse often aren't stopped by the burst limiter.
     aiPerMinuteLimit: opts.aiPerMinuteLimit ?? 1000,

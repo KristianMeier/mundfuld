@@ -49,6 +49,15 @@ Angular 22 (apps/web) · Express 5 + TypeScript (apps/api) · Neon Postgres (Fra
 - Pick mode: "Søg selv"/"Tilføj vare manuelt" gemmer review i `ReviewDraftService` (root, kun i hukommelsen) og åbner `/search?pick=<rækkenøgle|new>&dato=&maaltid=`. Søgesiden viser "Vælg" og sender varen + mængden tilbage; `/log` genskaber review og erstatter/tilføjer rækken. Draft ryddes ved gem, "Prøv igen", log ud og når `/log` åbnes på ny. Uden draft (fx efter reload) gemmer søgesiden som normalt.
 - Synonymer tilføjet i `data/synonyms.da.csv`: æble, tomat, kakaomælk, chokolademælk (importeret).
 
+## Tale-logning (M5, backend)
+- Scribe: `services/scribe.ts` (`createScribeTranscriber({ apiKey, fetch?, timeoutMs?, model?, languageCode?, keyterms? })`, injiceres som `AppDeps.transcriber`; `MOCK_AI=true` → `createMockTranscriber`). Verificeret mod https://elevenlabs.io/docs/api-reference/speech-to-text/convert: `POST /v1/speech-to-text`, `xi-api-key`, `model_id=scribe_v2`, `language_code=dan`, `keyterms` ét felt pr. term, svar `text`/`words`/`audio_duration_secs`. Timeout 20 s → `AI_TIMEOUT`. < 2 ord → `EMPTY_TRANSCRIPT` (422).
+- Keyterms i `prompts/keyterms.da.ts` (TS-array). **Højst 100** (test håndhæver): over 100 = 20 s minimumsafregning pr. kald.
+- Lyd: multer memoryStorage (`single('audio')`, 4 MB), magic bytes i `services/audio.ts` (webm/ogg/mp4/wav/mp3; MIME ignoreres), varighed fra mp4-`mvhd`/wav-header før Scribe, ellers fra `audio_duration_secs` efter (maks 60 s + 2 s). Lyd gemmes/logges aldrig.
+- `POST /api/log/transcribe` → `{ transcript, aiRequestId }`: reserverer rækken via `reserve_ai_request()` og sætter status `transcribed` (ny status, migration `0007_ai_request_transcribed`) + transcript + `scribe_seconds`.
+- `POST /api/log/parse`: JSON `{ text, aiRequestId?, meal?, localTime }` – med `aiRequestId` overtages /transcribe-rækken (ét UPDATE: egen bruger, status `transcribed`, < 30 min) → én tale-logning tæller som ét AI-kald. Fejl: 404 `NOT_FOUND`, 409 `ALREADY_PARSED`, 409 `TRANSCRIPT_EXPIRED`. Multipart (`audio?`, `text?`, `meal?`, `localTime`) laver transskription + parse i én række (tekst lægges efter transskriptionen). `ParseResult.transcript` sættes for tale. `model` i rækken = Claude-modellen efter parse (Scribe ses på `scribe_seconds`); `latency_ms` = transskription + parse.
+- Gem fra review efter tale skal bruge `logSource: 'voice'`.
+- Testklip: `pictures-and-voice/voice-notes/*.m4a` (iPhone, mp4/`ftyp`); `audio.test.ts` læser klip 2.
+
 ## Auth og profil (M2)
 - Better Auth i `apps/api/src/auth.ts` (email + kodeord, min. 10 tegn, cookie `better-auth.session_token`, httpOnly, SameSite=Lax). Mountet på `/api/auth/*splat` før `express.json()`.
 - Sign-up kræver `healthDataConsent: true` og `isAdult: true` i body (hook) → tidsstempler på `users`.

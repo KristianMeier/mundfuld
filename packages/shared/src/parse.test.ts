@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   NewEntriesInput,
+  ParseFormFields,
   ParseRequest,
   ParseResult,
   ParseToolInput,
@@ -22,6 +23,25 @@ describe('ParseRequest', () => {
     expect(ParseRequest.safeParse({ ...ok, localTime: '2026-13-40T08:00' }).success).toBe(false);
     expect(ParseRequest.safeParse({ ...ok, meal: 'brunch' }).success).toBe(false);
     expect(ParseRequest.safeParse(ok).success).toBe(true);
+  });
+
+  it('accepts an optional aiRequestId (uuid) from /transcribe', () => {
+    const ok = { text: 'kaffe', localTime: '2026-11-26T08:00' };
+    const id = '44444444-4444-4444-8444-444444444444';
+    expect(ParseRequest.parse({ ...ok, aiRequestId: id }).aiRequestId).toBe(id);
+    expect(ParseRequest.safeParse({ ...ok, aiRequestId: 'abc' }).success).toBe(false);
+  });
+});
+
+describe('ParseFormFields', () => {
+  it('allows a missing or empty text (audio carries the words)', () => {
+    expect(ParseFormFields.parse({ localTime: '2026-11-26T08:00' })).toEqual({
+      localTime: '2026-11-26T08:00',
+    });
+    expect(ParseFormFields.parse({ text: '  ', localTime: '2026-11-26T08:00' }).text).toBe('');
+    expect(
+      ParseFormFields.safeParse({ text: 'x'.repeat(1001), localTime: '2026-11-26T08:00' }).success,
+    ).toBe(false);
   });
 });
 

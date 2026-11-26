@@ -18,6 +18,11 @@ export const ErrorCode = z.enum([
   'AI_FAILED',
   'AI_BAD_OUTPUT',
   'PAYLOAD_TOO_LARGE',
+  'UNSUPPORTED_AUDIO',
+  'AUDIO_TOO_LONG',
+  'EMPTY_TRANSCRIPT',
+  'ALREADY_PARSED',
+  'TRANSCRIPT_EXPIRED',
   'INTERNAL_ERROR',
 ]);
 export type ErrorCode = z.infer<typeof ErrorCode>;
