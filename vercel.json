@@ -1,6 +1,6 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "installCommand": "npm ci",
+  "installCommand": "npm ci && npm run build -w @mundfuld/shared",
   "buildCommand": "npm run build",
   "outputDirectory": "apps/web/dist/web/browser",
   "regions": ["fra1"],

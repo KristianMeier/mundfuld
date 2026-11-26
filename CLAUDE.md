@@ -14,6 +14,8 @@ Angular 22 (apps/web) · Express 5 + TypeScript (apps/api) · Neon Postgres (Fra
 - Verificér eksterne API'er mod aktuel dokumentation; gæt ikke parameternavne.
 - Svar til Kristian på dansk. UI-tekster og fejlbeskeder til brugeren på dansk (samlet i `apps/web/src/app/shared/i18n/da.ts`). Kode, kommentarer, commits, README og fejlkoder på engelsk.
 - TypeScript strict. Tests skrives sammen med koden.
+- `@mundfuld/shared` peger på TS-kilden i dev (`--conditions=@mundfuld/source`), tests (vitest-alias) og web (tsconfig paths). På Vercel bygges den til `dist/` i `installCommand`, fordi Vercel-funktionen ikke kan importere `.ts` fra en pakke.
+- Deploy: Vercel-projektet `mundfuld` er koblet til GitHub; push til `main` = produktion. Live: https://mundfuld-eta.vercel.app
 - Shared-koden importerer `import * as z from 'zod/mini'` – aldrig `zod` (bundle-størrelse; ESLint håndhæver det).
 - Vercel Functions: maks 4,5 MB request body → komprimér billeder/lyd i browseren.
 - Ingen hemmeligheder i git. Hold `.env.example` opdateret. Lokale hemmeligheder i `.env` i roden.

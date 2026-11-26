@@ -1,0 +1,13 @@
+{
+  // Emits plain JS to dist/ for the Vercel Function. Dev, tests and the web app
+  // use the TypeScript source directly (see "exports" in package.json).
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noEmit": false,
+    "outDir": "dist",
+    "rootDir": "src",
+    "declaration": false,
+    "sourceMap": false
+  },
+  "exclude": ["src/**/*.test.ts"]
+}
