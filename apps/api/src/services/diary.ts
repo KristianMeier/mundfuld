@@ -300,7 +300,7 @@ export async function copyMeal(
 // Foods: details, recent and favourites (F8)
 // ---------------------------------------------------------------------------
 
-const summaryColumns = {
+export const summaryColumns = {
   id: foods.id,
   name: foods.nameDa,
   source: foods.source,
@@ -330,7 +330,7 @@ type SummaryRow = {
   salt: number | null;
 };
 
-function toSummary(r: SummaryRow): FoodSummary {
+export function toSummary(r: SummaryRow): FoodSummary {
   return {
     id: r.id,
     name: r.name,

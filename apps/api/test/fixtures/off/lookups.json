@@ -1,0 +1,140 @@
+{
+  "57095936": {
+    "server": "https://world.openfoodfacts.net",
+    "found": true,
+    "name": "Coca-Cola Zero",
+    "existing": false
+  },
+  "5705830000170": {
+    "server": "https://world.openfoodfacts.net",
+    "found": true,
+    "name": "Ice Tea med ferskensmag",
+    "existing": false
+  },
+  "7310070001689": {
+    "server": "https://world.openfoodfacts.net",
+    "found": true,
+    "name": "Dansk vand med citrus",
+    "existing": false
+  },
+  "5705830020666": {
+    "server": "https://world.openfoodfacts.net",
+    "found": true,
+    "name": "Honning Og Sennepsdressing",
+    "existing": false
+  },
+  "5705830012937": {
+    "server": "https://world.openfoodfacts.net",
+    "found": true,
+    "name": null,
+    "existing": false
+  },
+  "5705830607003": {
+    "server": "staging + produktion",
+    "found": false,
+    "name": null,
+    "existing": false
+  },
+  "5704062370846": {
+    "server": "https://world.openfoodfacts.net",
+    "found": true,
+    "name": "Matilde kakao",
+    "existing": false
+  },
+  "5705830018663": {
+    "server": "https://world.openfoodfacts.net",
+    "found": true,
+    "name": "Remoulade",
+    "existing": false
+  },
+  "5705830020086": {
+    "server": "https://world.openfoodfacts.net",
+    "found": true,
+    "name": "Økologisk Jordbær Marmelade",
+    "existing": false
+  },
+  "7311041075920": {
+    "server": "staging + produktion",
+    "found": false,
+    "name": null,
+    "existing": false
+  },
+  "5705830606747": {
+    "server": "https://world.openfoodfacts.net",
+    "found": true,
+    "name": "Leverpostej øko",
+    "existing": false
+  },
+  "5707196205213": {
+    "server": "https://world.openfoodfacts.net",
+    "found": true,
+    "name": "Veggiepålæg med peberfrugt",
+    "existing": false
+  },
+  "8437007225839": {
+    "server": "staging + produktion",
+    "found": false,
+    "name": null,
+    "existing": false
+  },
+  "5705830003522": {
+    "server": "https://world.openfoodfacts.net",
+    "found": true,
+    "name": "Mayonnaise Light",
+    "existing": false
+  },
+  "5705830614728": {
+    "server": "https://world.openfoodfacts.net",
+    "found": true,
+    "name": "Lagret Smale Skiver",
+    "existing": false
+  },
+  "7311041077153": {
+    "server": "https://world.openfoodfacts.net",
+    "found": true,
+    "name": "Ristede Løg",
+    "existing": false
+  },
+  "5705830616371": {
+    "server": "https://world.openfoodfacts.org",
+    "found": true,
+    "name": "Mild Skiveost",
+    "existing": false
+  },
+  "5760466904919": {
+    "server": "https://world.openfoodfacts.net",
+    "found": true,
+    "name": "Kærgården",
+    "existing": false
+  },
+  "5707446145016": {
+    "server": "https://world.openfoodfacts.org",
+    "found": true,
+    "name": "Hindbærmarmelade",
+    "existing": false
+  },
+  "5707446145009": {
+    "server": "https://world.openfoodfacts.org",
+    "found": true,
+    "name": "jordbær marmelade",
+    "existing": false
+  },
+  "5712877579729": {
+    "server": "https://world.openfoodfacts.net",
+    "found": true,
+    "name": "Økologisk Jordbær Marmelade",
+    "existing": false
+  },
+  "5766632527906": {
+    "server": "https://world.openfoodfacts.net",
+    "found": true,
+    "name": "Rønbjerg Is",
+    "existing": false
+  },
+  "5705830614247": {
+    "server": "https://world.openfoodfacts.net",
+    "found": true,
+    "name": "Peanut Karamel Isbar",
+    "existing": false
+  }
+}

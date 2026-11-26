@@ -1,0 +1,21 @@
+{
+  "code": "5707446145016",
+  "status": 1,
+  "status_verbose": "product found",
+  "product": {
+    "code": "5707446145016",
+    "product_name": "Hindbærmarmelade",
+    "product_name_da": "Hindbærmarmelade",
+    "brands": "Fynbo",
+    "countries": "Denmark",
+    "nutriments": {
+      "energy-kcal_100g": 164,
+      "energy-kj_100g": 690,
+      "proteins_100g": 0.5,
+      "carbohydrates_100g": 39,
+      "fat_100g": 0.5,
+      "sugars_100g": 38,
+      "salt_100g": 0.04
+    }
+  }
+}

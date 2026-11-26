@@ -1,0 +1,19 @@
+{
+  "code": "4016241030603",
+  "status": 1,
+  "product": {
+    "code": "4016241030603",
+    "product_name": "Skyr Natur",
+    "brands": "Arla",
+    "quantity": "450 g",
+    "countries": "Germany",
+    "nutriments": {
+      "energy-kcal_100g": 60,
+      "proteins_100g": 10,
+      "carbohydrates_100g": 4,
+      "sugars_100g": 4,
+      "fat_100g": 0.2,
+      "salt_100g": 0.14
+    }
+  }
+}

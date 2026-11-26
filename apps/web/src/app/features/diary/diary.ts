@@ -209,12 +209,20 @@ import { ReviewDraftService } from '../log/review-draft';
       <div
         class="fixed inset-x-0 bottom-0 bg-gradient-to-t from-[var(--color-surface)] via-[var(--color-surface)] to-transparent pt-6 pb-5"
       >
-        <div class="mx-auto max-w-[480px] px-5">
+        <div class="mx-auto flex max-w-[480px] gap-3 px-5">
           <a
-            class="btn-primary flex items-center justify-center text-lg"
+            class="btn-primary flex flex-1 items-center justify-center text-lg"
             routerLink="/log"
             [queryParams]="{ dato: date(), maaltid: defaultMeal() }"
             >{{ t.diary.logFood }}</a
+          >
+          <a
+            class="btn-secondary flex shrink-0 items-center justify-center bg-[var(--color-surface-raised)]"
+            routerLink="/barcode"
+            [queryParams]="{ dato: date(), maaltid: defaultMeal() }"
+            [attr.aria-label]="t.diary.barcodeLabel"
+            data-testid="barcode-link"
+            >{{ t.diary.barcode }}</a
           >
         </div>
       </div>

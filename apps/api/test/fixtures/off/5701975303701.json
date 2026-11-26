@@ -1,0 +1,19 @@
+{
+  "code": "5701975303701",
+  "status": 1,
+  "product": {
+    "code": "5701975303701",
+    "product_name": "Bio-Skyr natur",
+    "brands": "Bio Skyr Thise von Senns",
+    "quantity": "400g",
+    "countries": "Germany",
+    "nutriments": {
+      "energy-kcal_100g": 60,
+      "proteins_100g": 11,
+      "carbohydrates_100g": 3.5,
+      "sugars_100g": 3.5,
+      "fat_100g": 0.2,
+      "salt_100g": 0.15
+    }
+  }
+}

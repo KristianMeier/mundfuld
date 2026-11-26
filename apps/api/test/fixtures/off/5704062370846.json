@@ -1,0 +1,27 @@
+{
+  "code": "5704062370846",
+  "status": 1,
+  "status_verbose": "product found",
+  "product": {
+    "code": "5704062370846",
+    "product_name": "Matilde kakao",
+    "product_name_da": "Matilde kakao",
+    "brands": "Matilde Original",
+    "quantity": "1l",
+    "product_quantity": 1000,
+    "product_quantity_unit": "ml",
+    "serving_size": "100 ml",
+    "serving_quantity": 100,
+    "serving_quantity_unit": "ml",
+    "countries": "Denmark, Germany",
+    "nutriments": {
+      "energy-kcal_100g": 61,
+      "energy-kj_100g": 253.1,
+      "proteins_100g": 3.8,
+      "carbohydrates_100g": 10,
+      "fat_100g": 0.5,
+      "sugars_100g": 9.9,
+      "salt_100g": 0.1175
+    }
+  }
+}

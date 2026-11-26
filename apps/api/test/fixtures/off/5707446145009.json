@@ -1,0 +1,10 @@
+{
+  "code": "5707446145009",
+  "status": 1,
+  "status_verbose": "product found",
+  "product": {
+    "code": "5707446145009",
+    "product_name": "jordbær marmelade",
+    "countries": "Germany"
+  }
+}

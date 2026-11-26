@@ -1,0 +1,25 @@
+{
+  "code": "5705830003522",
+  "status": 1,
+  "status_verbose": "product found",
+  "product": {
+    "code": "5705830003522",
+    "product_name": "Mayonnaise Light",
+    "product_name_da": "Mayonnaise Light",
+    "brands": "REMA 1000",
+    "serving_size": "40 g",
+    "serving_quantity": 40,
+    "serving_quantity_unit": "g",
+    "countries": "Germany",
+    "nutriments": {
+      "energy-kcal_100g": 370,
+      "energy-kj_100g": 1518.6,
+      "proteins_100g": 0.7,
+      "carbohydrates_100g": 3.7,
+      "fat_100g": 39,
+      "fiber_100g": 0.1,
+      "sugars_100g": 0.6,
+      "salt_100g": 0.9825
+    }
+  }
+}

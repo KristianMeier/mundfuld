@@ -1,0 +1,24 @@
+{
+  "code": "5707196205213",
+  "status": 1,
+  "status_verbose": "product found",
+  "product": {
+    "code": "5707196205213",
+    "product_name": "Veggiepålæg med peberfrugt",
+    "product_name_da": "Veggiepålæg med peberfrugt",
+    "brands": "Danish Crown A/S, Den Grønne Slagter",
+    "quantity": "80 g",
+    "product_quantity": 80,
+    "product_quantity_unit": "g",
+    "countries": "Denmark, Spain",
+    "nutriments": {
+      "energy-kcal_100g": 172,
+      "energy-kj_100g": 713,
+      "proteins_100g": 7.5,
+      "carbohydrates_100g": 1.7,
+      "fat_100g": 15,
+      "sugars_100g": 1.2,
+      "salt_100g": 2.4
+    }
+  }
+}

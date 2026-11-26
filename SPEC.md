@@ -340,8 +340,9 @@ Beskeder til brugeren er på **dansk**; `code` er på engelsk.
 | GET/PUT | `/api/profile` | Profil og mål |
 | POST | `/api/log/transcribe` | `multipart: audio` → `{ transcript, aiRequestId }` *(M5: aiRequestId tilføjet)* |
 | POST | `/api/log/parse` | `multipart: image?, audio?, text?, meal?, localTime` eller JSON `{ text, meal?, localTime, aiRequestId? }` → `ParseResult` *(M5: aiRequestId = genbrug af /transcribe-rækken)* |
-| GET | `/api/foods/search?q=` | Fuzzy søgning (FCDB + cache + evt. OFF) |
-| GET | `/api/foods/barcode/:ean` | Opslag (cache → OFF) |
+| GET | `/api/foods/search?q=` | Fuzzy søgning (FCDB + cachede OFF-varer; kalder aldrig OFF) |
+| GET | `/api/foods/search/off?q=` | *(M7)* "Søg også i Open Food Facts" – kun ved knaptryk; Search-a-licious (danske varer), hits caches i `foods` |
+| GET | `/api/foods/barcode/:ean` | Opslag (cache → OFF); EAN-13/EAN-8/UPC-A/UPC-E med tjekciffer → `BarcodeProduct` eller 404 *(M7)* |
 | GET | `/api/foods/:id` | Detaljer + portion_units |
 | GET | `/api/diary?date=YYYY-MM-DD` | Dagens indgange + summer + mål |
 | POST | `/api/diary/entries` | Gem én eller flere indgange (fra review) |

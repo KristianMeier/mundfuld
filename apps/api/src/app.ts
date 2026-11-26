@@ -13,6 +13,7 @@ import { profileRouter } from './routes/profile.js';
 import { type FoodParser, parserFromEnv } from './services/claude.js';
 import type { AppDb } from './services/food-search.js';
 import { DEFAULT_AI_DAILY_LIMIT } from './services/log-parse.js';
+import { type OffClient, offClientFromEnv } from './services/off.js';
 import { type Transcriber, transcriberFromEnv } from './services/scribe.js';
 
 export type AppDeps = {
@@ -24,6 +25,8 @@ export type AppDeps = {
   parser: () => FoodParser;
   /** Lazily returns speech-to-text (ElevenLabs Scribe, or the fake with MOCK_AI=true). */
   transcriber: () => Transcriber;
+  /** Lazily returns the Open Food Facts client (default: from env). Tests pass a fixture fake. */
+  off?: () => OffClient;
   /** AI parses per user per rolling 24 h (env AI_DAILY_LIMIT). */
   aiDailyLimit: number;
   /** Burst limit on /api/log per user per minute (default 10). */
@@ -43,6 +46,7 @@ export function defaultDeps(): AppDeps {
     auth: lazy(() => createAuth(db())),
     parser: lazy(() => parserFromEnv()),
     transcriber: lazy(() => transcriberFromEnv()),
+    off: lazy(() => offClientFromEnv()),
     aiDailyLimit: Number.isInteger(limit) && limit > 0 ? limit : DEFAULT_AI_DAILY_LIMIT,
   };
 }
@@ -70,7 +74,7 @@ export function createApp(deps: AppDeps = defaultDeps()): Express {
   const api = express.Router();
   api.use('/health', healthRouter);
   api.use('/profile', authed, profileRouter(deps.db));
-  api.use('/foods', authed, foodsRouter(deps.db));
+  api.use('/foods', authed, foodsRouter(deps.db, deps.off ?? lazy(() => offClientFromEnv())));
   api.use('/favorites', authed, favoritesRouter(deps.db));
   api.use('/diary', authed, diaryRouter(deps.db));
   api.use(

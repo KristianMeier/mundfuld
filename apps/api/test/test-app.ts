@@ -5,6 +5,8 @@ import { createAuth } from '../src/auth.js';
 import { type FoodParser, createMockParser } from '../src/services/claude.js';
 import type { AppDb } from '../src/services/food-search.js';
 import { type Transcriber, createMockTranscriber } from '../src/services/scribe.js';
+import type { OffClient } from '../src/services/off.js';
+import { fixtureOffClient } from './off.js';
 import { createTestDb } from './test-db.js';
 
 export const TEST_ORIGIN = 'http://localhost:3000';
@@ -14,6 +16,8 @@ export type TestAppOptions = {
   parser?: FoodParser;
   /** Fake speech-to-text; tests never call ElevenLabs. Default: the MOCK_AI transcriber. */
   transcriber?: Transcriber;
+  /** Fake Open Food Facts; tests never call OFF. Default: answers from test/fixtures/off. */
+  off?: OffClient;
   aiDailyLimit?: number;
   aiPerMinuteLimit?: number;
 };
@@ -31,11 +35,13 @@ export async function createTestApp(opts: TestAppOptions = {}): Promise<{
   });
   const parser = opts.parser ?? createMockParser();
   const transcriber = opts.transcriber ?? createMockTranscriber();
+  const off = opts.off ?? fixtureOffClient().client;
   const app = createApp({
     db: () => db,
     auth: () => auth,
     parser: () => parser,
     transcriber: () => transcriber,
+    off: () => off,
     aiDailyLimit: opts.aiDailyLimit ?? 60,
     // High by default so tests that parse often aren't stopped by the burst limiter.
     aiPerMinuteLimit: opts.aiPerMinuteLimit ?? 1000,

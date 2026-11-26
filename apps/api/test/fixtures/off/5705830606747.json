@@ -1,0 +1,21 @@
+{
+  "code": "5705830606747",
+  "status": 1,
+  "status_verbose": "product found",
+  "product": {
+    "code": "5705830606747",
+    "product_name": "Leverpostej øko",
+    "product_name_da": "Leverpostej øko",
+    "brands": "REMA 1000",
+    "countries": "Denmark",
+    "nutriments": {
+      "energy-kcal_100g": 246,
+      "proteins_100g": 9.8,
+      "carbohydrates_100g": 6.6,
+      "fat_100g": 20,
+      "fiber_100g": 0.5,
+      "sugars_100g": 1.7,
+      "salt_100g": 1.6725
+    }
+  }
+}
