@@ -5,7 +5,15 @@ import tseslint from 'typescript-eslint';
 
 export default tseslint.config(
   {
-    ignores: ['**/node_modules/**', '**/dist/**', '**/.angular/**', '**/coverage/**', '.vercel/**'],
+    ignores: [
+      '**/node_modules/**',
+      '**/dist/**',
+      '**/.angular/**',
+      '**/coverage/**',
+      '.vercel/**',
+      // React Native app with its own toolchain (not an npm workspace): npm --prefix apps/mobile run check
+      'apps/mobile/**',
+    ],
   },
   {
     files: ['**/*.ts'],

@@ -1,0 +1,91 @@
+{
+  "expo": {
+    "name": "Mundfuld.app",
+    "slug": "mundfuld",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "scheme": "mundfuld",
+    "userInterfaceStyle": "automatic",
+    "backgroundColor": "#fbf8f4",
+    "ios": {
+      "bundleIdentifier": "app.mundfuld",
+      "supportsTablet": false,
+      "config": {
+        "usesNonExemptEncryption": false
+      },
+      "infoPlist": {
+        "CFBundleDevelopmentRegion": "da",
+        "CFBundleAllowMixedLocalizations": true
+      }
+    },
+    "android": {
+      "package": "app.mundfuld",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/icon.png",
+        "backgroundColor": "#24786a"
+      },
+      "predictiveBackGestureEnabled": false,
+      "blockedPermissions": [
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE"
+      ]
+    },
+    "web": {
+      "output": "single",
+      "favicon": "./assets/icon.png"
+    },
+    "plugins": [
+      "expo-router",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/icon.png",
+          "imageWidth": 160,
+          "backgroundColor": "#24786a",
+          "dark": {
+            "image": "./assets/icon.png",
+            "backgroundColor": "#24786a"
+          }
+        }
+      ],
+      [
+        "expo-secure-store",
+        {
+          "configureAndroidBackup": true,
+          "faceIDPermission": false
+        }
+      ],
+      [
+        "expo-audio",
+        {
+          "microphonePermission": "Mundfuld.app bruger mikrofonen, når du vil fortælle, hvad du har spist. Lyden gemmes ikke.",
+          "recordAudioAndroid": true,
+          "enableBackgroundRecording": false,
+          "enableBackgroundPlayback": false
+        }
+      ],
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Mundfuld.app bruger kameraet, når du vil tage et billede af din mad eller scanne en stregkode. Billederne gemmes ikke.",
+          "microphonePermission": false,
+          "recordAudioAndroid": false,
+          "barcodeScannerEnabled": true
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Mundfuld.app bruger dine billeder, når du vælger et billede af din mad. Billedet gemmes ikke.",
+          "cameraPermission": "Mundfuld.app bruger kameraet, når du vil tage et billede af din mad eller scanne en stregkode. Billederne gemmes ikke.",
+          "microphonePermission": false
+        }
+      ],
+      "expo-asset"
+    ],
+    "experiments": {
+      "typedRoutes": true
+    }
+  }
+}

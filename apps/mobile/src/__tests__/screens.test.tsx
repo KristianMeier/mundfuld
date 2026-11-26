@@ -1,0 +1,135 @@
+import type { ParseResult } from '@mundfuld/shared';
+import { Slot } from 'expo-router';
+import { fireEvent, renderRouter, screen, waitFor } from 'expo-router/testing-library';
+import LogScreen from '@/app/log';
+import SignupScreen from '@/app/signup';
+import { da } from '@/i18n/da';
+import type { AuthService, SignUpInput } from '@/lib/auth';
+import { SessionProvider } from '@/lib/session';
+
+const user = { id: 'u1', name: 'Sofie', email: 'sofie@example.com' };
+
+function fakeAuth(signedIn: boolean): AuthService & { signUp: jest.Mock } {
+  return {
+    getSession: jest.fn(async () => (signedIn ? user : null)),
+    signIn: jest.fn(async () => user),
+    signUp: jest.fn(async (_input: SignUpInput) => user),
+    signOut: jest.fn(async () => undefined),
+    getCookie: jest.fn(async () => 'better-auth.session_token=abc'),
+  };
+}
+
+function layout(auth: AuthService, fetchImpl?: typeof fetch) {
+  return function TestLayout() {
+    return (
+      <SessionProvider
+        auth={auth}
+        baseUrl="https://api.test"
+        {...(fetchImpl ? { fetch: fetchImpl } : {})}
+      >
+        <Slot />
+      </SessionProvider>
+    );
+  };
+}
+
+describe('sign-up screen', () => {
+  it('requires consent and 18+ before it calls the server, then sends both', async () => {
+    const auth = fakeAuth(false);
+    await renderRouter(
+      { _layout: layout(auth), signup: SignupScreen, login: () => null },
+      { initialUrl: '/signup' },
+    );
+
+    await fireEvent.changeText(screen.getByLabelText(da.auth.name), 'Sofie');
+    await fireEvent.changeText(screen.getByLabelText(da.auth.email), 'sofie@example.com');
+    await fireEvent.changeText(screen.getByLabelText(da.auth.password), 'korrekt-hest-1');
+    await fireEvent.press(screen.getByRole('button', { name: da.auth.signupButton }));
+    expect(await screen.findByText(da.auth.errors.consentRequired)).toBeTruthy();
+    expect(auth.signUp).not.toHaveBeenCalled();
+
+    await fireEvent.press(screen.getByRole('checkbox', { name: da.auth.consent }));
+    await fireEvent.press(screen.getByRole('button', { name: da.auth.signupButton }));
+    expect(await screen.findByText(da.auth.errors.adultRequired)).toBeTruthy();
+
+    await fireEvent.press(screen.getByRole('checkbox', { name: da.auth.adult }));
+    await fireEvent.press(screen.getByRole('button', { name: da.auth.signupButton }));
+    await waitFor(() =>
+      expect(auth.signUp).toHaveBeenCalledWith({
+        name: 'Sofie',
+        email: 'sofie@example.com',
+        password: 'korrekt-hest-1',
+        healthDataConsent: true,
+        isAdult: true,
+      }),
+    );
+  });
+});
+
+describe('log screen ("Skriv")', () => {
+  const parse: ParseResult = {
+    aiRequestId: '0b9a8c7d-1e2f-4a3b-8c9d-0e1f2a3b4c5d',
+    items: [
+      {
+        aiName: 'rugbrød',
+        quantity: { grams: 90, unit: 'skive', unitCount: 2 },
+        aiConfidence: 'high',
+        match: {
+          foodId: '6f1c1f3e-8c7a-4a43-9d8e-0e1f2a3b4c5d',
+          name: 'Rugbrød, fuldkorn',
+          source: 'fcdb',
+          score: 0.9,
+          per100g: { kcal: 210, protein: 6, carbs: 38, fat: 2 },
+          computed: { kcal: 189, protein: 5.4, carbs: 34.2, fat: 1.8 },
+        },
+        alternatives: [],
+        needsReview: false,
+      },
+    ],
+    skipped: [],
+  };
+
+  it('parses the text, shows the review and saves with aiRequestId and logSource text', async () => {
+    const calls: { url: string; init: RequestInit }[] = [];
+    const fetchImpl = (async (url: string, init: RequestInit) => {
+      calls.push({ url, init });
+      const body = url.endsWith('/api/log/parse') ? parse : { entries: [] };
+      return new Response(JSON.stringify(body), {
+        status: url.endsWith('/api/log/parse') ? 200 : 201,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    }) as unknown as typeof fetch;
+
+    await renderRouter(
+      { _layout: layout(fakeAuth(true), fetchImpl), index: () => null, log: LogScreen },
+      { initialUrl: '/log' },
+    );
+
+    await fireEvent.changeText(screen.getByLabelText(da.log.textLabel), 'to rugbrød');
+    await fireEvent.press(screen.getByRole('button', { name: da.log.submit }));
+
+    expect(await screen.findByText('Rugbrød, fuldkorn')).toBeTruthy();
+    expect(screen.getByText('2 skiver ≈ 90 g')).toBeTruthy();
+    expect(calls[0]?.url).toBe('https://api.test/api/log/parse');
+    expect((calls[0]?.init.headers as Record<string, string>)['Cookie']).toBe(
+      'better-auth.session_token=abc',
+    );
+
+    await fireEvent.press(screen.getByRole('button', { name: da.review.save }));
+    await waitFor(() => expect(calls).toHaveLength(2));
+    expect(calls[1]?.url).toBe('https://api.test/api/diary/entries');
+    const saved = JSON.parse(String(calls[1]?.init.body)) as Record<string, unknown>;
+    expect(saved).toMatchObject({
+      aiRequestId: parse.aiRequestId,
+      items: [
+        {
+          foodId: '6f1c1f3e-8c7a-4a43-9d8e-0e1f2a3b4c5d',
+          grams: 90,
+          unit: 'skive',
+          unitCount: 2,
+          logSource: 'text',
+        },
+      ],
+    });
+  });
+});

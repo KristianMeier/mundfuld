@@ -1,10 +1,14 @@
 import { drizzleAdapter } from '@better-auth/drizzle-adapter';
+import { expo } from '@better-auth/expo';
 import { betterAuth } from 'better-auth';
 import { APIError, createAuthMiddleware } from 'better-auth/api';
 import * as schema from './db/schema.js';
 import type { AppDb } from './services/food-search.js';
 
 export const MIN_PASSWORD_LENGTH = 10;
+
+/** The mobile app's deep-link scheme (apps/mobile/app.json `scheme`). */
+export const MOBILE_APP_ORIGIN = 'mundfuld://';
 
 export type AuthOptions = {
   baseURL?: string | undefined;
@@ -23,7 +27,10 @@ export function createAuth(db: AppDb, options: AuthOptions = {}) {
     secret: options.secret ?? process.env['AUTH_SECRET'],
     basePath: '/api/auth',
     // The apex domain redirects to www, but accept it in case a form posts from there.
-    trustedOrigins: ['https://www.mundfuld.app', 'https://mundfuld.app'],
+    // 'mundfuld://' is the mobile app (M11): the Expo plugin copies its expo-origin header into
+    // Origin. Without a host/path the pattern matches every mundfuld:// URL (store and dev builds).
+    trustedOrigins: ['https://www.mundfuld.app', 'https://mundfuld.app', MOBILE_APP_ORIGIN],
+    plugins: [expo()],
     database: drizzleAdapter(db, { provider: 'pg', usePlural: true, schema }),
     emailAndPassword: {
       enabled: true,

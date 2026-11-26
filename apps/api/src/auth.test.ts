@@ -3,6 +3,7 @@ import request from 'supertest';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { TEST_ORIGIN, createTestApp, signUp } from '../test/test-app.js';
+import { MOBILE_APP_ORIGIN, createAuth } from './auth.js';
 import { users } from './db/schema.js';
 import type { AppDb } from './services/food-search.js';
 
@@ -102,4 +103,82 @@ describe('protected routes', () => {
       expect(res.body.error.code).toBe('UNAUTHORIZED');
     },
   );
+});
+
+describe('mobile app (Better Auth Expo plugin, M11)', () => {
+  /** The cookie header the app sends: name=value pairs from Set-Cookie, like @better-auth/expo. */
+  function cookieHeader(res: request.Response): string {
+    const setCookie = res.headers['set-cookie'] as unknown as string[] | undefined;
+    return (setCookie ?? []).map((c) => c.split(';')[0]).join('; ');
+  }
+
+  async function appSignUp(email: string) {
+    const res = await request(app)
+      .post('/api/auth/sign-up/email')
+      .set('expo-origin', 'mundfuld://')
+      .send({
+        name: 'App',
+        email,
+        password: 'korrekt-hest-1',
+        healthDataConsent: true,
+        isAdult: true,
+      });
+    return { res, cookie: cookieHeader(res) };
+  }
+
+  it('signs up with consent and 18+, and the cookie works on /api routes', async () => {
+    const { res, cookie } = await appSignUp('app-user@example.com');
+    expect(res.status).toBe(200);
+    expect(cookie).toMatch(/better-auth\.session_token=/);
+
+    const profile = await request(app).get('/api/profile').set('Cookie', cookie);
+    expect(profile.status).toBe(200);
+    const session = await request(app).get('/api/auth/get-session').set('Cookie', cookie);
+    expect(session.body?.user?.email).toBe('app-user@example.com');
+  });
+
+  it('still requires consent from the app', async () => {
+    const res = await request(app)
+      .post('/api/auth/sign-up/email')
+      .set('expo-origin', 'mundfuld://')
+      .send({
+        name: 'X',
+        email: 'app-noconsent@example.com',
+        password: 'korrekt-hest-1',
+        isAdult: true,
+      });
+    expect(res.status).toBe(400);
+    expect(res.body.code).toBe('CONSENT_REQUIRED');
+  });
+
+  it('accepts cookie requests from the mundfuld:// origin (store and dev builds)', async () => {
+    for (const origin of ['mundfuld://', 'mundfuld://192.168.1.20:8081']) {
+      const { cookie } = await appSignUp(`app-out-${origin.length}@example.com`);
+      const out = await request(app)
+        .post('/api/auth/sign-out')
+        .set('expo-origin', origin)
+        .set('Cookie', cookie)
+        .send({});
+      expect(out.status).toBe(200);
+      expect((await request(app).get('/api/profile').set('Cookie', cookie)).status).toBe(401);
+    }
+  });
+
+  it('trusts only the mundfuld:// scheme besides the web origins', async () => {
+    // Better Auth skips its origin check when NODE_ENV=test, so this asserts the same
+    // trusted-origin matching the check uses in production (validateOrigin → trustedOrigins).
+    const ctx = await createAuth(db, { baseURL: TEST_ORIGIN, secret: 'x'.repeat(32) }).$context;
+    expect(ctx.trustedOrigins).toContain(MOBILE_APP_ORIGIN);
+    for (const origin of [
+      'mundfuld://',
+      'mundfuld://192.168.1.20:8081',
+      'https://www.mundfuld.app',
+    ]) {
+      expect(ctx.isTrustedOrigin(origin)).toBe(true);
+    }
+    // Expo Go (exp://) is only trusted when the API runs with NODE_ENV=development.
+    for (const origin of ['exp://192.168.1.20:8081', 'https://evil.example', 'mundfuldx://']) {
+      expect(ctx.isTrustedOrigin(origin)).toBe(false);
+    }
+  });
 });

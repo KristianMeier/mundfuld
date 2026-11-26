@@ -8,7 +8,8 @@
   },
   "workspaces": [
     "packages/*",
-    "apps/*"
+    "apps/api",
+    "apps/web"
   ],
   "scripts": {
     "dev": "concurrently -n api,web -c blue,green \"npm run dev -w @mundfuld/api\" \"npm run start -w @mundfuld/web\"",

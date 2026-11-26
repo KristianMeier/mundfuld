@@ -86,6 +86,7 @@ mundfuld/
 │  │     │  ├─ history/
 │  │     │  └─ settings/
 │  │     └─ shared/        # UI-komponenter, pipes (da-DK formattering)
+│  ├─ mobile/              # Expo/React Native-app (M11) – egen package-lock, ikke en workspace
 │  └─ api/                 # Express-app
 │     └─ src/
 │        ├─ app.ts         # createApp() – bruges af tests, dev-server og Vercel
@@ -639,7 +640,7 @@ Bygges efter M10, når web-appen er live og gennemtestet. Erstatter punkt 5 i af
 - **Gratis app.** Ingen køb i appen i første version.
 
 ### Opsætning
-- Monorepo: `apps/mobile` som npm-workspace (Expo understøtter monorepos; tjek Metro-opsætning mod Expo-docs).
+- Monorepo: `apps/mobile` ligger i repoet, men er **ikke** en npm-workspace (egen `package-lock.json`, så React Native og Angular ikke deler hoistede pakker). Metro læser `packages/shared/src` direkte (`metro.config.js`). Se `docs/decisions/M11.md`.
 - **Bundle id / application id:** forslag `app.mundfuld` (omvendt af domænet). Kan ikke ændres bagefter – **Kristian godkender før første build.**
 - **Login:** Better Auth's Expo-plugin (`@better-auth/expo`) med sessionen i `expo-secure-store`. Backend: tilføj plugin og app-scheme (`mundfuld://`) til `trustedOrigins`. Samme email + kodeord, samme samtykke og 18+.
 - **Ingen hemmeligheder i appen.** Alle nøgler bliver på serveren, som i dag.
@@ -663,10 +664,25 @@ Bygges efter M10, når web-appen er live og gennemtestet. Erstatter punkt 5 i af
   - Ingen medicinske løfter, ingen HealthKit / Health Connect i første version.
   - Kun email + kodeord. Tilføjes "Log ind med Google" senere, skal "Log ind med Apple" også med (Apple 4.8).
 
-### Trin
+### Status (27. nov. 2026)
+**Trin 1 (skelet) er bygget** – se `docs/decisions/M11.md`:
+- `apps/mobile`: Expo SDK 58, Expo Router, TypeScript strict, `app.json` (navn, `mundfuld://`, `app.mundfuld`, danske tilladelsestekster, ikon/splash, lys/mørk), `eas.json` (kun konfiguration).
+- Server: Better Auth `expo()`-plugin + `mundfuld://` i `trustedOrigins`.
+- Skærme mod produktions-API'et: log ind, opret konto (samtykke + 18+), dagens dagbog (kun læsning), "Skriv" → review → gem.
+- Tests: jest-expo (API-klient, session, review, skærme); `expo export` for Android og iOS bygger.
+- Ikke gjort (bevidst): `eas init`/`eas build`/`eas submit`, App Store Connect, Play Console, flytning af danske tekster (venter på M9).
+
+**Næste trin, i rækkefølge:**
+1. Kristian prøver skelettet i Expo Go og godkender bundle id `app.mundfuld`.
+2. Flyt `apps/web/src/app/shared/i18n/da.ts` til `packages/shared/src/i18n/da.ts` (efter M9 er merget); web og app importerer den; slet `apps/mobile/src/i18n/da.ts`.
+3. 11.2: mål/onboarding, datonavigation, ret/flyt/slet, kopiér måltid, søgning, favoritter, seneste.
+4. 11.3: tale (`expo-audio`, m4a, maks 60 s), billede og billede + tale (`expo-image-picker` + `expo-image-manipulator` ≤ 1568 px JPEG uden EXIF, multipart til `/api/log/parse`), ret mængde og "Søg selv" på review.
+5. 11.4: stregkode (`expo-camera` `CameraView`, `ean13`/`ean8`/`upc_a`/`upc_e`), historik, indstillinger med temavalg, eksport, slet konto.
+6. 11.5: 1024 px ikon uden gennemsigtighed; `eas init`; `expo-dev-client`; første `development`-build; Maestro-røgtest; `production`-builds + TestFlight-workflow og Android intern test.
+
 | # | Trin | Hvem |
 |---|---|---|
-| 11.1 | Flyt danske tekster til `packages/shared`; Expo-projekt i `apps/mobile`; Better Auth Expo-plugin på serveren; bundle id godkendt | Claude (+ Kristian godkender id) |
+| 11.1 | ~~Expo-projekt i `apps/mobile`; Better Auth Expo-plugin på serveren~~ (bygget 27. nov.); flyt danske tekster til `packages/shared` (efter M9); bundle id godkendt | Claude (+ Kristian godkender id) |
 | 11.2 | Login, mål, dagbog, søgning, favoritter | Claude |
 | 11.3 | AI-logning: skriv, tal, billede, billede + tale, review | Claude |
 | 11.4 | Stregkode, historik, indstillinger, slet konto, lys/mørk | Claude |
@@ -676,7 +692,7 @@ Bygges efter M10, når web-appen er live og gennemtestet. Erstatter punkt 5 i af
 | 11.8 | Indsend til review i begge butikker | Kristian trykker "Submit" |
 
 ### Test
-- Samme Vitest-tests for `packages/shared`. Komponent-tests med React Native Testing Library. Ingen rigtige API-kald i tests.
+- Samme Vitest-tests for `packages/shared`. Appen: jest-expo + React Native Testing Library (`npm --prefix apps/mobile run check`). Ingen rigtige API-kald i tests.
 - En lille e2e-røgtest (Maestro) for: log ind → skriv "to rugbrød med leverpostej" (mocket AI) → gem → dagbogen viser varerne.
 
 **Færdig når:** Tekst, tale, billede og stregkode virker i en TestFlight-build og en Google Play-testbuild mod produktions-API'et, og alt til review er klar.
@@ -740,6 +756,7 @@ DEMO_AI_LIMIT=10
 CRON_SECRET=
 ```
 Frontend kalder altid `/api` (samme origin), så den behøver ingen env vars.
+Mobilappen (M11): `EXPO_PUBLIC_API_URL` (valgfri, standard `https://www.mundfuld.app`; offentlig – aldrig en hemmelighed), fx i `apps/mobile/.env.local`.
 
 ---
 

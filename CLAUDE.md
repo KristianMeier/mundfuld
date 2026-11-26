@@ -7,7 +7,7 @@ Dansk kalorieapp: log mad med billede, tale eller begge dele. AI genkender mad o
 Læs også `C:\Users\kmia\Documents\Kristian\DEV-SETUP.md` (værktøjer, logins, Windows-faldgruber).
 
 ## Stack
-Angular 22 (apps/web) · Express 5 + TypeScript (apps/api) · Neon Postgres (Frankfurt) + Drizzle · Claude API · ElevenLabs Scribe v2 · **ét** Vercel-projekt (`api/index.ts` = Express-funktion, region `fra1`) · npm workspaces · Zod-schemas (`zod/mini`) i packages/shared.
+Angular 22 (apps/web) · Express 5 + TypeScript (apps/api) · Neon Postgres (Frankfurt) + Drizzle · Claude API · ElevenLabs Scribe v2 · **ét** Vercel-projekt (`api/index.ts` = Express-funktion, region `fra1`) · npm workspaces · Zod-schemas (`zod/mini`) i packages/shared · Expo SDK 58 / React Native i apps/mobile (M11, ikke en workspace).
 
 ## Regler
 - Byg hurtigt: fortsæt fra milepæl til milepæl uden at vente på godkendelse. Stop kun ved beslutninger om datamodel, privatliv eller omkostninger. Uafhængige opgaver køres parallelt (subagenter eller egne sessioner i worktrees).
@@ -110,3 +110,25 @@ Angular 22 (apps/web) · Express 5 + TypeScript (apps/api) · Neon Postgres (Fra
 - Tests bruger PGlite med de rigtige migrationer og `apps/api/test/fixtures/fcdb-sample.json` (rigtige FCDB-rækker – opfind ikke værdier).
 - FCDB mangler almindelige frikadeller (svin/kalv) og brun sovs – relevant for AI-matching i M4.
 - Test søgning med dansk tegn fra Git Bash: brug `%C3%A6` (æ), `%C3%B8` (ø), `%C3%A5` (å) i URL'en; Windows-curl ødelægger æøå i argumenter.
+
+## Mobilapp (M11, trin 1 = skelet)
+- Beslutninger: `docs/decisions/M11.md`. Plan og resterende trin: SPEC.md 14.1 ("Status").
+- `apps/mobile`: Expo SDK 58, Expo Router (`src/app/`), TypeScript strict. **Ikke en npm-workspace** (egen `package-lock.json`); roden ignorerer den i lint/typecheck/test/build. Installér med `npm --prefix apps/mobile ci`.
+- `@mundfuld/shared` læses som TS-kilde af Metro (`metro.config.js`: `watchFolders`, alias, `./x.js` → `./x.ts`, `zod/mini` fra appens egen `node_modules`), TypeScript (`paths`) og Jest (`moduleNameMapper` + `jest/resolver.js`). Ingen `file:`-afhængighed. `zod` køres `jitless` i Hermes (`src/lib/zod-setup.ts`).
+- Login: `@better-auth/expo` + `expo-secure-store` (`src/lib/auth-client.ts`). API-kald sender cookien selv (`Cookie`-header, `credentials: 'omit'`) i `src/lib/api.ts`; 401 → logget ud lokalt. Serveren: `expo()`-plugin + `mundfuld://` i `trustedOrigins` (`apps/api/src/auth.ts`). `exp://` (Expo Go) er kun betroet med `NODE_ENV=development` → i Expo Go mod produktion afviser serveren "Log ud" (403), men appen sletter cookien lokalt.
+- API: `https://www.mundfuld.app`; `EXPO_PUBLIC_API_URL` i `apps/mobile/.env.local` overstyrer (PC'ens LAN-IP, ikke localhost).
+- Danske tekster: `apps/mobile/src/i18n/da.ts` (kopi af web-teksterne) – flyttes til `packages/shared` efter M9. Ret begge, hvis en fælles tekst ændres. Farver: `src/theme/tokens.ts` = `apps/web/src/styles.css`.
+- Bundle id/package `app.mundfuld` – permanent efter første butiksbuild; Kristian godkender før trin 11.5.
+- **Ingen** `eas init`/`eas build`/`eas submit` uden Kristians accept (kræver Apple/Google-konto og opretter projekter eksternt). `eas.json` er kun konfiguration.
+
+### Kommandoer (i `apps/mobile`, eller med `npm --prefix apps/mobile run …` fra roden)
+- `npx.cmd expo start` – start Metro; scan QR-koden med Expo Go (Android) eller iPhone-kameraet. Telefon og PC på samme Wi-Fi (Windows-firewall: tillad Node på private netværk). Ellers `npx.cmd expo start --tunnel`.
+- `npm run typecheck` · `npm test` (jest-expo) · `npm run export:check` (bundler Android + iOS med `expo export`) · `npm run check` (alle tre) · `npm run doctor` (expo-doctor).
+- Nye native pakker: `npx.cmd expo install <pakke>` (vælger SDK-kompatibel version).
+
+### Prøv appen i Expo Go
+1. Første gang: `npm --prefix apps/mobile ci`, og `npx.cmd expo login` (Expo-kontoen `kristianmeier`).
+2. Installér **Expo Go** fra App Store / Google Play, åbn den, tryk på avataren øverst til højre og log ind med samme Expo-konto (påkrævet siden SDK 57).
+3. `cd apps/mobile` og `npx.cmd expo start`. Android: "Scan QR code" i Expo Go. iPhone: scan QR-koden med Kamera-appen.
+4. Opret en konto (eller log ind med din web-konto) → dagbogen → "Log mad" → skriv fx "to rugbrød med leverpostej" → "Find maden" → "Gem i dagbogen". Det er produktionsdata (samme konto som på www.mundfuld.app) og tæller med i AI-grænsen.
+5. Siger Expo Go "incompatible SDK version", har butikken endnu ikke Expo Go til SDK 58 (sker især på iPhone) – brug Android-tabletten, eller vent på opdateringen. En dev build kræver Apple-kontoen (trin 11.5).
