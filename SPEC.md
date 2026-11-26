@@ -389,8 +389,8 @@ type FoodCandidate = {
 
 ### 9.2 Fortolkning (Claude)
 - Ét kald med: systemprompt + evt. billede (base64 JPEG) + evt. transskription/tekst + kontekst (lokal tid, valgt måltid).
-- Struktureret output via **tool use med tvunget `tool_choice`** (eller structured outputs, hvis tilgængeligt i SDK'en). Tool-navn: `report_food_items`.
-- Temperatur lav (0–0,2).
+- Struktureret output via **structured outputs** (`output_config.format` med JSON-schemaet nedenfor = `report_food_items`-schemaet). *Ændret i M4:* de nuværende modeller (claude-sonnet-5-5) afviser tvunget `tool_choice` og `temperature` ≠ standard med 400, så vi bruger structured outputs + `effort: low` i stedet.
+- Ingen `temperature` (afvises af modellen); lav `effort` holder svaret kort og stabilt.
 
 **Tool-schema (input_schema):**
 ```json
@@ -420,7 +420,7 @@ type FoodCandidate = {
 }
 ```
 
-**Systemprompt (`prompts/parse-food.da.md`) – udgangspunkt:**
+**Systemprompt (`apps/api/src/prompts/parse-food.da.ts`, eksporteret streng – en løs .md-fil ville ikke komme med i Vercel-funktionen) – udgangspunkt:**
 ```
 Du er en dansk kostregistreringsassistent. Du modtager et billede af mad,
 en dansk beskrivelse (talt eller skrevet), eller begge dele.
@@ -447,8 +447,8 @@ Regler:
 ### 9.2.1 De tre input-typer – præcis opbygning af Claude-kaldet (gælder M4–M6)
 
 **Fælles for alle typer**
-- Ét `messages.create`-kald pr. logning. Systemprompten (`prompts/parse-food.da.md`) er **ens** for alle typer og sendes med prompt caching (`cache_control: ephemeral`), så den kun betales fuldt én gang.
-- `tool_choice: { type: "tool", name: "report_food_items" }`, `temperature: 0`, `max_tokens: 1024`, timeout 30 s.
+- Ét `messages.create`-kald pr. logning. Systemprompten (`prompts/parse-food.da.ts`) er **ens** for alle typer og sendes med prompt caching (`cache_control: ephemeral`), så den kun betales fuldt én gang.
+- `output_config: { effort: "low", format: { type: "json_schema", schema: report_food_items } }`, `max_tokens: 2048`, timeout 30 s i alt (inkl. ét genforsøg), SDK-retries slået fra. (Ændret i M4 – se 9.2.)
 - Brugerbeskeden bygges af `buildParseMessage(input)` i `services/claude.ts` (ren funktion, unit-testet pr. type) og indeholder altid en **kontekstblok** som sidste tekstblok:
   ```
   <kontekst>
@@ -458,7 +458,8 @@ Regler:
   </kontekst>
   ```
 - Brugerens ord sendes **altid** i et `<brugerinput>`-tag og aldrig flettet ind i systemprompten (prompt injection, afsnit 11).
-- Output valideres med Zod (`ParseToolInput` i `packages/shared`). Ugyldigt output → ét nyt forsøg; fejler det igen → `AI_BAD_OUTPUT`. Grams uden for 1–2000 → afvis varen.
+- Output valideres med Zod (`ParseToolInput` i `packages/shared`). Ugyldigt output → ét nyt forsøg; fejler det igen → `AI_BAD_OUTPUT`. Grams uden for 1–2000 → afvis varen. Tal som `unit_count` tjekkes løst og renses ved matching ("200 ml" kommer som `unit_count: 200`), så én mærkelig værdi ikke vælter hele svaret.
+- Intet mad fundet → HTTP 200 med tom `items` og `noFoodReason` (review-skærmens tomme tilstand), ikke en fejl.
 - `ai_requests.input_modes` sættes til `{text}`, `{voice}`, `{photo}` eller `{photo,voice}`.
 
 **Type 1 – Tekst og tale (M4 tekst, M5 tale)**
@@ -493,7 +494,7 @@ For hver AI-vare:
 2. Hvis `brand` er angivet: søg også i OFF-cachen/OFF-søgning.
 3. Rangér: højeste similarity; let bonus til FCDB over OFF for generiske varer; bonus til varer brugeren tidligere har logget.
 4. Top 1 = `match`, top 2–6 = `alternatives`.
-5. `needsReview = aiConfidence === 'low' || score < 0.45` (tunes med evals).
+5. `needsReview = aiConfidence === 'low' || score < 0.45` (tunes med evals). Match-scoren er ikke den rå trigram-score: sammensatte ord og fraser ("Fiskefrikadelle", "Sandwich med frikadelle") og hits, der kun findes via Claudes `search_terms` og ikke ligner varenavnet ("frikadelle" → "Kødboller"), holdes under 0,45. Varer uden kcal/protein/kulhydrat/fedt foreslås aldrig. (`services/food-match.ts`)
 6. **Valgfri forbedring (bag feature flag `RERANK_WITH_CLAUDE`):** Hvis top-scoren er lav, send AI-navnet + top 8 kandidater til Claude og lad den vælge det bedste foodId (den vælger kun blandt kandidater – aldrig nye tal).
 
 ### 9.4 Mængdeberegning

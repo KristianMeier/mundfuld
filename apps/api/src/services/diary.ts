@@ -9,11 +9,12 @@ import {
   type Meal,
   type NewEntriesInput,
   type PatchEntryInput,
+  type PortionUnit,
   hasCompleteNutrition,
   nutritionForGrams,
   sumMacros,
 } from '@mundfuld/shared';
-import { diaryEntries, favorites, foods, portionUnits } from '../db/schema.js';
+import { aiRequests, diaryEntries, favorites, foods, portionUnits } from '../db/schema.js';
 import { loadProfile } from '../routes/profile.js';
 import type { AppDb } from './food-search.js';
 
@@ -150,6 +151,13 @@ export async function addEntries(
   userId: string,
   input: NewEntriesInput,
 ): Promise<DiaryEntry[]> {
+  if (input.aiRequestId) {
+    const [own] = await db
+      .select({ id: aiRequests.id })
+      .from(aiRequests)
+      .where(and(eq(aiRequests.id, input.aiRequestId), eq(aiRequests.userId, userId)));
+    if (!own) throw new DiaryError(404, 'NOT_FOUND', 'AI-forespørgslen findes ikke.');
+  }
   const foodsById = await loadFoodsForNutrition(db, [...new Set(input.items.map((i) => i.foodId))]);
   const values = input.items.map((item) => {
     const n = nutritionForGrams(requireComplete(foodsById.get(item.foodId)), item.grams);
@@ -166,6 +174,7 @@ export async function addEntries(
       carbsG: n.carbs,
       fatG: n.fat,
       logSource: item.logSource,
+      aiRequestId: input.aiRequestId ?? null,
     };
   });
   const inserted = await db.insert(diaryEntries).values(values).returning({ id: diaryEntries.id });
@@ -378,15 +387,7 @@ export async function removeFavorite(db: AppDb, userId: string, foodId: string):
 export async function foodDetail(db: AppDb, userId: string, foodId: string): Promise<FoodDetail> {
   const [row] = await db.select(summaryColumns).from(foods).where(eq(foods.id, foodId));
   if (!row) throw new DiaryError(404, 'NOT_FOUND', 'Varen findes ikke.');
-  const units = await db
-    .select({ unit: portionUnits.unit, grams: portionUnits.grams, foodId: portionUnits.foodId })
-    .from(portionUnits)
-    .where(or(eq(portionUnits.foodId, foodId), isNull(portionUnits.foodId)));
-  const byUnit = new Map<string, number>();
-  for (const u of units.filter((x) => x.foodId !== null)) byUnit.set(u.unit, u.grams);
-  for (const u of units.filter((x) => x.foodId === null)) {
-    if (!byUnit.has(u.unit)) byUnit.set(u.unit, u.grams);
-  }
+  const units = await portionUnitsFor(db, foodId);
   const [fav] = await db
     .select({ foodId: favorites.foodId })
     .from(favorites)
@@ -399,7 +400,21 @@ export async function foodDetail(db: AppDb, userId: string, foodId: string): Pro
     brand: s.brand,
     category: s.category,
     per100g: s.per100g,
-    portionUnits: [...byUnit].map(([unit, grams]) => ({ unit, grams })),
+    portionUnits: units,
     isFavorite: !!fav,
   };
+}
+
+/** Household units for a food: food-specific units win over generic ones (SPEC.md 9.4). */
+export async function portionUnitsFor(db: AppDb, foodId: string): Promise<PortionUnit[]> {
+  const units = await db
+    .select({ unit: portionUnits.unit, grams: portionUnits.grams, foodId: portionUnits.foodId })
+    .from(portionUnits)
+    .where(or(eq(portionUnits.foodId, foodId), isNull(portionUnits.foodId)));
+  const byUnit = new Map<string, number>();
+  for (const u of units.filter((x) => x.foodId !== null)) byUnit.set(u.unit, u.grams);
+  for (const u of units.filter((x) => x.foodId === null)) {
+    if (!byUnit.has(u.unit)) byUnit.set(u.unit, u.grams);
+  }
+  return [...byUnit].map(([unit, grams]) => ({ unit, grams }));
 }

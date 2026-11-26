@@ -208,7 +208,7 @@ import { type Amount, AmountPicker } from '../../shared/ui/amount-picker';
         <div class="mx-auto max-w-[480px] px-5">
           <a
             class="btn-primary flex items-center justify-center text-lg"
-            routerLink="/search"
+            routerLink="/log"
             [queryParams]="{ dato: date(), maaltid: defaultMeal() }"
             >{{ t.diary.logFood }}</a
           >

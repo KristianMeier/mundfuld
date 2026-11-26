@@ -14,13 +14,14 @@
     "dev": "concurrently -n api,web -c blue,green \"npm run dev -w @mundfuld/api\" \"npm run start -w @mundfuld/web\"",
     "build": "npm run build -w @mundfuld/web",
     "test": "npm run test --workspaces --if-present",
-    "typecheck": "npm run typecheck --workspaces --if-present && tsc -p api/tsconfig.json && tsc -p scripts/tsconfig.json",
+    "typecheck": "npm run typecheck --workspaces --if-present && tsc -p api/tsconfig.json && tsc -p scripts/tsconfig.json && tsc -p evals/tsconfig.json",
     "lint": "eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "db:generate": "npm run db:generate -w @mundfuld/api",
     "db:migrate": "npm run db:migrate -w @mundfuld/api",
-    "import:fcdb": "tsx --conditions=@mundfuld/source --env-file-if-exists=.env scripts/import-fcdb.ts"
+    "import:fcdb": "tsx --conditions=@mundfuld/source --env-file-if-exists=.env scripts/import-fcdb.ts",
+    "evals": "tsx --conditions=@mundfuld/source --env-file-if-exists=.env evals/run-evals.ts"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

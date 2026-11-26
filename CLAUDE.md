@@ -33,7 +33,18 @@ Angular 22 (apps/web) · Express 5 + TypeScript (apps/api) · Neon Postgres (Fra
 - `npm run db:migrate` – kør migrationer mod Neon (`DATABASE_URL_UNPOOLED` i `.env`)
 - `npm run import:fcdb` – importér FCDB + `data/synonyms.da.csv` + `data/portion-units.da.csv` (idempotent, ~1 min)
 - `npx tsx scripts/inspect-fcdb.ts` – vis arkene i FCDB-filen
-- `npm run evals` – kør AI-evals (koster API-kald) (M4)
+- `npm run evals` – kør AI-evals mod den rigtige model + Neon (koster API-kald, ~1 kr. for 48 cases); skriver `evals/results/<dato>.md`. `npm run evals -- palaeg-01 varm-03` kører kun de cases og skriver intet.
+
+## AI-logning (M4)
+- `POST /api/log/parse` (JSON `{ text, meal?, localTime }`) → `ParseResult`. Pipeline i `services/log-parse.ts`: rate limit → `FoodParser` (Claude) → Zod → `matchParsedItems` (`services/food-match.ts`) → række i `ai_requests`.
+- Claude: `services/claude.ts`. **Structured outputs** (`output_config.format`, schemaet = `report_food_items`) + `effort: low` – claude-sonnet-5-5 afviser tvunget `tool_choice` og `temperature` (400). Timeout 30 s i alt inkl. ét genforsøg ved ugyldigt output. Systemprompten er en TS-streng i `prompts/parse-food.da.ts` (ikke .md – Vercel-file-tracing). `buildParseMessage` dækker alle fire inputtyper (tekst/tale/billede/billede+tale).
+- Claude injiceres (`AppDeps.parser`); tests bruger falske klienter. `MOCK_AI=true` → deterministisk fake (`mockParse`).
+- Matching: `searchFoodHits` på `name_da` + `search_terms`; egen match-score straffer sammensatte ord/fraser og urelaterede search_terms-hits (FCDB har ingen almindelige frikadeller/brun sovs → "Er det rigtigt?"). Ufuldstændige varer foreslås aldrig.
+- Rate limit `AI_DAILY_LIMIT` (60) pr. bruger pr. rullende døgn, talt i `ai_requests` (ikke i hukommelsen).
+- Gem fra review = `POST /api/diary/entries` med `logSource: 'text'` og `aiRequestId` (skal tilhøre brugeren, ellers 404).
+- `ai_requests.transcript` indeholder brugerens tekst. **TODO (M10):** Vercel Cron der sletter transcript efter 30 dage. Billeder/lyd gemmes aldrig.
+- Web: `/log` (faner Tal/Billede/Billede + tale/Skriv – kun Skriv virker) og review-skærmen i `features/log/`. "Log mad" i dagbogen åbner `/log`.
+- Synonymer tilføjet i `data/synonyms.da.csv`: æble, tomat, kakaomælk, chokolademælk (importeret).
 
 ## Auth og profil (M2)
 - Better Auth i `apps/api/src/auth.ts` (email + kodeord, min. 10 tegn, cookie `better-auth.session_token`, httpOnly, SameSite=Lax). Mountet på `/api/auth/*splat` før `express.json()`.

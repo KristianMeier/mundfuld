@@ -2,13 +2,20 @@ import type { Express } from 'express';
 import request from 'supertest';
 import { createApp } from '../src/app.js';
 import { createAuth } from '../src/auth.js';
+import { type FoodParser, createMockParser } from '../src/services/claude.js';
 import type { AppDb } from '../src/services/food-search.js';
 import { createTestDb } from './test-db.js';
 
 export const TEST_ORIGIN = 'http://localhost:3000';
 
+export type TestAppOptions = {
+  /** Fake food parser; tests never call Claude. Default: the deterministic MOCK_AI parser. */
+  parser?: FoodParser;
+  aiDailyLimit?: number;
+};
+
 /** Full app on an in-memory database with real Better Auth. */
-export async function createTestApp(): Promise<{
+export async function createTestApp(opts: TestAppOptions = {}): Promise<{
   app: Express;
   db: AppDb;
   close: () => Promise<void>;
@@ -18,7 +25,13 @@ export async function createTestApp(): Promise<{
     baseURL: TEST_ORIGIN,
     secret: 'test-secret-for-vitest-only-0123456789',
   });
-  const app = createApp({ db: () => db, auth: () => auth });
+  const parser = opts.parser ?? createMockParser();
+  const app = createApp({
+    db: () => db,
+    auth: () => auth,
+    parser: () => parser,
+    aiDailyLimit: opts.aiDailyLimit ?? 60,
+  });
   return { app, db, close };
 }
 

@@ -16,6 +16,12 @@ export const routes: Routes = [
     loadComponent: () => import('./features/search/search').then((m) => m.Search),
   },
   {
+    path: 'log',
+    canActivate: [authGuard, onboardedGuard],
+    title: 'Log mad – Mundfuld.app',
+    loadComponent: () => import('./features/log/log').then((m) => m.Log),
+  },
+  {
     path: 'goals',
     canActivate: [authGuard, onboardedGuard],
     title: 'Mål – Mundfuld.app',

@@ -229,6 +229,37 @@ export const LOG_SOURCES = [
   'repeat',
 ] as const;
 
+// ---------------------------------------------------------------------------
+// AI observability (SPEC.md 7). NEVER stores images or audio. transcript holds the user's text
+// (or the speech transcript from M5) and is deleted after 30 days by a cron (M10).
+// ---------------------------------------------------------------------------
+
+export const AI_REQUEST_STATUSES = ['ok', 'no_items', 'error'] as const;
+
+export const aiRequests = pgTable(
+  'ai_requests',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    inputModes: text('input_modes').array().notNull(),
+    transcript: text('transcript'),
+    model: text('model').notNull(),
+    inputTokens: integer('input_tokens'),
+    outputTokens: integer('output_tokens'),
+    scribeSeconds: numeric('scribe_seconds', { mode: 'number' }),
+    latencyMs: integer('latency_ms').notNull(),
+    status: text('status').notNull(),
+    errorCode: text('error_code'),
+    createdAt: timestamp('created_at', tz).defaultNow().notNull(),
+  },
+  (t) => [
+    index('ai_requests_user_created_idx').on(t.userId, t.createdAt),
+    check('ai_requests_status_ck', sql`${t.status} in ('ok', 'no_items', 'error')`),
+  ],
+);
+
 export const diaryEntries = pgTable(
   'diary_entries',
   {
@@ -250,8 +281,8 @@ export const diaryEntries = pgTable(
     carbsG: numeric('carbs_g', { mode: 'number' }).notNull(),
     fatG: numeric('fat_g', { mode: 'number' }).notNull(),
     logSource: text('log_source').notNull(),
-    /** Set from M4 when the entry came from an AI parse (FK added with ai_requests). */
-    aiRequestId: uuid('ai_request_id'),
+    /** Set when the entry came from an AI parse (review screen, M4). */
+    aiRequestId: uuid('ai_request_id').references(() => aiRequests.id, { onDelete: 'set null' }),
     createdAt: timestamp('created_at', tz).defaultNow().notNull(),
   },
   (t) => [

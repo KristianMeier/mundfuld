@@ -14,6 +14,7 @@
     "db:migrate": "node --env-file-if-exists=../../.env ../../node_modules/drizzle-kit/bin.cjs migrate"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.14.0",
     "@better-auth/drizzle-adapter": "^1.7.28",
     "@mundfuld/shared": "*",
     "@neondatabase/serverless": "^1.2.1",

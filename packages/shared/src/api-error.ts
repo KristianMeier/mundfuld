@@ -12,6 +12,10 @@ export const ErrorCode = z.enum([
   'VALIDATION_FAILED',
   'INCOMPLETE_NUTRITION',
   'RATE_LIMITED',
+  'NO_ITEMS_FOUND',
+  'AI_TIMEOUT',
+  'AI_FAILED',
+  'AI_BAD_OUTPUT',
   'PAYLOAD_TOO_LARGE',
   'INTERNAL_ERROR',
 ]);

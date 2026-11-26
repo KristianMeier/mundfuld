@@ -20,6 +20,17 @@ const norm = (value: SQL | string) => sql`f_unaccent(lower(${value}))`;
  *  4. shorter (more generic) names first
  */
 export async function searchFoods(db: AppDb, query: string, limit = 20): Promise<FoodSummary[]> {
+  return (await searchFoodHits(db, query, limit)).map((h) => h.food);
+}
+
+export type FoodHit = {
+  food: FoodSummary;
+  /** The query equals the food name or one of its synonyms (after unaccent + lower). */
+  exact: boolean;
+};
+
+/** Same as searchFoods, but also says whether a hit was an exact name/synonym match. */
+export async function searchFoodHits(db: AppDb, query: string, limit = 20): Promise<FoodHit[]> {
   const q = sql`${norm(query)}`;
   const name = norm(sql`${foods.nameDa}`);
   const syn = norm(sql`${foodSynonyms.synonym}`);
@@ -54,6 +65,7 @@ export async function searchFoods(db: AppDb, query: string, limit = 20): Promise
       sugar: foods.sugar100g,
       salt: foods.salt100g,
       score: sql<number>`least(1, ${base})::float8`,
+      exact: sql<boolean>`${exact}`,
     })
     .from(foods)
     .leftJoin(synonymMatches, eq(synonymMatches.foodId, foods.id))
@@ -67,20 +79,23 @@ export async function searchFoods(db: AppDb, query: string, limit = 20): Promise
     .limit(limit);
 
   return rows.map((r) => ({
-    id: r.id,
-    name: r.name,
-    source: r.source as FoodSummary['source'],
-    brand: r.brand,
-    category: r.category,
-    per100g: {
-      kcal: r.kcal,
-      protein: r.protein,
-      carbs: r.carbs,
-      fat: r.fat,
-      fiber: r.fiber,
-      sugar: r.sugar,
-      salt: r.salt,
+    exact: r.exact === true,
+    food: {
+      id: r.id,
+      name: r.name,
+      source: r.source as FoodSummary['source'],
+      brand: r.brand,
+      category: r.category,
+      per100g: {
+        kcal: r.kcal,
+        protein: r.protein,
+        carbs: r.carbs,
+        fat: r.fat,
+        fiber: r.fiber,
+        sugar: r.sugar,
+        salt: r.salt,
+      },
+      score: Math.round(Number(r.score) * 1000) / 1000,
     },
-    score: Math.round(Number(r.score) * 1000) / 1000,
   }));
 }

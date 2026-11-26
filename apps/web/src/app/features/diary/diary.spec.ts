@@ -92,6 +92,14 @@ describe('Diary', () => {
     expect(el.querySelector('[data-testid=kcal-big]')?.textContent).toMatch(/178\s+kcal spist/);
   });
 
+  it('"Log mad" opens /log with the date and meal', async () => {
+    const el = await render(dayWith(null, []));
+    const link = [...el.querySelectorAll('a')].find(
+      (a) => a.textContent?.trim() === da.diary.logFood,
+    );
+    expect(link?.getAttribute('href')).toMatch(/^\/log\?dato=\d{4}-\d{2}-\d{2}&maaltid=\w+$/);
+  });
+
   it('shows a helpful prompt on an empty day', async () => {
     const el = await render(dayWith(null, []));
     expect(el.textContent).toContain(da.diary.emptyDay);

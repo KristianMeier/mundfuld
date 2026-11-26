@@ -8,14 +8,21 @@ import { requireAuth } from './middleware/require-auth.js';
 import { diaryRouter } from './routes/diary.js';
 import { favoritesRouter, foodsRouter } from './routes/foods.js';
 import { healthRouter } from './routes/health.js';
+import { logRouter } from './routes/log.js';
 import { profileRouter } from './routes/profile.js';
+import { type FoodParser, parserFromEnv } from './services/claude.js';
 import type { AppDb } from './services/food-search.js';
+import { DEFAULT_AI_DAILY_LIMIT } from './services/log-parse.js';
 
 export type AppDeps = {
   /** Lazily returns the database, so routes that don't need it work without DATABASE_URL. */
   db: () => AppDb;
   /** Lazily returns Better Auth bound to the same database. */
   auth: () => Auth;
+  /** Lazily returns the food parser (Claude, or the fake with MOCK_AI=true). */
+  parser: () => FoodParser;
+  /** AI parses per user per rolling 24 h (env AI_DAILY_LIMIT). */
+  aiDailyLimit: number;
 };
 
 function lazy<T>(make: () => T): () => T {
@@ -25,7 +32,13 @@ function lazy<T>(make: () => T): () => T {
 
 export function defaultDeps(): AppDeps {
   const db = getDb;
-  return { db, auth: lazy(() => createAuth(db())) };
+  const limit = Number(process.env['AI_DAILY_LIMIT']);
+  return {
+    db,
+    auth: lazy(() => createAuth(db())),
+    parser: lazy(() => parserFromEnv()),
+    aiDailyLimit: Number.isInteger(limit) && limit > 0 ? limit : DEFAULT_AI_DAILY_LIMIT,
+  };
 }
 
 /**
@@ -54,6 +67,7 @@ export function createApp(deps: AppDeps = defaultDeps()): Express {
   api.use('/foods', authed, foodsRouter(deps.db));
   api.use('/favorites', authed, favoritesRouter(deps.db));
   api.use('/diary', authed, diaryRouter(deps.db));
+  api.use('/log', authed, logRouter(deps.db, deps.parser, deps.aiDailyLimit));
 
   app.use('/api', api);
   app.use(notFoundHandler);
