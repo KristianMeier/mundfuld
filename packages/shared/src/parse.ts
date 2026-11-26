@@ -65,6 +65,17 @@ export type ParseFormFields = z.infer<typeof ParseFormFields>;
 export const AUDIO_MAX_BYTES = 4 * 1024 * 1024;
 export const AUDIO_MAX_SECONDS = 60;
 
+/**
+ * Photo limits (SPEC.md F4 "Billede", 9.5). The browser scales photos to at most 1568 px on the
+ * longest side as JPEG ~0.8 (typically 0.2–0.8 MB); anything over 4 MB after that is rejected.
+ * Image + audio together must stay under LOG_UPLOAD_MAX_BYTES so the whole multipart request is
+ * below Vercel's 4.5 MB body limit (the rest is room for the multipart framing and text fields).
+ */
+export const IMAGE_MAX_BYTES = 4 * 1024 * 1024;
+export const IMAGE_MAX_EDGE = 1568;
+export const IMAGE_JPEG_QUALITY = 0.8;
+export const LOG_UPLOAD_MAX_BYTES = 4_300_000;
+
 /** POST /api/log/transcribe (multipart field `audio`) → the transcript to show and edit. */
 export const TranscribeResponse = z.object({
   transcript: z.string(),

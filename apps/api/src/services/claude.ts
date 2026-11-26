@@ -131,9 +131,9 @@ const EXTRA_INSTRUCTION: Record<InputType, string | null> = {
   voice:
     "Teksten er en automatisk transskription af tale. Ret åbenlyse høre-fejl ud fra sammenhængen (fx 'rug brød' → rugbrød, 'lever post ej' → leverpostej) og ignorér fyldord ('øh', 'altså', 'og så').",
   photo:
-    'Skøn mængden ud fra tallerkenens/emballagens størrelse (en almindelig middagstallerken er ca. 26 cm). Medtag kun mad, der tydeligt er på billedet. Gæt ikke på skjulte ingredienser (smør under pålæg, olie i stegning) – nævn dem i note i stedet. Læs mærke/produktnavn fra emballage, hvis det kan ses, og sæt brand. Mængder fra et billede er skøn: højst confidence=medium, medmindre emballagen viser vægten.',
+    'Skøn mængden ud fra tallerkenens/emballagens størrelse (en almindelig middagstallerken er ca. 26 cm). Medtag kun mad, der tydeligt er på billedet. Gæt ikke på skjulte ingredienser (smør under pålæg, olie i stegning) – nævn dem i note i stedet. Pynt, man normalt ikke spiser (citronbåd, persillekvist, krydderurter), medtages ikke. Læs mærke/produktnavn fra emballage, hvis det kan ses, og sæt brand. Mængder fra et billede er skøn: højst confidence=medium, medmindre emballagen viser vægten.',
   photo_voice:
-    "Brug billedet til at finde varerne og skønne portionen. Brug talen til at rette: hvad varen er ('det er havremælk'), hvor meget der blev spist ('kun halvdelen', 'jeg tog to'), og varer der ikke kan ses ('plus en cola'). Ved uenighed vinder talen. Skriv kort i note, hvad talen ændrede.",
+    "Brug billedet til at finde varerne og skønne portionen. Brug talen til at rette: hvad varen er ('det er havremælk'), hvor meget der blev spist ('kun halvdelen', 'jeg tog to'), og varer der ikke kan ses ('plus en cola'). Ved uenighed vinder talen. 'Halvdelen' ganger skønnet fra billedet med 0,5; 'jeg spiste ikke X' eller 'den spiser man ikke' fjerner varen; et antal i talen overskriver antallet på billedet (ved selvrettelser som 'tre, nej to' gælder det sidste); varer, der kun nævnes i talen, får standardportion. Pynt, man normalt ikke spiser (citronbåd, persillekvist), medtages ikke. Mængder, der kun er skønnet fra billedet, får højst confidence=medium. Skriv kort i note, hvad talen ændrede.",
 };
 
 /** "2026-11-26T12:40" → "2026-11-26 12:40 (torsdag)". */
@@ -371,8 +371,16 @@ export function createMockParser(): FoodParser {
   return {
     model: 'mock',
     async parse(input) {
+      // A photo is never looked at in test mode: it always "shows" one boiled potato.
+      const output =
+        input.type === 'photo'
+          ? {
+              items: [{ name_da: 'kartoffel, kogt', grams: 150, confidence: 'medium' as const }],
+              note: 'Testtilstand: billedet er ikke analyseret.',
+            }
+          : mockParse(input.text ?? '');
       return {
-        output: mockParse(input.text ?? ''),
+        output,
         model: 'mock',
         inputTokens: 0,
         outputTokens: 0,

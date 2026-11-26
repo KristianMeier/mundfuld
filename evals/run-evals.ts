@@ -5,15 +5,28 @@
  *
  *   npm run evals                 # all cases, writes evals/results/<date>.md
  *   npm run evals -- palaeg-01    # only the given case ids (prints, writes nothing)
+ *   npm run evals -- --mode=photo,photo_voice   # only those modes, writes <date>-photo.md
+ *
+ * Photo cases (M6) load Kristian's own pictures from pictures-and-voice/ and send them as-is
+ * (all are PNG screenshots ≤ 1412 px and ≤ 1.3 MB, i.e. within what the browser would send –
+ * no image library needed). photo_voice cases also send their voice clip through the REAL
+ * Scribe first, exactly like multipart POST /api/log/parse.
  */
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import type { ParseItem } from '@mundfuld/shared';
 import { createDb } from '../apps/api/src/db/client.js';
-import { type InputType, parserFromEnv } from '../apps/api/src/services/claude.js';
+import {
+  type InputType,
+  type ParseMessageInput,
+  parserFromEnv,
+} from '../apps/api/src/services/claude.js';
 import { normalizeName } from '../apps/api/src/services/food-match.js';
 import type { AppDb } from '../apps/api/src/services/food-search.js';
+import { detectImageType } from '../apps/api/src/services/image.js';
 import { matchParsedItems } from '../apps/api/src/services/log-parse.js';
+import { type Transcriber, transcriberFromEnv } from '../apps/api/src/services/scribe.js';
+import { cropPngTop } from './png-crop.js';
 
 type Expect = {
   name: string;
@@ -27,7 +40,16 @@ type Case = {
   id: string;
   category: string;
   mode: InputType;
+  /** Typed text; for photo_voice the reference transcript (the clip is transcribed for real). */
   text: string;
+  /** photo/photo_voice: picture path relative to the repo root. */
+  image?: string;
+  /** Keep only the top N pixel rows (cuts a screenshot toast off). */
+  cropHeight?: number;
+  /** photo_voice: voice clip path relative to the repo root (sent to Scribe). */
+  audio?: string;
+  /** What the case tests (from the manuscript); shown in the report. */
+  tests?: string;
   expect: Expect[];
   /** Extra items that are fine but not required (e.g. butter on an "ostemad"). */
   allow?: string[];
@@ -49,16 +71,37 @@ type CaseResult = {
   ms: number;
   inputTokens: number;
   outputTokens: number;
+  /** photo_voice: what Scribe heard. */
+  heard?: string;
+  scribeSeconds?: number;
+  /** AI items with confidence 'high' (photo amounts should be at most 'medium'). */
+  high: number;
 };
 
 const here = (p: string) => fileURLToPath(new URL(p, import.meta.url));
+const fromRoot = (p: string) => fileURLToPath(new URL(`../${p}`, import.meta.url));
 const cases: Case[] = readFileSync(here('./cases.jsonl'), 'utf8')
   .split('\n')
   .filter((l) => l.trim())
   .map((l) => JSON.parse(l) as Case);
 
-const only = process.argv.slice(2);
-const selected = only.length ? cases.filter((c) => only.includes(c.id)) : cases;
+const args = process.argv.slice(2);
+const modeArg = args.find((a) => a.startsWith('--mode='));
+const modes = modeArg ? modeArg.slice('--mode='.length).split(',') : null;
+const only = args.filter((a) => !a.startsWith('--'));
+const selected = cases.filter(
+  (c) => (!only.length || only.includes(c.id)) && (!modes || modes.includes(c.mode)),
+);
+const isPhoto = (m: InputType) => m === 'photo' || m === 'photo_voice';
+
+function loadImage(c: Case): NonNullable<ParseMessageInput['image']> {
+  if (!c.image) throw new Error(`${c.id}: photo case without image`);
+  let buf: Buffer = readFileSync(fromRoot(c.image));
+  if (c.cropHeight) buf = cropPngTop(buf, c.cropHeight);
+  const mediaType = detectImageType(buf);
+  if (!mediaType) throw new Error(`${c.id}: not a JPEG/PNG/WebP`);
+  return { mediaType, base64: buf.toString('base64') };
+}
 
 function words(e: { name: string; aliases?: string[] }): string[] {
   return [e.name, ...(e.aliases ?? [])].map(normalizeName);
@@ -88,14 +131,31 @@ function score(c: Case, items: ParseItem[]): { matched: ItemResult[]; extra: Par
   return { matched, extra };
 }
 
-async function runCase(db: AppDb, parser: ReturnType<typeof parserFromEnv>, c: Case) {
+async function runCase(
+  db: AppDb,
+  parser: ReturnType<typeof parserFromEnv>,
+  transcriber: () => Transcriber,
+  c: Case,
+) {
   const started = Date.now();
+  let heard: { text: string; seconds: number | null } | undefined;
   try {
+    const image = isPhoto(c.mode) ? loadImage(c) : undefined;
+    if (c.audio) {
+      const r = await transcriber().transcribe({
+        buffer: readFileSync(fromRoot(c.audio)),
+        mimeType: 'audio/mp4',
+        filename: 'optagelse.m4a',
+      });
+      heard = { text: r.text, seconds: r.seconds };
+    }
     const r = await parser.parse({
       type: c.mode,
-      text: c.text,
-      localTime: '2026-11-26T12:40',
-      meal: 'lunch',
+      text: heard?.text ?? c.text,
+      ...(image ? { image } : {}),
+      // Photo cases are dinner plates; text cases were written for lunch.
+      localTime: isPhoto(c.mode) ? '2026-11-26T18:30' : '2026-11-26T12:40',
+      meal: isPhoto(c.mode) ? 'dinner' : 'lunch',
       mealChosenByUser: false,
     });
     // Skipped items (grams outside 1–2000) count as missing.
@@ -109,6 +169,8 @@ async function runCase(db: AppDb, parser: ReturnType<typeof parserFromEnv>, c: C
       // Includes cached system-prompt tokens (inputTokensOf in services/claude.ts).
       inputTokens: r.inputTokens,
       outputTokens: r.outputTokens,
+      ...(heard ? { heard: heard.text, scribeSeconds: heard.seconds ?? undefined } : {}),
+      high: r.output.items.filter((i) => i.confidence === 'high').length,
     } satisfies CaseResult;
   } catch (err) {
     return {
@@ -123,6 +185,8 @@ async function runCase(db: AppDb, parser: ReturnType<typeof parserFromEnv>, c: C
       ms: Date.now() - started,
       inputTokens: 0,
       outputTokens: 0,
+      ...(heard ? { heard: heard.text } : {}),
+      high: 0,
     } satisfies CaseResult;
   }
 }
@@ -170,8 +234,9 @@ function report(results: CaseResult[], model: string): string {
   const outTok = results.reduce((n, r) => n + r.outputTokens, 0);
   const lines: string[] = [];
   lines.push(`# AI-evals ${new Date().toISOString().slice(0, 10)}`, '');
+  const usedModes = [...new Set(results.map((r) => r.c.mode))];
   lines.push(
-    `Model: \`${model}\` · ${s.cases} cases (mode: text) · pipeline: parse → Zod → FCDB matching (same code as \`POST /api/log/parse\`).`,
+    `Model: \`${model}\` · ${s.cases} cases (mode: ${usedModes.join(', ')}) · pipeline: ${usedModes.includes('photo_voice') ? 'Scribe → ' : ''}parse → Zod → FCDB matching (same code as \`POST /api/log/parse\`).`,
     '',
   );
   lines.push('| Metric | Result |', '|---|---|');
@@ -185,7 +250,33 @@ function report(results: CaseResult[], model: string): string {
   lines.push(
     `| Latency (Claude + matching) | median ${ms[Math.floor(ms.length / 2)] ?? 0} ms, max ${ms.at(-1) ?? 0} ms |`,
   );
-  lines.push(`| Tokens | ${inTok} in (incl. cached prompt) / ${outTok} out |`, '');
+  lines.push(`| Tokens | ${inTok} in (incl. cached prompt) / ${outTok} out |`);
+  const scribe = results.reduce((n, r) => n + (r.scribeSeconds ?? 0), 0);
+  if (scribe) lines.push(`| Scribe | ${scribe.toFixed(1)} s audio |`);
+  const photoItems = results
+    .filter((r) => isPhoto(r.c.mode))
+    .reduce((n, r) => n + r.items.length, 0);
+  const photoHigh = results.filter((r) => isPhoto(r.c.mode)).reduce((n, r) => n + r.high, 0);
+  if (photoItems) {
+    lines.push(`| Photo items with confidence "high" | ${photoHigh} of ${photoItems} |`);
+  }
+  lines.push('');
+
+  if (usedModes.length > 1) {
+    lines.push(
+      '## Per mode',
+      '',
+      '| Mode | Cases | Recall | Precision | Grams | FCDB match |',
+      '|---|---|---|---|---|---|',
+    );
+    for (const mode of usedModes) {
+      const t = summarize(results.filter((r) => r.c.mode === mode));
+      lines.push(
+        `| ${mode} | ${t.cases} | ${pct(...t.recall)} (${t.recall.join('/')}) | ${pct(...t.precision)} (${t.precision.join('/')}) | ${pct(...t.grams)} (${t.grams.join('/')}) | ${pct(...t.match)} (${t.match.join('/')}) |`,
+      );
+    }
+    lines.push('');
+  }
 
   lines.push(
     '## Per category',
@@ -228,8 +319,15 @@ function report(results: CaseResult[], model: string): string {
       ...r.extra.map((i) => `extra ${i.aiName}`),
     ];
     const cell = (s: string) => s.replace(/\|/g, '\\|');
+    const input = [
+      r.c.image ? `🖼 ${r.c.image.split('/').pop()?.replace('Skærmbillede 2026-11-26 ', '')}` : '',
+      r.c.mode === 'photo' ? '' : `“${r.heard ?? r.c.text}”`,
+      r.c.tests ? `(${r.c.tests})` : '',
+    ]
+      .filter(Boolean)
+      .join(' ');
     lines.push(
-      `| ${r.c.id} | ${cell(r.c.text)} | ${cell(got || '(tom)')} | ${cell(problems.join('; ') || '✓')} |`,
+      `| ${r.c.id} | ${cell(input)} | ${cell(got || '(tom)')} | ${cell(problems.join('; ') || '✓')} |`,
     );
   }
   lines.push(
@@ -244,11 +342,20 @@ if (process.env['MOCK_AI'] === 'true') throw new Error('Evals need the real mode
 const parser = parserFromEnv();
 const db = createDb() as unknown as AppDb;
 console.log(`Running ${selected.length} cases against ${parser.model}…`);
-const results = await pool(selected, 4, (c) => runCase(db, parser, c));
+// Created on first use, so text-only runs don't need ELEVENLABS_API_KEY.
+let scribe: Transcriber | undefined;
+const transcriber = () => (scribe ??= transcriberFromEnv());
+const results = await pool(selected, 4, (c) => runCase(db, parser, transcriber, c));
 const md = report(results, parser.model);
 if (only.length) console.log(md);
 else {
-  const file = here(`./results/${new Date().toISOString().slice(0, 10)}.md`);
+  // Photo-only runs get their own file so they don't overwrite the text results of the day.
+  const suffix = modes?.every((m) => isPhoto(m as InputType))
+    ? '-photo'
+    : modes
+      ? `-${modes.join('-')}`
+      : '';
+  const file = here(`./results/${new Date().toISOString().slice(0, 10)}${suffix}.md`);
   mkdirSync(here('./results/'), { recursive: true });
   writeFileSync(file, md);
   console.log(md.split('\n## Per category')[0]);

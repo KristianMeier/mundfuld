@@ -146,6 +146,7 @@ export const da = {
       listening: 'Lytter…',
       transcribing: 'Skriver det ned…',
       askingMic: 'Giv adgang til mikrofonen i browserens dialog.',
+      looking: 'Kigger på billedet…',
     },
     voice: {
       intro: 'Tryk på knappen, og sig hvad du har spist – fx “to rugbrød med leverpostej”.',
@@ -175,6 +176,31 @@ export const da = {
       tooBig: 'Optagelsen er for stor (højst 4 MB). Prøv en kortere optagelse.',
       emptyRecording: 'Vi fik ingen lyd med. Prøv igen tættere på mikrofonen.',
       emptyTranscript: 'Der står ikke noget. Skriv hvad du har spist, eller optag igen.',
+    },
+    // M6: "Billede" and "Billede + tale".
+    photo: {
+      intro: 'Tag et billede af maden, eller vælg et fra dine billeder.',
+      introVoice:
+        'Tag et billede af maden, og fortæl bagefter kort, hvad der ikke kan ses – fx “jeg spiste kun halvdelen af kartoflerne”.',
+      privacy:
+        'Billedet gøres mindre på din telefon, og placering og andre oplysninger fjernes. Det bruges kun til at finde maden og gemmes ikke.',
+      takePhoto: 'Tag billede',
+      choosePhoto: 'Vælg fra billeder',
+      changePhoto: 'Skift billede',
+      preview: 'Dit billede af maden',
+      preparing: 'Gør billedet klar…',
+      find: 'Find maden',
+      recordComment: 'Optag kommentar',
+      stopComment: 'Stop og find maden',
+      recordHint: 'Sig fx hvad der ikke kan ses, eller hvor meget du spiste.',
+      sendWithoutComment: 'Find maden uden kommentar',
+      recordAgain: 'Optag igen',
+      unreadable:
+        'Vi kan ikke læse billedet. Prøv et andet billede, eller tag et nyt med kameraet.',
+      tooBig:
+        'Billedet er for stort (højst 4 MB), selv efter vi har gjort det mindre. Vælg et andet billede.',
+      failed: 'Billedet kunne ikke gøres klar. Prøv igen, eller vælg et andet billede.',
+      together: 'Billedet og optagelsen er tilsammen for store. Optag en kortere kommentar.',
     },
   },
   review: {

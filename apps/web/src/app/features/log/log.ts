@@ -24,6 +24,7 @@ import { isValidDateString, localDateString } from '../../shared/format/date';
 import { da } from '../../shared/i18n/da';
 import { STEP_DELAYS_MS } from './log-steps';
 import { Review } from './review';
+import { PhotoLog } from './photo-log';
 import { type AiLogSource, ReviewDraftService } from './review-draft';
 import { VoiceLog, focusWhenReady } from './voice-log';
 
@@ -32,18 +33,26 @@ export { STEP_DELAYS_MS } from './log-steps';
 type Mode = 'voice' | 'photo' | 'photoVoice' | 'text';
 const MODES: { id: Mode; enabled: boolean }[] = [
   { id: 'voice', enabled: true },
-  { id: 'photo', enabled: false },
-  { id: 'photoVoice', enabled: false },
+  { id: 'photo', enabled: true },
+  { id: 'photoVoice', enabled: true },
   { id: 'text', enabled: true },
 ];
 
+/** The tab that produced a review of this source (draft resume). */
+const MODE_FOR_SOURCE: Record<AiLogSource, Mode> = {
+  text: 'text',
+  voice: 'voice',
+  photo: 'photo',
+  photo_voice: 'photoVoice',
+};
+
 /**
- * AI logging (SPEC.md F4). "Tal" (M5) and "Skriv" work; photo comes in M6.
+ * AI logging (SPEC.md F4): "Tal" (M5), "Billede" and "Billede + tale" (M6) and "Skriv" (M4).
  * The result is shown on the review screen (F5); nothing is saved before "Gem i dagbogen".
  */
 @Component({
   selector: 'app-log',
-  imports: [FormsModule, RouterLink, Review, VoiceLog],
+  imports: [FormsModule, RouterLink, Review, VoiceLog, PhotoLog],
   template: `
     <main class="page pb-10">
       <header class="flex items-center gap-3">
@@ -101,6 +110,22 @@ const MODES: { id: Mode; enabled: boolean }[] = [
             [searchMeal]="meal()"
             (parsed)="showResult($event, 'voice')"
             (writeInstead)="writeInstead($event)"
+          />
+        } @else if (mode() === 'photo') {
+          <app-photo-log
+            [withVoice]="false"
+            [meal]="chosenMeal()"
+            [date]="date()"
+            [searchMeal]="meal()"
+            (parsed)="showResult($event.result, $event.source)"
+          />
+        } @else if (mode() === 'photoVoice') {
+          <app-photo-log
+            [withVoice]="true"
+            [meal]="chosenMeal()"
+            [date]="date()"
+            [searchMeal]="meal()"
+            (parsed)="showResult($event.result, $event.source)"
           />
         } @else {
           <form
@@ -206,6 +231,7 @@ export class Log implements OnDestroy {
   private readonly textarea = viewChild<ElementRef<HTMLTextAreaElement>>('textarea');
   private readonly heading = viewChild<ElementRef<HTMLHeadingElement>>('heading');
   private readonly voice = viewChild(VoiceLog);
+  private readonly photo = viewChild(PhotoLog);
   private timers: ReturnType<typeof setTimeout>[] = [];
 
   constructor() {
@@ -214,7 +240,7 @@ export class Log implements OnDestroy {
     if (draft) {
       this.result.set(draft.result);
       this.source.set(draft.logSource ?? 'text');
-      this.mode.set(draft.logSource === 'voice' ? 'voice' : 'text');
+      this.mode.set(MODE_FOR_SOURCE[draft.logSource ?? 'text']);
     } else afterNextRender(() => this.textarea()?.nativeElement.focus());
   }
 
@@ -306,6 +332,8 @@ export class Log implements OnDestroy {
     if (this.mode() === 'voice') {
       // The voice panel is created by the next render.
       setTimeout(() => this.voice()?.focus());
+    } else if (this.mode() === 'photo' || this.mode() === 'photoVoice') {
+      setTimeout(() => this.photo()?.focus());
     } else focusWhenReady(() => this.textarea()?.nativeElement);
   }
 }

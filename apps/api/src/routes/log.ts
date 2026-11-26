@@ -3,6 +3,8 @@ import { rateLimit } from 'express-rate-limit';
 import multer from 'multer';
 import {
   AUDIO_MAX_BYTES,
+  IMAGE_MAX_BYTES,
+  LOG_UPLOAD_MAX_BYTES,
   ParseFormFields,
   ParseRequest,
   type TranscribeResponse,
@@ -12,7 +14,9 @@ import { userIdOf } from '../middleware/require-auth.js';
 import { AUDIO_MIME, audioDurationSeconds, detectAudioKind } from '../services/audio.js';
 import type { FoodParser } from '../services/claude.js';
 import type { AppDb } from '../services/food-search.js';
+import { IMAGE_MAX_DIMENSION, detectImageType, imageSize } from '../services/image.js';
 import {
+  type ImageInput,
   LogError,
   type LogInput,
   VOICE_MESSAGES,
@@ -38,6 +42,13 @@ export const AUDIO_MESSAGES = {
   tooBig: 'Optagelsen er for stor (højst 4 MB). Prøv en kortere optagelse.',
   unsupported: 'Vi kan ikke læse den slags lydfil. Optag igen i appen.',
   badForm: 'Optagelsen kunne ikke sendes. Prøv igen.',
+} as const;
+
+export const IMAGE_MESSAGES = {
+  tooBig: 'Billedet er for stort (højst 4 MB). Vælg et andet billede.',
+  tooManyPixels: 'Billedet er for stort. Vælg et andet billede.',
+  unsupported: 'Vi kan ikke læse den slags billede. Brug et JPEG-, PNG- eller WebP-billede.',
+  together: 'Billedet og optagelsen er tilsammen for store. Optag en kortere kommentar.',
 } as const;
 
 /** The Danish message for the first failing field of a parse request. */
@@ -79,22 +90,34 @@ function perMinuteLimiter(limit: number): RequestHandler {
 }
 
 /**
- * Multipart with one `audio` file, kept in memory only (never written to disk or stored).
- * 4 MB keeps the request under Vercel's 4.5 MB body limit (SPEC.md 9.5).
+ * Multipart files are kept in memory only (never written to disk or stored). 4 MB per file
+ * (audio and image have the same limit) keeps a single file under Vercel's 4.5 MB body limit
+ * (SPEC.md 9.5); image + audio together are checked against LOG_UPLOAD_MAX_BYTES.
  */
-const upload = multer({
+const multipart = multer({
   storage: multer.memoryStorage(),
-  limits: { fileSize: AUDIO_MAX_BYTES, files: 1, fields: 10, fieldSize: 16 * 1024 },
-}).single('audio');
+  limits: {
+    fileSize: Math.max(AUDIO_MAX_BYTES, IMAGE_MAX_BYTES),
+    files: 2,
+    fields: 10,
+    fieldSize: 16 * 1024,
+  },
+});
+const transcribeUpload = multipart.single('audio');
+const parseUpload = multipart.fields([
+  { name: 'audio', maxCount: 1 },
+  { name: 'image', maxCount: 1 },
+]);
 
 /** Runs multer and turns its errors into Danish API errors. Resolves false if it answered. */
-function readMultipart(req: Request, res: Response): Promise<boolean> {
+function readMultipart(req: Request, res: Response, upload: RequestHandler): Promise<boolean> {
   return new Promise((resolve, reject) => {
     upload(req, res, (err: unknown) => {
       if (!err) return resolve(true);
       if (err instanceof multer.MulterError) {
         if (err.code === 'LIMIT_FILE_SIZE') {
-          res.status(413).json(apiError('PAYLOAD_TOO_LARGE', AUDIO_MESSAGES.tooBig));
+          const message = err.field === 'image' ? IMAGE_MESSAGES.tooBig : AUDIO_MESSAGES.tooBig;
+          res.status(413).json(apiError('PAYLOAD_TOO_LARGE', message));
         } else {
           res.status(400).json(apiError('BAD_REQUEST', AUDIO_MESSAGES.badForm));
         }
@@ -121,6 +144,34 @@ export function checkAudio(file: { buffer: Buffer; size: number } | undefined): 
   return { buffer: file.buffer, mimeType: AUDIO_MIME[kind], filename: `optagelse.${ext}` };
 }
 
+/**
+ * Checks the uploaded photo by its magic bytes (JPEG, PNG, WebP; the client's MIME type is
+ * ignored) and its pixel size. Throws a LogError with a Danish message. Never stored.
+ */
+export function checkImage(file: UploadedFile): ImageInput {
+  const mediaType = detectImageType(file.buffer);
+  if (!mediaType) throw new LogError(415, 'UNSUPPORTED_IMAGE', IMAGE_MESSAGES.unsupported);
+  if (file.size > IMAGE_MAX_BYTES) {
+    throw new LogError(413, 'PAYLOAD_TOO_LARGE', IMAGE_MESSAGES.tooBig);
+  }
+  const size = imageSize(file.buffer, mediaType);
+  if (size && (size.width === 0 || size.height === 0)) {
+    throw new LogError(415, 'UNSUPPORTED_IMAGE', IMAGE_MESSAGES.unsupported);
+  }
+  if (size && (size.width > IMAGE_MAX_DIMENSION || size.height > IMAGE_MAX_DIMENSION)) {
+    throw new LogError(413, 'PAYLOAD_TOO_LARGE', IMAGE_MESSAGES.tooManyPixels);
+  }
+  return { buffer: file.buffer, mediaType };
+}
+
+type UploadedFile = { buffer: Buffer; size: number };
+
+/** The single file in a multer .fields() field, if any. */
+function fileIn(req: Request, field: 'audio' | 'image'): UploadedFile | undefined {
+  const files = req.files as Record<string, UploadedFile[] | undefined> | undefined;
+  return files?.[field]?.[0];
+}
+
 function sendLogError(res: Response, err: unknown): void {
   if (err instanceof LogError) {
     res.status(err.status).json(apiError(err.code, err.message));
@@ -143,8 +194,8 @@ function formFields(body: unknown): Record<string, string> {
  * Mounted behind requireAuth at /api/log.
  * - POST /transcribe (multipart `audio`) → { transcript, aiRequestId } (M5).
  * - POST /parse as JSON `{ text, meal?, localTime, aiRequestId? }` (M4; aiRequestId = M5 reuse of
- *   the /transcribe row), or multipart `audio?`, `text?`, `meal?`, `localTime` (M5: transcribe +
- *   parse in one row). M6 adds `image` to the multipart branch.
+ *   the /transcribe row), or multipart `image?`, `audio?`, `text?`, `meal?`, `localTime`
+ *   (M5/M6: [transcribe +] parse in one row; image = photo, image + audio = photo + voice).
  */
 export function logRouter(
   getDb: () => AppDb,
@@ -166,7 +217,7 @@ export function logRouter(
       res.status(400).json(apiError('VALIDATION_FAILED', AUDIO_MESSAGES.missing));
       return;
     }
-    if (!(await readMultipart(req, res))) return;
+    if (!(await readMultipart(req, res, transcribeUpload))) return;
     try {
       const audio = checkAudio(req.file);
       const out: TranscribeResponse = await transcribeLog(deps(), userIdOf(res.locals), audio);
@@ -179,8 +230,10 @@ export function logRouter(
   router.post('/parse', async (req, res) => {
     let input: LogInput;
     if (req.is('multipart/form-data')) {
-      if (!(await readMultipart(req, res))) return;
+      if (!(await readMultipart(req, res, parseUpload))) return;
       const fields = formFields(req.body);
+      const audioFile = fileIn(req, 'audio');
+      const imageFile = fileIn(req, 'image');
       const parsed = ParseFormFields.safeParse(fields);
       if (!parsed.success) {
         res
@@ -188,12 +241,17 @@ export function logRouter(
           .json(apiError('VALIDATION_FAILED', parseRequestErrorMessage(fields, ParseFormFields)));
         return;
       }
-      if (!req.file && !parsed.data.text) {
+      if (!audioFile && !imageFile && !parsed.data.text) {
         res.status(400).json(apiError('VALIDATION_FAILED', FIELD_MESSAGES['text'] as string));
         return;
       }
       try {
-        input = { ...parsed.data, ...(req.file ? { audio: checkAudio(req.file) } : {}) };
+        const image = imageFile ? checkImage(imageFile) : undefined;
+        const audio = audioFile ? checkAudio(audioFile) : undefined;
+        if (imageFile && audioFile && imageFile.size + audioFile.size > LOG_UPLOAD_MAX_BYTES) {
+          throw new LogError(413, 'PAYLOAD_TOO_LARGE', IMAGE_MESSAGES.together);
+        }
+        input = { ...parsed.data, ...(audio ? { audio } : {}), ...(image ? { image } : {}) };
       } catch (err) {
         sendLogError(res, err);
         return;

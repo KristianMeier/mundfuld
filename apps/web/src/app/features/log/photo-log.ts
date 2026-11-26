@@ -1,0 +1,462 @@
+import {
+  Component,
+  type ElementRef,
+  type OnDestroy,
+  computed,
+  inject,
+  input,
+  output,
+  signal,
+  viewChild,
+} from '@angular/core';
+import { RouterLink } from '@angular/router';
+import { LOG_UPLOAD_MAX_BYTES, type Meal, type ParseResult } from '@mundfuld/shared';
+import { apiErrorCode, apiErrorMessage } from '../../core/api/diary.service';
+import { LogService, localTimeString } from '../../core/api/log.service';
+import { da } from '../../shared/i18n/da';
+import {
+  type CompressProblem,
+  type CompressedImage,
+  CompressError,
+  compressImage,
+} from './image-compress';
+import { PHOTO_STEP_DELAYS_MS } from './log-steps';
+import { Recorder, type RecorderProblem, type Recording, type RecordingOutcome } from './recorder';
+import { focusWhenReady } from './voice-log';
+
+export type PhotoSource = 'photo' | 'photo_voice';
+export type PhotoParsed = { result: ParseResult; source: PhotoSource };
+
+/** What the user can do about an error. */
+type PhotoError = {
+  message: string;
+  code: string | null;
+  action: 'retry' | 'recordAgain' | 'newPhoto' | null;
+};
+
+/** Errors where the photo itself has to change. */
+const NEW_PHOTO_CODES = new Set(['UNSUPPORTED_IMAGE', 'PAYLOAD_TOO_LARGE', 'VALIDATION_FAILED']);
+/** Errors where the comment has to be recorded again. */
+const RECORD_AGAIN_CODES = new Set(['UNSUPPORTED_AUDIO', 'AUDIO_TOO_LONG', 'EMPTY_TRANSCRIPT']);
+
+const COMPRESS_TEXT: Record<CompressProblem, string> = {
+  unreadable: da.log.photo.unreadable,
+  tooBig: da.log.photo.tooBig,
+  failed: da.log.photo.failed,
+};
+
+const MIC_TEXT: Record<Exclude<RecorderProblem, 'denied'>, string> = {
+  unsupported: da.log.voice.unsupported,
+  noMic: da.log.voice.noMic,
+  busy: da.log.voice.micBusy,
+  failed: da.log.voice.micFailed,
+};
+
+/**
+ * "Billede" and "Billede + tale" (SPEC.md F4, 6.1): take or pick a photo → compress it in the
+ * browser → [record a short comment] → ONE multipart POST /api/log/parse → review. The photo
+ * and recording live only in memory (an object URL for the preview) and are dropped on destroy.
+ */
+@Component({
+  selector: 'app-photo-log',
+  imports: [RouterLink],
+  providers: [Recorder],
+  template: `
+    <section
+      [id]="'panel-' + tabId()"
+      role="tabpanel"
+      [attr.aria-labelledby]="'tab-' + tabId()"
+      class="flex flex-col gap-4"
+    >
+      <input
+        #cameraInput
+        type="file"
+        accept="image/*"
+        capture="environment"
+        class="sr-only"
+        tabindex="-1"
+        aria-hidden="true"
+        data-testid="camera-input"
+        (change)="onFile($event)"
+      />
+      <input
+        #galleryInput
+        type="file"
+        accept="image/*"
+        class="sr-only"
+        tabindex="-1"
+        aria-hidden="true"
+        data-testid="gallery-input"
+        (change)="onFile($event)"
+      />
+
+      @if (photo(); as p) {
+        <figure class="flex flex-col gap-2">
+          <img
+            [src]="previewUrl()"
+            [alt]="t.log.photo.preview"
+            [width]="p.width"
+            [height]="p.height"
+            class="max-h-72 w-full rounded-xl border border-[var(--color-line)] object-contain"
+            data-testid="preview"
+          />
+        </figure>
+        <button
+          type="button"
+          class="link min-h-11 self-start"
+          [disabled]="locked()"
+          (click)="changePhoto()"
+        >
+          {{ t.log.photo.changePhoto }}
+        </button>
+
+        @if (withVoice()) {
+          <p class="muted text-sm" id="comment-hint">{{ t.log.photo.recordHint }}</p>
+          <button
+            #mainButton
+            type="button"
+            class="btn-primary flex min-h-16 items-center justify-center gap-3 text-lg aria-disabled:opacity-60"
+            data-testid="record"
+            aria-describedby="comment-hint"
+            [attr.aria-disabled]="
+              busy() || recorder.state() === 'requesting' || recorder.state() === 'stopping'
+            "
+            (click)="toggleRecording()"
+          >
+            <span
+              aria-hidden="true"
+              class="inline-block size-4 bg-current"
+              [class.rounded-full]="!recording()"
+              [class.rounded-sm]="recording()"
+            ></span>
+            {{ recording() ? t.log.photo.stopComment : t.log.photo.recordComment }}
+          </button>
+          @if (recording()) {
+            <div class="flex flex-col items-center gap-2">
+              <p role="timer" class="text-3xl font-bold tabular-nums" data-testid="timer">
+                <span class="sr-only">{{ t.log.voice.timerLabel }}: </span
+                >{{ clock(recorder.elapsed()) }}
+                <span class="muted text-base font-normal">/ {{ clock(recorder.maxSeconds) }}</span>
+              </p>
+              <div
+                class="h-3 w-full overflow-hidden rounded-full bg-[var(--color-line)]"
+                aria-hidden="true"
+              >
+                <div
+                  class="h-full rounded-full bg-[var(--color-accent)] motion-safe:transition-[width] motion-safe:duration-100"
+                  [style.width.%]="levelPercent()"
+                ></div>
+              </div>
+            </div>
+          } @else {
+            <button
+              type="button"
+              class="btn-secondary"
+              data-testid="send-without-comment"
+              [disabled]="locked()"
+              (click)="send(false)"
+            >
+              {{ t.log.photo.sendWithoutComment }}
+            </button>
+          }
+        } @else {
+          <button
+            #mainButton
+            type="button"
+            class="btn-primary"
+            data-testid="find"
+            [disabled]="busy()"
+            (click)="send(false)"
+          >
+            {{ busy() ? t.common.loading : t.log.photo.find }}
+          </button>
+        }
+      } @else {
+        <p>{{ withVoice() ? t.log.photo.introVoice : t.log.photo.intro }}</p>
+        <p class="muted text-sm" id="photo-privacy">{{ t.log.photo.privacy }}</p>
+        <button
+          #takeButton
+          type="button"
+          class="btn-primary min-h-14 text-lg"
+          data-testid="take-photo"
+          aria-describedby="photo-privacy"
+          [disabled]="preparing()"
+          (click)="cameraInput.click()"
+        >
+          {{ t.log.photo.takePhoto }}
+        </button>
+        <button
+          type="button"
+          class="btn-secondary"
+          data-testid="choose-photo"
+          [disabled]="preparing()"
+          (click)="galleryInput.click()"
+        >
+          {{ t.log.photo.choosePhoto }}
+        </button>
+      }
+
+      <p class="text-center font-semibold" role="status" aria-live="polite" data-testid="step">
+        {{ step() }}
+      </p>
+      @if (busy() || preparing()) {
+        <div class="flex flex-col gap-2" aria-hidden="true">
+          <div class="card h-16 animate-pulse"></div>
+          <div class="card h-16 animate-pulse"></div>
+        </div>
+      }
+
+      @if (problem(); as p) {
+        <div class="alert flex flex-col gap-3" role="alert" data-testid="problem">
+          @if (p === 'denied') {
+            <p class="font-semibold">{{ t.log.voice.deniedTitle }}</p>
+            <p>{{ t.log.voice.denied }}</p>
+            <ul class="flex list-disc flex-col gap-2 pl-5">
+              <li>{{ t.log.voice.deniedChrome }}</li>
+              <li>{{ t.log.voice.deniedSafari }}</li>
+            </ul>
+          } @else {
+            <p>{{ micText(p) }}</p>
+          }
+          <div class="flex flex-wrap gap-4">
+            <button type="button" class="link min-h-11" (click)="send(false)">
+              {{ t.log.photo.sendWithoutComment }}
+            </button>
+          </div>
+        </div>
+      }
+
+      @if (error(); as e) {
+        <div class="alert flex flex-col gap-3" role="alert" data-testid="error">
+          <p>{{ e.message }}</p>
+          <div class="flex flex-wrap gap-4">
+            @if (e.action === 'retry') {
+              <button type="button" class="link min-h-11" (click)="retry()">
+                {{ t.review.tryAgain }}
+              </button>
+            } @else if (e.action === 'recordAgain') {
+              <button type="button" class="link min-h-11" (click)="toggleRecording()">
+                {{ t.log.photo.recordAgain }}
+              </button>
+            } @else if (e.action === 'newPhoto') {
+              <button type="button" class="link min-h-11" (click)="changePhoto()">
+                {{ t.log.photo.changePhoto }}
+              </button>
+            }
+            <a
+              class="link inline-flex min-h-11 items-center"
+              routerLink="/search"
+              [queryParams]="searchParams()"
+              >{{ t.review.searchManually }}</a
+            >
+          </div>
+        </div>
+      }
+    </section>
+  `,
+})
+export class PhotoLog implements OnDestroy {
+  private readonly log = inject(LogService);
+  protected readonly recorder = inject(Recorder);
+
+  /** false = "Billede", true = "Billede + tale". */
+  readonly withVoice = input(false);
+  /** The meal chosen by the link (?maaltid=), if any; otherwise the server picks by the time. */
+  readonly meal = input<Meal | undefined>();
+  /** For "Søg manuelt". */
+  readonly date = input.required<string>();
+  readonly searchMeal = input.required<Meal>();
+
+  readonly parsed = output<PhotoParsed>();
+
+  protected readonly t = da;
+  protected readonly photo = signal<CompressedImage | null>(null);
+  protected readonly previewUrl = signal<string | null>(null);
+  protected readonly preparing = signal(false);
+  protected readonly busy = signal(false);
+  protected readonly error = signal<PhotoError | null>(null);
+  protected readonly problem = signal<RecorderProblem | null>(null);
+  private readonly sendStep = signal('');
+
+  protected readonly tabId = computed(() => (this.withVoice() ? 'photoVoice' : 'photo'));
+  protected readonly recording = computed(() => this.recorder.state() === 'recording');
+  protected readonly locked = computed(
+    () => this.busy() || this.preparing() || this.recorder.state() !== 'idle',
+  );
+  protected readonly levelPercent = computed(() => Math.round(this.recorder.level() * 100));
+  protected readonly searchParams = computed(() => ({
+    dato: this.date(),
+    maaltid: this.searchMeal(),
+  }));
+  protected readonly step = computed(() => {
+    if (this.preparing()) return da.log.photo.preparing;
+    const state = this.recorder.state();
+    if (state === 'requesting') return da.log.steps.askingMic;
+    if (state === 'recording') return da.log.steps.listening;
+    if (state === 'stopping') return da.log.steps.transcribing;
+    return this.busy() ? this.sendStep() : '';
+  });
+
+  private readonly takeButton = viewChild<ElementRef<HTMLButtonElement>>('takeButton');
+  private readonly mainButton = viewChild<ElementRef<HTMLButtonElement>>('mainButton');
+  /** The comment, kept until the parse succeeds so "Prøv igen" can resend it. */
+  private comment: Recording | null = null;
+  private lastWithComment = false;
+  private timers: ReturnType<typeof setTimeout>[] = [];
+  private destroyed = false;
+
+  ngOnDestroy(): void {
+    this.destroyed = true;
+    this.clearTimers();
+    this.dropPhoto();
+    this.comment = null;
+  }
+
+  /** Focus the first action (after switching tab or "Prøv igen" on the review screen). */
+  focus(): void {
+    focusWhenReady(() => this.mainButton()?.nativeElement ?? this.takeButton()?.nativeElement);
+  }
+
+  protected clock(seconds: number): string {
+    return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+  }
+
+  protected micText(p: Exclude<RecorderProblem, 'denied'>): string {
+    return MIC_TEXT[p];
+  }
+
+  protected async onFile(event: Event): Promise<void> {
+    const el = event.target as HTMLInputElement;
+    const file = el.files?.[0];
+    // Reset so picking the same file again still fires `change`.
+    el.value = '';
+    if (file) await this.usePhoto(file);
+  }
+
+  /** Compresses the picked photo and shows the preview. */
+  async usePhoto(file: Blob): Promise<void> {
+    if (this.preparing() || this.busy()) return;
+    this.error.set(null);
+    this.problem.set(null);
+    this.preparing.set(true);
+    try {
+      const image = await compressImage(file);
+      if (this.destroyed) return;
+      this.dropPhoto();
+      this.photo.set(image);
+      this.previewUrl.set(URL.createObjectURL(image.blob));
+      this.focus();
+    } catch (err) {
+      if (this.destroyed) return;
+      const problem = err instanceof CompressError ? err.problem : 'failed';
+      this.error.set({ message: COMPRESS_TEXT[problem], code: null, action: null });
+    } finally {
+      this.preparing.set(false);
+    }
+  }
+
+  protected changePhoto(): void {
+    this.dropPhoto();
+    this.comment = null;
+    this.error.set(null);
+    this.problem.set(null);
+    focusWhenReady(() => this.takeButton()?.nativeElement);
+  }
+
+  protected async toggleRecording(): Promise<void> {
+    if (this.recording()) {
+      this.recorder.stop();
+      return;
+    }
+    if (this.recorder.state() !== 'idle' || this.busy() || !this.photo()) return;
+    this.problem.set(null);
+    this.error.set(null);
+    this.comment = null;
+    const problem = await this.recorder.start((outcome) => void this.onRecorded(outcome));
+    if (problem && !this.destroyed) this.problem.set(problem);
+  }
+
+  private async onRecorded(outcome: RecordingOutcome): Promise<void> {
+    if (this.destroyed) return;
+    if (!outcome.ok) {
+      const message = {
+        tooBig: da.log.voice.tooBig,
+        empty: da.log.voice.emptyRecording,
+        failed: da.log.voice.micFailed,
+      }[outcome.reason];
+      this.error.set({ message, code: null, action: 'recordAgain' });
+      return;
+    }
+    this.comment = outcome.recording;
+    await this.send(true);
+  }
+
+  protected retry(): Promise<void> {
+    return this.send(this.lastWithComment);
+  }
+
+  /** ONE call with the photo (and the comment for "Billede + tale"). */
+  async send(withComment: boolean): Promise<void> {
+    const photo = this.photo();
+    const comment = withComment ? this.comment : null;
+    if (!photo || this.busy() || (withComment && !comment)) return;
+    this.error.set(null);
+    this.problem.set(null);
+    if (comment && photo.blob.size + comment.blob.size > LOG_UPLOAD_MAX_BYTES) {
+      this.comment = null;
+      this.error.set({ message: da.log.photo.together, code: null, action: 'recordAgain' });
+      return;
+    }
+    this.lastWithComment = !!comment;
+    this.busy.set(true);
+    this.stageSteps(!!comment);
+    try {
+      const meal = this.meal();
+      const result = await this.log.parseMedia({
+        image: photo.blob,
+        localTime: localTimeString(),
+        ...(meal ? { meal } : {}),
+        ...(comment ? { audio: { blob: comment.blob, filename: comment.filename } } : {}),
+      });
+      if (this.destroyed) return;
+      this.comment = null;
+      this.parsed.emit({ result, source: comment ? 'photo_voice' : 'photo' });
+    } catch (err) {
+      if (this.destroyed) return;
+      const code = apiErrorCode(err);
+      let action: PhotoError['action'] = 'retry';
+      if (code === 'RATE_LIMITED') action = null;
+      else if (code && RECORD_AGAIN_CODES.has(code)) action = 'recordAgain';
+      else if (code === 'PAYLOAD_TOO_LARGE' && comment) action = 'recordAgain';
+      else if (code && NEW_PHOTO_CODES.has(code)) action = 'newPhoto';
+      if (action === 'recordAgain') this.comment = null;
+      this.error.set({ message: apiErrorMessage(err), code, action });
+    } finally {
+      this.clearTimers();
+      this.sendStep.set('');
+      this.busy.set(false);
+    }
+  }
+
+  private stageSteps(withComment: boolean): void {
+    const delays = withComment ? PHOTO_STEP_DELAYS_MS.withVoice : PHOTO_STEP_DELAYS_MS.photoOnly;
+    this.sendStep.set(withComment ? da.log.steps.transcribing : da.log.steps.looking);
+    this.timers.push(
+      setTimeout(() => this.sendStep.set(da.log.steps.looking), delays.looking),
+      setTimeout(() => this.sendStep.set(da.log.steps.matching), delays.matching),
+      setTimeout(() => this.sendStep.set(da.log.steps.almost), delays.almost),
+    );
+  }
+
+  private dropPhoto(): void {
+    const url = this.previewUrl();
+    if (url) URL.revokeObjectURL(url);
+    this.previewUrl.set(null);
+    this.photo.set(null);
+  }
+
+  private clearTimers(): void {
+    this.timers.forEach(clearTimeout);
+    this.timers = [];
+  }
+}
