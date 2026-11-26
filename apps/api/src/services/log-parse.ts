@@ -17,6 +17,7 @@ import { aiRequests } from '../db/schema.js';
 import { AiError, type FoodParser, type InputType, type ParseCallResult } from './claude.js';
 import type { AppDb } from './food-search.js';
 import { matchItems } from './food-match.js';
+import type { ImageMediaType } from './image.js';
 import { type AudioInput, ScribeError, type Transcriber } from './scribe.js';
 
 /**
@@ -46,6 +47,21 @@ const AI_ERRORS: Record<AiError['code'], { status: 502 | 504; message: string }>
     status: 502,
     message: 'Vi kunne ikke forstå din tekst lige nu. Prøv igen, eller søg manuelt.',
   },
+};
+
+/** The same failures, worded for a photo (M6). */
+const PHOTO_AI_MESSAGES: Record<AiError['code'], string> = {
+  AI_TIMEOUT: 'Det tog for lang tid at kigge på billedet. Prøv igen.',
+  AI_FAILED: 'Vi kunne ikke kigge på billedet lige nu. Prøv igen, eller søg manuelt.',
+  AI_BAD_OUTPUT: 'Vi kunne ikke kigge på billedet lige nu. Prøv igen, eller søg manuelt.',
+};
+
+/** Shown on the review screen when Claude found no food and gave no reason. */
+const NO_FOOD: Record<InputType, string> = {
+  text: 'Vi kunne ikke finde noget mad i det, du skrev.',
+  voice: 'Vi kunne ikke finde noget mad i det, du sagde.',
+  photo: 'Vi kunne ikke finde noget mad på billedet.',
+  photo_voice: 'Vi kunne ikke finde noget mad på billedet eller i det, du sagde.',
 };
 
 export function rateLimitMessage(limit: number): string {
@@ -301,10 +317,32 @@ export type LogInput = {
   aiRequestId?: string;
   /** Audio to transcribe first (multipart parse: transcribe + parse in one row). */
   audio?: AudioInput;
+  /** Photo (M6, multipart). Only held in memory for the Claude call, never stored. */
+  image?: ImageInput;
 };
+
+export type ImageInput = { buffer: Buffer; mediaType: ImageMediaType };
 
 /** Which row the parse writes to, and what Claude gets. */
 type Prepared = { aiRequestId: string; text: string; type: InputType; baseLatencyMs: number };
+
+/**
+ * Claude's input type and the ai_requests.input_modes for a multipart/JSON input (SPEC 9.2.1):
+ * text {text}, voice {voice}, photo {photo}, photo + voice {photo,voice}. A photo with typed text
+ * (no audio) is sent to Claude as billede+tale (the text plays the role of the comment) and stored
+ * as {photo,text}.
+ */
+export function inputKind(input: LogInput): { type: InputType; inputModes: string[] } {
+  const hasText = !!input.text?.trim();
+  if (input.image) {
+    if (input.audio) return { type: 'photo_voice', inputModes: ['photo', 'voice'] };
+    if (hasText) return { type: 'photo_voice', inputModes: ['photo', 'text'] };
+    return { type: 'photo', inputModes: ['photo'] };
+  }
+  return input.audio
+    ? { type: 'voice', inputModes: ['voice'] }
+    : { type: 'text', inputModes: ['text'] };
+}
 
 async function prepare(deps: ParseDeps, userId: string, input: LogInput): Promise<Prepared> {
   if (input.aiRequestId) {
@@ -313,11 +351,11 @@ async function prepare(deps: ParseDeps, userId: string, input: LogInput): Promis
     return { aiRequestId: input.aiRequestId, text, type: 'voice', baseLatencyMs };
   }
 
-  const type: InputType = input.audio ? 'voice' : 'text';
+  const { type, inputModes } = inputKind(input);
   const aiRequestId = await reserveAiRequest(deps.db, {
     userId,
-    inputModes: [type],
-    transcript: input.audio ? null : (input.text ?? ''),
+    inputModes,
+    transcript: input.audio ? null : (input.text ?? null),
     model: deps.parser.model,
     limit: deps.dailyLimit,
   });
@@ -363,6 +401,14 @@ export async function parseLog(
     call = await deps.parser.parse({
       type,
       text,
+      ...(input.image
+        ? {
+            image: {
+              mediaType: input.image.mediaType,
+              base64: input.image.buffer.toString('base64'),
+            },
+          }
+        : {}),
       localTime: input.localTime,
       meal: input.meal ?? mealForLocalTime(input.localTime),
       mealChosenByUser: input.meal !== undefined,
@@ -377,14 +423,10 @@ export async function parseLog(
     });
 
     const out: ParseResult = { aiRequestId, items, skipped };
-    if (type === 'voice') out.transcript = text;
+    if (type === 'voice' || (type === 'photo_voice' && input.audio)) out.transcript = text;
     if (call.output.note) out.note = call.output.note;
     if (!items.length && !skipped.length) {
-      out.noFoodReason =
-        call.output.no_food_reason ||
-        (type === 'voice'
-          ? 'Vi kunne ikke finde noget mad i det, du sagde.'
-          : 'Vi kunne ikke finde noget mad i det, du skrev.');
+      out.noFoodReason = call.output.no_food_reason || NO_FOOD[type];
     }
     return out;
   } catch (err) {
@@ -404,7 +446,8 @@ export async function parseLog(
     }
     if (err instanceof AiError) {
       const mapped = AI_ERRORS[err.code];
-      throw new LogError(mapped.status, err.code, mapped.message);
+      const message = input.image ? PHOTO_AI_MESSAGES[err.code] : mapped.message;
+      throw new LogError(mapped.status, err.code, message);
     }
     throw err;
   }

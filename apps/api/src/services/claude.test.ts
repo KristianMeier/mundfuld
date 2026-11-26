@@ -7,6 +7,7 @@ import {
   type ParseMessageInput,
   buildParseMessage,
   createClaudeParser,
+  createMockParser,
   formatLocalTime,
   mockParse,
 } from './claude.js';
@@ -61,7 +62,18 @@ describe('buildParseMessage', () => {
     expect(blocks[0]).toBe('[image]');
     expect(blocks[1]).toContain('kun halvdelen');
     expect(blocks[2]).toContain('Ved uenighed vinder talen');
+    // SPEC 9.2.1 quantity rules for photo + voice, and garnish/confidence rules (M6).
+    expect(blocks[2]).toContain("'Halvdelen' ganger skønnet fra billedet med 0,5");
+    expect(blocks[2]).toContain('det sidste');
+    expect(blocks[2]).toContain('højst confidence=medium');
+    expect(blocks[2]).toContain('citronbåd');
     expect(blocks[3]).toContain('inputtype: billede+tale');
+  });
+
+  it('photo: amounts from a picture are at most medium confidence; garnish is left out', () => {
+    const blocks = texts(buildParseMessage({ ...textInput, type: 'photo', image }));
+    expect(blocks[2]).toContain('højst confidence=medium, medmindre emballagen viser vægten');
+    expect(blocks[2]).toContain('citronbåd');
   });
 
   it('photo without an image is a programming error', () => {
@@ -215,5 +227,10 @@ describe('mockParse (MOCK_AI=true)', () => {
       { name_da: 'kaffe', grams: 250, unit: 'kop', unit_count: 1, confidence: 'medium' },
     ]);
     expect(mockParse('   ').items).toEqual([]);
+  });
+
+  it('the mock parser "sees" one potato on any photo and never calls Claude', async () => {
+    const r = await createMockParser().parse({ ...textInput, type: 'photo', image });
+    expect(r.output.items.map((i) => i.name_da)).toEqual(['kartoffel, kogt']);
   });
 });

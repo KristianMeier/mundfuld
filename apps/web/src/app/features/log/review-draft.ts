@@ -2,7 +2,7 @@ import { Injectable, signal } from '@angular/core';
 import type { FoodCandidate, Meal, ParseResult, PortionUnit } from '@mundfuld/shared';
 
 /** How the review's items were logged; saved as diary_entries.log_source. */
-export type AiLogSource = 'text' | 'voice';
+export type AiLogSource = 'text' | 'voice' | 'photo' | 'photo_voice';
 import type { Amount } from '../../shared/ui/amount-picker';
 
 /** One line on the review screen. */

@@ -1,6 +1,6 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { type ParseRequest, ParseResult, TranscribeResponse } from '@mundfuld/shared';
+import { type Meal, type ParseRequest, ParseResult, TranscribeResponse } from '@mundfuld/shared';
 import { firstValueFrom } from 'rxjs';
 
 /** AI logging (SPEC.md F4). Text as JSON; voice is transcribed first, then parsed as text (M5). */
@@ -11,6 +11,24 @@ export class LogService {
   /** `aiRequestId` from transcribe() makes the parse reuse that row (one voice log = one request). */
   async parseText(input: ParseRequest): Promise<ParseResult> {
     return ParseResult.parse(await firstValueFrom(this.http.post('/api/log/parse', input)));
+  }
+
+  /**
+   * Photo (M6): multipart `image` (+ `audio` for photo + voice) in ONE call; the server
+   * transcribes and parses in one ai_requests row. Neither file is stored.
+   */
+  async parseMedia(input: {
+    image: Blob;
+    audio?: { blob: Blob; filename: string };
+    meal?: Meal;
+    localTime: string;
+  }): Promise<ParseResult> {
+    const form = new FormData();
+    form.append('localTime', input.localTime);
+    if (input.meal) form.append('meal', input.meal);
+    form.append('image', input.image, 'billede.jpg');
+    if (input.audio) form.append('audio', input.audio.blob, input.audio.filename);
+    return ParseResult.parse(await firstValueFrom(this.http.post('/api/log/parse', form)));
   }
 
   /** Sends the recording as multipart field `audio`; the server never stores the audio. */

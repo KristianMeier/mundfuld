@@ -13,6 +13,7 @@ import {
   FakeStream,
   setMediaDevices,
 } from './fake-media.testing';
+import { fakePhotoFile, installFakeCanvas } from './fake-image.testing';
 import { Log, STEP_DELAYS_MS } from './log';
 import { ReviewDraftService } from './review-draft';
 
@@ -26,18 +27,20 @@ const empty: ParseResult = {
 describe('Log', () => {
   const parseText = vi.fn();
   const transcribe = vi.fn();
+  const parseMedia = vi.fn();
   const add = vi.fn();
 
   beforeEach(async () => {
     vi.useFakeTimers();
     parseText.mockReset();
     transcribe.mockReset();
+    parseMedia.mockReset();
     add.mockReset().mockResolvedValue([]);
     await TestBed.configureTestingModule({
       imports: [Log],
       providers: [
         provideRouter([]),
-        { provide: LogService, useValue: { parseText, transcribe } },
+        { provide: LogService, useValue: { parseText, transcribe, parseMedia } },
         { provide: DiaryService, useValue: { add } },
         {
           provide: ProfileService,
@@ -70,7 +73,7 @@ describe('Log', () => {
     return { fixture, el, type, submit };
   }
 
-  it('has four tabs where "Tal" and "Skriv" work', async () => {
+  it('has four working tabs (M6: photo and photo + voice enabled)', async () => {
     const { el } = await render();
     const tabs = [...el.querySelectorAll('[role=tab]')];
     expect(tabs.map((t) => t.querySelector('span')?.textContent?.trim())).toEqual([
@@ -81,13 +84,11 @@ describe('Log', () => {
     ]);
     expect(tabs.map((t) => t.getAttribute('aria-disabled'))).toEqual([
       'false',
-      'true',
-      'true',
+      'false',
+      'false',
       'false',
     ]);
-    expect(tabs[0]?.textContent).not.toContain(da.log.comingSoon);
-    expect(tabs[1]?.textContent).toContain(da.log.comingSoon);
-    expect(tabs[2]?.textContent).toContain(da.log.comingSoon);
+    expect(el.textContent).not.toContain(da.log.comingSoon);
     expect(tabs[3]?.getAttribute('aria-selected')).toBe('true');
     expect(el.querySelector('textarea')?.getAttribute('placeholder')).toBe(da.log.textPlaceholder);
   });
@@ -259,6 +260,7 @@ describe('Log', () => {
       setMediaDevices(() => Promise.resolve(stream));
     });
     afterEach(() => {
+      vi.restoreAllMocks();
       vi.unstubAllGlobals();
       setMediaDevices(undefined);
     });
@@ -271,7 +273,7 @@ describe('Log', () => {
       return { ...r, tabs };
     }
 
-    it('selects "Tal" and shows its panel; photo tabs stay inert', async () => {
+    it('selects "Tal" and shows its panel; the photo tabs show theirs', async () => {
       const { el, fixture, tabs } = await openVoice();
       expect(tabs[0]?.getAttribute('aria-selected')).toBe('true');
       expect(tabs.map((t) => t.getAttribute('tabindex'))).toEqual(['0', '-1', '-1', '-1']);
@@ -280,7 +282,53 @@ describe('Log', () => {
       expect(el.querySelector('#panel-text')).toBeNull();
       tabs[1]!.click();
       fixture.detectChanges();
-      expect(tabs[0]?.getAttribute('aria-selected')).toBe('true');
+      expect(tabs[1]?.getAttribute('aria-selected')).toBe('true');
+      expect(tabs[1]?.getAttribute('aria-controls')).toBe('panel-photo');
+      expect(el.querySelector('#panel-photo')?.getAttribute('aria-labelledby')).toBe('tab-photo');
+      expect(el.textContent).toContain(da.log.photo.intro);
+      tabs[2]!.click();
+      fixture.detectChanges();
+      expect(el.querySelector('#panel-photoVoice')).not.toBeNull();
+      expect(el.textContent).toContain(da.log.photo.introVoice);
+    });
+
+    it('photo + voice → review is saved with logSource photo_voice', async () => {
+      installFakeCanvas();
+      parseMedia.mockResolvedValue({ ...oneItem, transcript: 'kun halvdelen' });
+      const { el, fixture, tabs } = await openVoice();
+      tabs[2]!.click();
+      fixture.detectChanges();
+      const input = el.querySelector('[data-testid=camera-input]') as HTMLInputElement;
+      Object.defineProperty(input, 'files', { configurable: true, value: [fakePhotoFile()] });
+      input.dispatchEvent(new Event('change'));
+      await vi.advanceTimersByTimeAsync(0);
+      fixture.detectChanges();
+      const record = () => el.querySelector('[data-testid=record]') as HTMLButtonElement;
+      record().click();
+      await vi.advanceTimersByTimeAsync(1000);
+      fixture.detectChanges();
+      record().click();
+      await vi.runAllTimersAsync();
+      fixture.detectChanges();
+      expect(parseMedia).toHaveBeenCalledWith(
+        expect.objectContaining({
+          image: expect.any(Blob),
+          audio: expect.objectContaining({ filename: 'optagelse.webm' }),
+          meal: 'dinner',
+        }),
+      );
+      expect(el.querySelector('h1')?.textContent?.trim()).toBe(da.review.title);
+      const save = [...el.querySelectorAll('button')].find(
+        (b) => b.textContent?.trim() === da.review.save,
+      )!;
+      save.click();
+      await vi.runAllTimersAsync();
+      expect(add).toHaveBeenCalledWith(
+        expect.objectContaining({
+          aiRequestId: AI_ID,
+          items: [expect.objectContaining({ foodId: FOOD, logSource: 'photo_voice' })],
+        }),
+      );
     });
 
     it('"Skriv i stedet" switches to the text tab and focuses the textarea', async () => {

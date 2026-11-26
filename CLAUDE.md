@@ -45,7 +45,7 @@ Angular 22 (apps/web) · Express 5 + TypeScript (apps/api) · Neon Postgres (Fra
 - Gem fra review = `POST /api/diary/entries` med `logSource: 'text'` og `aiRequestId` (skal tilhøre brugeren, ellers 404; allerede gemt → 409 `ALREADY_SAVED`). Rækker uden match gemmes ikke – review viser "1 vare uden match bliver ikke gemt …".
 - Valideringsfejl på parse siger, hvilket felt der fejler (tekst/tidspunkt/måltid).
 - `ai_requests.transcript` indeholder brugerens tekst. **TODO (M10):** Vercel Cron der sletter transcript efter 30 dage. Billeder/lyd gemmes aldrig.
-- Web: `/log` (faner Tal/Billede/Billede + tale/Skriv – kun Skriv virker; roving tabindex) og review-skærmen i `features/log/`. "Log mad" i dagbogen åbner `/log`.
+- Web: `/log` (faner Tal/Billede/Billede + tale/Skriv – alle virker fra M6; roving tabindex) og review-skærmen i `features/log/`. "Log mad" i dagbogen åbner `/log`.
 - Pick mode: "Søg selv"/"Tilføj vare manuelt" gemmer review i `ReviewDraftService` (root, kun i hukommelsen) og åbner `/search?pick=<rækkenøgle|new>&dato=&maaltid=`. Søgesiden viser "Vælg" og sender varen + mængden tilbage; `/log` genskaber review og erstatter/tilføjer rækken. Draft ryddes ved gem, "Prøv igen", log ud og når `/log` åbnes på ny. Uden draft (fx efter reload) gemmer søgesiden som normalt.
 - Synonymer tilføjet i `data/synonyms.da.csv`: æble, tomat, kakaomælk, chokolademælk (importeret).
 
@@ -57,6 +57,15 @@ Angular 22 (apps/web) · Express 5 + TypeScript (apps/api) · Neon Postgres (Fra
 - `POST /api/log/parse`: JSON `{ text, aiRequestId?, meal?, localTime }` – med `aiRequestId` overtages /transcribe-rækken (ét UPDATE: egen bruger, status `transcribed`, < 30 min) → én tale-logning tæller som ét AI-kald. Fejl: 404 `NOT_FOUND`, 409 `ALREADY_PARSED`, 409 `TRANSCRIPT_EXPIRED`. Multipart (`audio?`, `text?`, `meal?`, `localTime`) laver transskription + parse i én række (tekst lægges efter transskriptionen). `ParseResult.transcript` sættes for tale. `model` i rækken = Claude-modellen efter parse (Scribe ses på `scribe_seconds`); `latency_ms` = transskription + parse.
 - Gem fra review efter tale skal bruge `logSource: 'voice'`.
 - Testklip: `pictures-and-voice/voice-notes/*.m4a` (iPhone, mp4/`ftyp`); `audio.test.ts` læser klip 2.
+
+## Billede og billede + tale (M6)
+- Beslutninger: `docs/decisions/M6.md`. Ingen migration.
+- `POST /api/log/parse` multipart: `image?`, `audio?`, `text?`, `meal?`, `localTime` (multer `.fields`, memoryStorage, 4 MB pr. fil). Billede → `{photo}`; billede + lyd → Scribe + ét Claude-kald med billede + transskription i én række `{photo,voice}`; billede + skrevet tekst → `{photo,text}` (Claude-type `photo_voice`). `inputKind()` i `log-parse.ts`.
+- Filtype via magic bytes i `services/image.ts` (JPEG/PNG/WebP, ellers 415 `UNSUPPORTED_IMAGE`); > 8000 px eller > 4 MB → 413. Billede + lyd tilsammen ≤ `LOG_UPLOAD_MAX_BYTES` (4,3 MB) pga. Vercels 4,5 MB. Billeder gemmes/logges aldrig.
+- Web: faner "Billede"/"Billede + tale" i `features/log/photo-log.ts`. `image-compress.ts`: `createImageBitmap(..., { imageOrientation: 'from-image' })` (fallback `<img>`) → canvas ≤ 1568 px → JPEG 0,8 (fjerner EXIF/GPS). Billede + tale: billede først, så kommentar med `Recorder`, sendes i ét kald ved stop; "Find maden uden kommentar" sender kun billedet. Gemmes med `logSource 'photo'`/`'photo_voice'`.
+- Specs bruger `fake-image.testing.ts` (falsk createImageBitmap/canvas/object-URL).
+- Evals: `npm run evals -- --mode=photo,photo_voice` → `evals/results/<dato>-photo.md` (rigtig Claude + rigtig Scribe; billeder fra `pictures-and-voice/`, 210259 beskåret med `evals/png-crop.ts`). Kørt 26. nov.: photo_voice recall 100 %, photo 96–100 % (se filen).
+- **Skal testes af Kristian:** kamera (`capture`) og galleri på iPhone/Safari og Android/Chrome, HEIC → JPEG, orientering af portrætbilleder.
 
 ## Auth og profil (M2)
 - Better Auth i `apps/api/src/auth.ts` (email + kodeord, min. 10 tegn, cookie `better-auth.session_token`, httpOnly, SameSite=Lax). Mountet på `/api/auth/*splat` før `express.json()`.

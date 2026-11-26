@@ -23,6 +23,7 @@ export const ErrorCode = z.enum([
   'EMPTY_TRANSCRIPT',
   'ALREADY_PARSED',
   'TRANSCRIPT_EXPIRED',
+  'UNSUPPORTED_IMAGE',
   'INTERNAL_ERROR',
 ]);
 export type ErrorCode = z.infer<typeof ErrorCode>;

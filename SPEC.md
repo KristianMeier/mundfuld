@@ -465,7 +465,7 @@ Regler:
 - Brugerens ord sendes **altid** i et `<brugerinput>`-tag og aldrig flettet ind i systemprompten (prompt injection, afsnit 11).
 - Output valideres med Zod (`ParseToolInput` i `packages/shared`). Ugyldigt output → ét nyt forsøg; fejler det igen → `AI_BAD_OUTPUT`. Grams uden for 1–2000 → varen matches ikke, men returneres i `skipped`, og review-skærmen skriver "Vi har ikke taget 5 kg kartofler med – tilføj det selv, hvis det er rigtigt." Tal som `unit_count` tjekkes løst og renses ved matching ("200 ml" kommer som `unit_count: 200`), så én mærkelig værdi ikke vælter hele svaret.
 - Intet mad fundet → HTTP 200 med tom `items` og `noFoodReason` (review-skærmens tomme tilstand), ikke en fejl.
-- `ai_requests.input_modes` sættes til `{text}`, `{voice}`, `{photo}` eller `{photo,voice}`.
+- `ai_requests.input_modes` sættes til `{text}`, `{voice}`, `{photo}` eller `{photo,voice}`. *Tilføjet i M6:* billede + skrevet tekst uden lyd (kun via API'et) gemmes som `{photo,text}` og sendes til Claude som `billede+tale`.
 
 **Type 1 – Tekst og tale (M4 tekst, M5 tale)**
 Tale bliver til tekst via Scribe *før* Claude-kaldet, så tale og tekst er samme kald; kun `inputtype` og en ekstra linje adskiller dem.
@@ -486,12 +486,13 @@ Tale bliver til tekst via Scribe *før* Claude-kaldet, så tale og tekst er samm
 - Ekstra instruktion: *"Brug billedet til at finde varerne og skønne portionen. Brug talen til at rette: hvad varen er ('det er havremælk'), hvor meget der blev spist ('kun halvdelen', 'jeg tog to'), og varer der ikke kan ses ('plus en cola'). Ved uenighed vinder talen."*
 - Regler for mængder: "halvdelen / det halve" ganger skønnet fra billedet med 0,5; "jeg spiste ikke X" fjerner varen; et tal i talen ("to stykker") overskriver antallet fra billedet. Varer kun nævnt i tale får standardportion.
 - `note` skal kort sige, hvad talen ændrede ("Halveret kartoflerne, som du sagde").
+- *Tilføjet i M6:* reglerne ovenfor står nu ordret i instruktionen (ved selvrettelser "tre, nej to" gælder det sidste), og både billede og billede + tale siger, at pynt, man ikke spiser (citronbåd, persillekvist), udelades. Mængder kun skønnet fra billedet: højst `confidence: medium` (prompt, ikke kode).
 - Eksempel: billede af tallerken + "jeg spiste kun halvdelen af kartoflerne, og der var også et glas mælk" → kartofler halveret, glas mælk 200 g tilføjet.
 
 **Tests og evals pr. type**
 - Unit: `buildParseMessage` giver den rigtige rækkefølge af blokke og den rigtige ekstra instruktion for hver af de fire `inputtype`-værdier.
 - Integration (Claude mocket): hver type gennem `/api/log/parse` → `ParseResult`.
-- Evals: `cases.jsonl` får feltet `"mode": "text" | "voice" | "photo" | "photo_voice"`. Tale-cases bruger tekst med typiske transskriptionsfejl. Billede-cases bruger fotos i `evals/images/` (egne billeder, ikke fra nettet), og resultatet rapporteres pr. type i `evals/results/<dato>.md`.
+- Evals: `cases.jsonl` får feltet `"mode": "text" | "voice" | "photo" | "photo_voice"`. Tale-cases bruger tekst med typiske transskriptionsfejl. Billede-cases bruger fotos i `evals/images/` (egne billeder, ikke fra nettet), og resultatet rapporteres pr. type i `evals/results/<dato>.md`. *Ændret i M6:* billede-cases peger direkte på Kristians materiale i `pictures-and-voice/` (felterne `image`, `audio`, `cropHeight`); billede + tale-cases sender lydklippet gennem den rigtige Scribe. `npm run evals -- --mode=photo,photo_voice` skriver `evals/results/<dato>-photo.md`.
 
 ### 9.3 Matching mod databasen (`services/fcdb-search.ts`)
 For hver AI-vare:
@@ -511,7 +512,7 @@ For hver AI-vare:
 ### 9.5 Omkostninger og grænser
 - Rate limit pr. bruger: 60 AI-logninger pr. døgn (demo: 10 pr. session). Fejl `RATE_LIMITED` med dansk besked. Pladsen reserveres i `ai_requests` (status `pending`) i ét atomisk kald (`reserve_ai_request()`, migration 0006) *før* Claude kaldes, og rækken opdateres bagefter til `ok`/`no_items`/`error` – så parallelle kald ikke kan overskride grænsen. Derudover `express-rate-limit` på `/api/log`: 10 kald pr. minut pr. bruger (i hukommelsen, kun mod bursts).
 - `ai_requests.input_tokens` = `input_tokens + cache_creation_input_tokens + cache_read_input_tokens` (mængde, ikke vægtet pris).
-- Maks lyd 60 sek., maks billede 4 MB efter komprimering (afvis større).
+- Maks lyd 60 sek., maks billede 4 MB efter komprimering (afvis større). *M6:* billedtype via magic bytes (JPEG/PNG/WebP, ellers 415 `UNSUPPORTED_IMAGE`), maks 8000 px pr. led, og billede + lyd tilsammen maks 4,3 MB (`LOG_UPLOAD_MAX_BYTES`), så requesten holder sig under 4,5 MB.
 - Log tokens og Scribe-sekunder i `ai_requests` for at kunne vise forbrug.
 - Timeout: Claude-kald 30 sek., Scribe 20 sek. Ved timeout: fejl `AI_TIMEOUT` og "Prøv igen".
 
