@@ -166,7 +166,10 @@ export async function addEntries(
     if (saved) throw new DiaryError(409, 'ALREADY_SAVED', 'Det her måltid er allerede gemt.');
   }
   const foodsById = await loadFoodsForNutrition(db, [...new Set(input.items.map((i) => i.foodId))]);
-  const values = input.items.map((item) => {
+  // One insert gives every row the same now(); spread created_at by 1 ms so the diary (ordered by
+  // created_at) keeps the order the items were sent in.
+  const base = Date.now();
+  const values = input.items.map((item, idx) => {
     const n = nutritionForGrams(requireComplete(foodsById.get(item.foodId)), item.grams);
     return {
       userId,
@@ -182,6 +185,7 @@ export async function addEntries(
       fatG: n.fat,
       logSource: item.logSource,
       aiRequestId: input.aiRequestId ?? null,
+      createdAt: new Date(base + idx),
     };
   });
   const inserted = await db.insert(diaryEntries).values(values).returning({ id: diaryEntries.id });
@@ -265,10 +269,11 @@ export async function copyMeal(
     )
     .orderBy(diaryEntries.createdAt);
   if (source.length === 0) return [];
+  const base = Date.now();
   const inserted = await db
     .insert(diaryEntries)
     .values(
-      source.map((e) => ({
+      source.map((e, idx) => ({
         userId,
         date: input.toDate,
         meal: input.meal,
@@ -281,6 +286,7 @@ export async function copyMeal(
         carbsG: e.carbsG,
         fatG: e.fatG,
         logSource: 'repeat',
+        createdAt: new Date(base + idx),
       })),
     )
     .returning({ id: diaryEntries.id });

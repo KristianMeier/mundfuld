@@ -10,7 +10,23 @@
     }
   },
   "rewrites": [
-    { "source": "/api/:path*", "destination": "/api" },
-    { "source": "/:path*", "destination": "/index.html" }
+    {
+      "source": "/api/:path*",
+      "destination": "/api"
+    },
+    {
+      "source": "/:path*",
+      "destination": "/index.html"
+    }
+  ],
+  "crons": [
+    {
+      "path": "/api/cron/demo-cleanup",
+      "schedule": "0 3 * * *"
+    },
+    {
+      "path": "/api/cron/transcript-cleanup",
+      "schedule": "30 3 * * *"
+    }
   ]
 }

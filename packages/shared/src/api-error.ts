@@ -27,6 +27,10 @@ export const ErrorCode = z.enum([
   'INVALID_BARCODE',
   'OFF_BUSY',
   'OFF_UNAVAILABLE',
+  'DEMO_BUSY',
+  'DEMO_EXPIRED',
+  'EMPTY_MEAL',
+  'TOO_MANY',
   'INTERNAL_ERROR',
 ]);
 export type ErrorCode = z.infer<typeof ErrorCode>;

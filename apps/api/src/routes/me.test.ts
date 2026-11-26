@@ -10,6 +10,8 @@ import {
   diaryEntries,
   favorites,
   profiles,
+  savedMealItems,
+  savedMeals,
   sessions,
   users,
 } from '../db/schema.js';
@@ -61,6 +63,10 @@ async function fullUser(transcript = 'to rugbrød med leverpostej') {
   });
   expect(saved.status).toBe(201);
   expect((await agent.post('/api/favorites').send({ foodId: rugbrod })).status).toBeLessThan(300);
+  const savedMeal = await agent
+    .post('/api/saved-meals')
+    .send({ name: 'Min morgenmad', date: '2026-11-26', meal: 'breakfast' });
+  expect(savedMeal.status).toBe(201);
   return { agent, userId, aiRequestId: ai?.id as string };
 }
 
@@ -86,6 +92,16 @@ async function rowCounts(userId: string) {
     ),
     aiRequests: await n(
       db.select({ id: aiRequests.id }).from(aiRequests).where(eq(aiRequests.userId, userId)),
+    ),
+    savedMeals: await n(
+      db.select({ id: savedMeals.id }).from(savedMeals).where(eq(savedMeals.userId, userId)),
+    ),
+    savedMealItems: await n(
+      db
+        .select({ id: savedMealItems.id })
+        .from(savedMealItems)
+        .innerJoin(savedMeals, eq(savedMeals.id, savedMealItems.savedMealId))
+        .where(eq(savedMeals.userId, userId)),
     ),
   };
 }
@@ -130,6 +146,15 @@ describe('GET /api/me/export', () => {
     ]);
     expect(data.aiRequests).toEqual([
       expect.objectContaining({ id: aiRequestId, transcript: 'to rugbrød med leverpostej' }),
+    ]);
+    expect(data.savedMeals).toEqual([
+      expect.objectContaining({
+        name: 'Min morgenmad',
+        items: [
+          expect.objectContaining({ foodId: rugbrod, grams: 90, unit: 'skive', unitCount: 2 }),
+          expect.objectContaining({ foodName: 'Leverpostej' }),
+        ],
+      }),
     ]);
     expect(data.accounts).toEqual([expect.objectContaining({ providerId: 'credential' })]);
     expect(data.sessions.length).toBeGreaterThan(0);
@@ -192,7 +217,15 @@ describe('DELETE /api/me', () => {
     const rows = (result as unknown as { rows: { table_name: string; delete_rule: string }[] })
       .rows;
     expect(rows.map((r) => r.table_name).sort()).toEqual(
-      ['accounts', 'ai_requests', 'diary_entries', 'favorites', 'profiles', 'sessions'].sort(),
+      [
+        'accounts',
+        'ai_requests',
+        'diary_entries',
+        'favorites',
+        'profiles',
+        'saved_meals',
+        'sessions',
+      ].sort(),
     );
     expect(rows.every((r) => r.delete_rule === 'CASCADE')).toBe(true);
   });
@@ -226,6 +259,8 @@ describe('DELETE /api/me', () => {
       diaryEntries: 0,
       favorites: 0,
       aiRequests: 0,
+      savedMeals: 0,
+      savedMealItems: 0,
     });
     expect(await rowCounts(other.userId)).toEqual(before);
     expect((await other.agent.get('/api/history?from=2026-11-26&to=2026-11-26')).status).toBe(200);

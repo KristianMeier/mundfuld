@@ -17,11 +17,14 @@ import {
   MEAL_ORDER,
   type Meal,
   Meal as MealSchema,
+  type SavedMeal,
   hasCompleteNutrition,
+  mealForTime,
   nutritionForGrams,
 } from '@mundfuld/shared';
 import { BarcodeService } from '../../core/api/barcode.service';
 import { DiaryService, FoodService, apiErrorMessage } from '../../core/api/diary.service';
+import { SavedMealsService } from '../../core/api/saved-meals.service';
 import { isValidDateString, localDateString } from '../../shared/format/date';
 import { DaNumberPipe } from '../../shared/format/number';
 import { da } from '../../shared/i18n/da';
@@ -213,7 +216,65 @@ export const SEARCH_DEBOUNCE_MS = 250;
               {{ offSearching() ? t.search.offSearching : t.search.offSearch }}
             </button>
           }
+        } @else if (listsLoading()) {
+          <div
+            class="flex flex-col gap-3"
+            role="status"
+            aria-busy="true"
+            [attr.aria-label]="t.search.loadingLists"
+          >
+            <div class="card h-24 animate-pulse"></div>
+            <div class="card h-40 animate-pulse"></div>
+          </div>
         } @else {
+          @if (listsError()) {
+            <button type="button" class="btn-secondary" (click)="loadLists()">
+              {{ t.common.retry }}
+            </button>
+          }
+          @if (notice()) {
+            <p class="card py-3 text-sm" data-testid="notice">{{ notice() }}</p>
+          }
+          @if (!pickMode()) {
+            <section aria-labelledby="saved-title" data-testid="saved-meals">
+              <h2 id="saved-title" class="label">{{ t.savedMeals.title }}</h2>
+              @if (savedMeals().length) {
+                <ul class="card divide-y divide-[var(--color-line)] p-0">
+                  @for (m of savedMeals(); track m.id) {
+                    <li class="flex items-center gap-2 px-4 py-2">
+                      <span class="min-w-0 flex-1">
+                        <span class="block truncate">{{ m.name }}</span>
+                        <span class="muted block text-xs"
+                          >{{ t.savedMeals.items(m.items.length) }} ·
+                          {{ m.totals.kcal | daNumber }} kcal</span
+                        >
+                      </span>
+                      <button
+                        type="button"
+                        class="btn-primary min-h-11 w-auto shrink-0 px-3 text-sm"
+                        [disabled]="busy()"
+                        [attr.aria-label]="t.savedMeals.logLabel(m.name, t.diary.meals[meal])"
+                        (click)="logSavedMeal(m)"
+                      >
+                        {{ t.savedMeals.log(t.diary.meals[meal]) }}
+                      </button>
+                      <button
+                        type="button"
+                        class="btn-secondary min-h-11 w-auto shrink-0 px-3 text-sm"
+                        [disabled]="busy()"
+                        [attr.aria-label]="t.savedMeals.deleteLabel(m.name)"
+                        (click)="deleteSavedMeal(m)"
+                      >
+                        {{ t.savedMeals.delete }}
+                      </button>
+                    </li>
+                  }
+                </ul>
+              } @else {
+                <p class="muted text-sm">{{ t.savedMeals.empty }}</p>
+              }
+            </section>
+          }
           @if (favorites().length) {
             <section aria-labelledby="fav-title">
               <h2 id="fav-title" class="label">{{ t.search.favorites }}</h2>
@@ -252,6 +313,9 @@ export const SEARCH_DEBOUNCE_MS = 250;
           }
           @if (!favorites().length && !recent().length) {
             <p class="muted">{{ t.search.emptyHint }}</p>
+            <p class="muted text-sm">{{ t.search.emptyListsHint }}</p>
+          } @else if (!favorites().length) {
+            <p class="muted text-sm">{{ t.search.noFavorites }}</p>
           }
         }
       }
@@ -271,7 +335,7 @@ export class Search {
 
   protected readonly t = da;
   protected readonly meals = MEAL_ORDER;
-  protected meal: Meal = 'breakfast';
+  protected meal: Meal = mealForTime(new Date());
 
   protected readonly query = signal('');
   protected readonly results = signal<FoodSummary[]>([]);
@@ -284,6 +348,11 @@ export class Search {
   protected readonly error = signal<string | null>(null);
   protected readonly offResults = signal<FoodSummary[] | null>(null);
   protected readonly offSearching = signal(false);
+  protected readonly savedMeals = signal<SavedMeal[]>([]);
+  protected readonly listsLoading = signal(true);
+  protected readonly listsError = signal(false);
+  protected readonly notice = signal<string | null>(null);
+  private readonly savedMealsApi = inject(SavedMealsService);
   private readonly barcodes = inject(BarcodeService);
 
   private readonly date = computed(() => {
@@ -319,13 +388,52 @@ export class Search {
     afterNextRender(() => this.qInput()?.nativeElement.focus());
   }
 
-  private async loadLists(): Promise<void> {
+  protected async loadLists(): Promise<void> {
+    this.listsLoading.set(true);
+    this.listsError.set(false);
+    this.error.set(null);
     try {
-      const [favorites, recent] = await Promise.all([this.foods.favorites(), this.foods.recent()]);
+      const [favorites, recent, saved] = await Promise.all([
+        this.foods.favorites(),
+        this.foods.recent(),
+        this.savedMealsApi.list(),
+      ]);
       this.favorites.set(favorites);
       this.recent.set(recent);
+      this.savedMeals.set(saved);
     } catch (err) {
       this.error.set(apiErrorMessage(err));
+      this.listsError.set(true);
+    } finally {
+      this.listsLoading.set(false);
+    }
+  }
+
+  /** One tap: logs the saved meal into the chosen meal; nutrition is computed on the server. */
+  protected async logSavedMeal(m: SavedMeal): Promise<void> {
+    this.busy.set(true);
+    this.error.set(null);
+    try {
+      await this.savedMealsApi.log(m.id, this.date(), this.meal);
+      await this.router.navigate(['/'], { queryParams: this.backParams() });
+    } catch (err) {
+      this.error.set(apiErrorMessage(err));
+    } finally {
+      this.busy.set(false);
+    }
+  }
+
+  protected async deleteSavedMeal(m: SavedMeal): Promise<void> {
+    this.busy.set(true);
+    this.error.set(null);
+    try {
+      await this.savedMealsApi.remove(m.id);
+      this.savedMeals.update((list) => list.filter((x) => x.id !== m.id));
+      this.notice.set(da.savedMeals.deleted);
+    } catch (err) {
+      this.error.set(apiErrorMessage(err));
+    } finally {
+      this.busy.set(false);
     }
   }
 

@@ -44,7 +44,7 @@ Angular 22 (apps/web) · Express 5 + TypeScript (apps/api) · Neon Postgres (Fra
 - Tokens: `input_tokens` i `ai_requests` og evals = input + cache_creation + cache_read (`inputTokensOf` i `claude.ts`). Evals 2026-11-26 underrapporterede input-tokens/omkostning.
 - Gem fra review = `POST /api/diary/entries` med `logSource: 'text'` og `aiRequestId` (skal tilhøre brugeren, ellers 404; allerede gemt → 409 `ALREADY_SAVED`). Rækker uden match gemmes ikke – review viser "1 vare uden match bliver ikke gemt …".
 - Valideringsfejl på parse siger, hvilket felt der fejler (tekst/tidspunkt/måltid).
-- `ai_requests.transcript` indeholder brugerens tekst. **TODO (M10):** Vercel Cron der sletter transcript efter 30 dage. Billeder/lyd gemmes aldrig.
+- `ai_requests.transcript` indeholder brugerens tekst. Vercel Cron (`/api/cron/transcript-cleanup`, M9) sætter transcript til NULL efter 30 dage. Billeder/lyd gemmes aldrig.
 - Web: `/log` (faner Tal/Billede/Billede + tale/Skriv – alle virker fra M6; roving tabindex) og review-skærmen i `features/log/`. "Log mad" i dagbogen åbner `/log`.
 - Pick mode: "Søg selv"/"Tilføj vare manuelt" gemmer review i `ReviewDraftService` (root, kun i hukommelsen) og åbner `/search?pick=<rækkenøgle|new>&dato=&maaltid=`. Søgesiden viser "Vælg" og sender varen + mængden tilbage; `/log` genskaber review og erstatter/tilføjer rækken. Draft ryddes ved gem, "Prøv igen", log ud og når `/log` åbnes på ny. Uden draft (fx efter reload) gemmer søgesiden som normalt.
 - Synonymer tilføjet i `data/synonyms.da.csv`: æble, tomat, kakaomælk, chokolademælk (importeret).
@@ -90,7 +90,7 @@ Angular 22 (apps/web) · Express 5 + TypeScript (apps/api) · Neon Postgres (Fra
 - `/api/diary` (dag, entries, PATCH/DELETE, copy), `/api/foods/recent`, `/api/foods/:id` (med portionsenheder), `/api/favorites`.
 - Næring beregnes altid på serveren ud fra `foods` og gemmes som snapshot i `diary_entries`; klientens tal ignoreres. Varer uden kcal/protein/kulhydrat/fedt afvises (`INCOMPLETE_NUTRITION`).
 - Datoer er brugerens lokale dato (`?dato=YYYY-MM-DD`). Måltid vælges ud fra klokken (`mealForTime` i shared).
-- Gemte måltider (resten af F8) er ikke bygget endnu.
+- Gemte måltider (resten af F8): se M9.
 - `ELEVENLABS_API_KEY` er sat i `.env` og i Vercel (production + preview).
 
 ## Historik og indstillinger (M8)
@@ -102,6 +102,17 @@ Angular 22 (apps/web) · Express 5 + TypeScript (apps/api) · Neon Postgres (Fra
 - `DELETE /api/me` med `{ "confirm": "SLET" }`: ét `DELETE FROM users` (alle brugertabeller har `ON DELETE CASCADE`), derefter `auth.api.signOut({ returnHeaders: true })` for at udløbe cookien. Better Auths `deleteUser` bruges ikke (kræver kodeord/frisk session og et ekstra endpoint).
 - **Ny tabel med `user_id`?** Giv den `ON DELETE CASCADE`, tilføj den i `exportUserData` og i listen i `me.test.ts` (testen læser `information_schema` og fejler ellers).
 - Web efter sletning: `AuthService.forgetSession()`, `ProfileService.clear()`, `ReviewDraftService.clear()` (temaet bliver) → `/login?slettet=1` med dansk bekræftelse.
+
+## Demo, cron, gemte måltider, privatliv og polish (M9)
+- Beslutninger: `docs/decisions/M9.md`. Migration `0008_saved_meals` (kun nye tabeller, kørt mod Neon).
+- **Demo (F12):** `POST /api/demo/start` (offentlig, `{ localDate? }`) → ny demo-bruger via Better Auths `auth.api.signUpEmail` (email `demo-<hex>@demo.mundfuld.invalid`, tilfældigt kodeord; intet anonymous-plugin, ingen ændring i `auth.ts`) → `is_demo`, `demo_expires_at` = +24 t, sessionens udløb samme tid, mål 2.000 kcal/90 g, 14 dages dagbog i én bulk-insert. Plan i `services/demo-plan.ts` (47 rigtige FCDB-FoodIDs med præcise navne; næring via `nutritionForGrams` fra `foods`). Ændrer du planen: kør `npx tsx --conditions=@mundfuld/source --env-file=.env scripts/export-demo-foods.ts` (fejler ved manglende/omdøbte varer og skriver `test/fixtures/demo-foods.json`).
+- Grænser: 5 starter/IP/time (`express-rate-limit`) + højst 200 demo-brugere/time globalt (DB, 503 `DEMO_BUSY`). Demo-brugere har `DEMO_AI_LIMIT` (10) i stedet for `AI_DAILY_LIMIT`. `requireAuth` afviser udløbne demo-brugere (401 `DEMO_EXPIRED`) og sætter `res.locals.isDemo`.
+- Web: "Prøv uden at oprette konto" på login; `DemoBanner` i `App` ("Opret rigtig konto" = `DELETE /api/me` + `/signup`). `SessionUser.isDemo` kommer fra get-session.
+- **Cron:** `GET /api/cron/demo-cleanup` (03 UTC) og `/api/cron/transcript-cleanup` (03:30 UTC) i `vercel.json`; `Authorization: Bearer $CRON_SECRET` (uden secret: altid 401). Hobby = én gang i døgnet. `CRON_SECRET` er i Vercel (production + preview, Sensitive).
+- **Gemte måltider:** `GET/POST /api/saved-meals` (POST `{ name, date, meal }` kopierer dagbogens måltid), `POST /api/saved-meals/:id/log` `{ date, meal }` (via `addEntries`, `logSource 'repeat'`, næring fra de aktuelle fødevarer), `DELETE /api/saved-meals/:id`. Ingen næring gemmes i tabellerne. Maks 50 pr. bruger. Med i eksporten (`savedMeals`).
+- `/privatliv` er en rigtig side (tekst i `da.privacy`); samtykketeksten nævner Anthropic og ElevenLabs og linker dertil. Ingen kontakt-email i repoet.
+- PWA-manifest `apps/web/public/manifest.webmanifest` (ingen service worker). Global `:focus-visible`. `src/app/a11y.spec.ts` kører axe-core på hovedskærmene (fejler på serious/critical).
+- `addEntries`/`copyMeal` spreder `created_at` med 1 ms pr. række, så rækkefølgen bevares.
 
 ## Database og data
 - Én Neon-database (`mundfuld-db`, Frankfurt) deles af lokal udvikling og produktion.

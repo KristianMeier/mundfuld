@@ -12,9 +12,13 @@ import { historyRouter } from './routes/history.js';
 import { meRouter } from './routes/me.js';
 import { logRouter } from './routes/log.js';
 import { profileRouter } from './routes/profile.js';
+import { cronRouter } from './routes/cron.js';
+import { demoRouter } from './routes/demo.js';
+import { savedMealsRouter } from './routes/saved-meals.js';
 import { type FoodParser, parserFromEnv } from './services/claude.js';
 import type { AppDb } from './services/food-search.js';
 import { DEFAULT_AI_DAILY_LIMIT } from './services/log-parse.js';
+import { DEFAULT_DEMO_AI_LIMIT } from '@mundfuld/shared';
 import { type OffClient, offClientFromEnv } from './services/off.js';
 import { type Transcriber, transcriberFromEnv } from './services/scribe.js';
 
@@ -33,7 +37,20 @@ export type AppDeps = {
   aiDailyLimit: number;
   /** Burst limit on /api/log per user per minute (default 10). */
   aiPerMinuteLimit?: number;
+  /** AI parses per demo user (env DEMO_AI_LIMIT, default 10). A demo user lives 24 h. */
+  demoAiLimit?: number;
+  /** POST /api/demo/start per IP per hour (default 5). */
+  demoPerIpPerHour?: number;
+  /** Demo users created per hour across everyone (default 200). */
+  demoMaxPerHour?: number;
+  /** Vercel Cron secret (env CRON_SECRET). Unset = cron endpoints refuse every request. */
+  cronSecret?: () => string | undefined;
 };
+
+function positiveInt(value: string | undefined, fallback: number): number {
+  const n = Number(value);
+  return Number.isInteger(n) && n > 0 ? n : fallback;
+}
 
 function lazy<T>(make: () => T): () => T {
   let value: T | undefined;
@@ -42,14 +59,15 @@ function lazy<T>(make: () => T): () => T {
 
 export function defaultDeps(): AppDeps {
   const db = getDb;
-  const limit = Number(process.env['AI_DAILY_LIMIT']);
   return {
     db,
     auth: lazy(() => createAuth(db())),
     parser: lazy(() => parserFromEnv()),
     transcriber: lazy(() => transcriberFromEnv()),
     off: lazy(() => offClientFromEnv()),
-    aiDailyLimit: Number.isInteger(limit) && limit > 0 ? limit : DEFAULT_AI_DAILY_LIMIT,
+    aiDailyLimit: positiveInt(process.env['AI_DAILY_LIMIT'], DEFAULT_AI_DAILY_LIMIT),
+    demoAiLimit: positiveInt(process.env['DEMO_AI_LIMIT'], DEFAULT_DEMO_AI_LIMIT),
+    cronSecret: () => process.env['CRON_SECRET'],
   };
 }
 
@@ -75,17 +93,27 @@ export function createApp(deps: AppDeps = defaultDeps()): Express {
   const authed = requireAuth(deps.auth);
   const api = express.Router();
   api.use('/health', healthRouter);
+  api.use(
+    '/demo',
+    demoRouter(deps.db, deps.auth, {
+      ...(deps.demoPerIpPerHour ? { perIpPerHour: deps.demoPerIpPerHour } : {}),
+      ...(deps.demoMaxPerHour ? { maxPerHour: deps.demoMaxPerHour } : {}),
+    }),
+  );
+  api.use('/cron', cronRouter(deps.db, deps.cronSecret ?? (() => process.env['CRON_SECRET'])));
   api.use('/profile', authed, profileRouter(deps.db));
   api.use('/foods', authed, foodsRouter(deps.db, deps.off ?? lazy(() => offClientFromEnv())));
   api.use('/favorites', authed, favoritesRouter(deps.db));
   api.use('/diary', authed, diaryRouter(deps.db));
   api.use('/history', authed, historyRouter(deps.db));
+  api.use('/saved-meals', authed, savedMealsRouter(deps.db));
   api.use('/me', authed, meRouter(deps.db, deps.auth));
   api.use(
     '/log',
     authed,
     logRouter(deps.db, deps.parser, deps.transcriber, {
       daily: deps.aiDailyLimit,
+      demo: deps.demoAiLimit ?? DEFAULT_DEMO_AI_LIMIT,
       ...(deps.aiPerMinuteLimit ? { perMinute: deps.aiPerMinuteLimit } : {}),
     }),
   );

@@ -77,6 +77,11 @@ export const MIN_PASSWORD_LENGTH = 10;
         @if (showError('healthDataConsent')) {
           <p class="field-error -mt-2">{{ t.auth.errors.consentRequired }}</p>
         }
+        <p class="-mt-2 text-sm">
+          <a class="link inline-flex min-h-11 items-center" routerLink="/privatliv">{{
+            t.auth.consentPrivacyLink
+          }}</a>
+        </p>
 
         <label class="choice">
           <input type="checkbox" formControlName="isAdult" />
@@ -92,7 +97,9 @@ export const MIN_PASSWORD_LENGTH = 10;
       </form>
 
       <p class="text-center">
-        <a class="link" routerLink="/login">{{ t.auth.toLogin }}</a>
+        <a class="link inline-flex min-h-11 items-center" routerLink="/login">{{
+          t.auth.toLogin
+        }}</a>
       </p>
     </main>
   `,

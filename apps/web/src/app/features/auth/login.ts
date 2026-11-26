@@ -2,6 +2,7 @@ import { Component, inject, input, signal } from '@angular/core';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../core/auth/auth.service';
+import { localDateString } from '../../shared/format/date';
 import { da } from '../../shared/i18n/da';
 import { Logo } from '../../shared/ui/logo';
 
@@ -64,8 +65,32 @@ import { Logo } from '../../shared/ui/logo';
       </form>
 
       <p class="text-center">
-        <a class="link" routerLink="/signup">{{ t.auth.toSignup }}</a>
+        <a class="link inline-flex min-h-11 items-center" routerLink="/signup">{{
+          t.auth.toSignup
+        }}</a>
       </p>
+
+      <section class="flex flex-col gap-2" aria-labelledby="demo-title">
+        <h2 id="demo-title" class="sr-only">{{ t.auth.demoButton }}</h2>
+        <p class="muted text-center text-sm" aria-hidden="true">{{ t.auth.or }}</p>
+        @if (demoError()) {
+          <p class="alert" role="alert">{{ demoError() }}</p>
+        }
+        <button
+          type="button"
+          class="btn-secondary w-full"
+          [disabled]="demoBusy()"
+          aria-describedby="demo-consent"
+          data-testid="demo-start"
+          (click)="startDemo()"
+        >
+          {{ demoBusy() ? t.auth.demoStarting : t.auth.demoButton }}
+        </button>
+        <p id="demo-consent" class="muted text-xs">
+          {{ t.auth.demoConsent }}
+          <a class="link" routerLink="/privatliv">{{ t.auth.consentPrivacyLink }}</a>
+        </p>
+      </section>
     </main>
   `,
 })
@@ -80,6 +105,8 @@ export class Login {
   protected readonly busy = signal(false);
   protected readonly error = signal<string | null>(null);
   protected readonly submitted = signal(false);
+  protected readonly demoBusy = signal(false);
+  protected readonly demoError = signal<string | null>(null);
 
   protected readonly form = inject(NonNullableFormBuilder).group({
     email: ['', [Validators.required, Validators.email]],
@@ -89,6 +116,20 @@ export class Login {
   protected showError(name: 'email' | 'password'): boolean {
     const c = this.form.controls[name];
     return c.invalid && (c.touched || this.submitted());
+  }
+
+  /** F12: a fresh demo user with 14 days of data; "today" is the visitor's local date. */
+  protected async startDemo(): Promise<void> {
+    this.demoError.set(null);
+    this.demoBusy.set(true);
+    try {
+      await this.auth.startDemo(localDateString());
+      await this.router.navigateByUrl('/');
+    } catch (e) {
+      this.demoError.set(e instanceof Error ? e.message : da.common.genericError);
+    } finally {
+      this.demoBusy.set(false);
+    }
   }
 
   protected async submit(): Promise<void> {
