@@ -20,6 +20,11 @@ export type TestAppOptions = {
   off?: OffClient;
   aiDailyLimit?: number;
   aiPerMinuteLimit?: number;
+  demoAiLimit?: number;
+  demoPerIpPerHour?: number;
+  demoMaxPerHour?: number;
+  /** CRON_SECRET for the cron routes (default: none, so they refuse everything). */
+  cronSecret?: string;
 };
 
 /** Full app on an in-memory database with real Better Auth. */
@@ -45,6 +50,11 @@ export async function createTestApp(opts: TestAppOptions = {}): Promise<{
     aiDailyLimit: opts.aiDailyLimit ?? 60,
     // High by default so tests that parse often aren't stopped by the burst limiter.
     aiPerMinuteLimit: opts.aiPerMinuteLimit ?? 1000,
+    demoAiLimit: opts.demoAiLimit ?? 10,
+    // High by default: every supertest request comes from the same IP.
+    demoPerIpPerHour: opts.demoPerIpPerHour ?? 1000,
+    demoMaxPerHour: opts.demoMaxPerHour ?? 1000,
+    cronSecret: () => opts.cronSecret,
   });
   return { app, db, close };
 }

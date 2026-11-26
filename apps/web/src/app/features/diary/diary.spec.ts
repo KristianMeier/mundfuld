@@ -1,8 +1,9 @@
-import { TestBed } from '@angular/core/testing';
+import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import type { DiaryDay, DiaryEntry } from '@mundfuld/shared';
 import { DiaryService, FoodService } from '../../core/api/diary.service';
 import { ProfileService } from '../../core/api/profile.service';
+import { SavedMealsService } from '../../core/api/saved-meals.service';
 import { AuthService } from '../../core/auth/auth.service';
 import { da } from '../../shared/i18n/da';
 import { Diary } from './diary';
@@ -49,6 +50,8 @@ function dayWith(target: number | null, entries: DiaryEntry[]): DiaryDay {
 
 describe('Diary', () => {
   const day = vi.fn();
+  const saveFromDiary = vi.fn();
+  let current: ComponentFixture<Diary>;
 
   async function render(d: DiaryDay) {
     day.mockResolvedValue(d);
@@ -60,9 +63,11 @@ describe('Diary', () => {
         { provide: FoodService, useValue: {} },
         { provide: ProfileService, useValue: { clear: vi.fn() } },
         { provide: AuthService, useValue: { signOut: vi.fn() } },
+        { provide: SavedMealsService, useValue: { saveFromDiary } },
       ],
     }).compileComponents();
     const fixture = TestBed.createComponent(Diary);
+    current = fixture;
     fixture.detectChanges();
     await fixture.whenStable();
     fixture.detectChanges();
@@ -114,5 +119,61 @@ describe('Diary', () => {
     const el = await render(dayWith(null, []));
     expect(el.textContent).toContain(da.diary.emptyDay);
     expect(el.textContent).toContain(da.diary.copyFromYesterday);
+  });
+
+  describe('Gem som måltid (F8)', () => {
+    beforeAll(() => {
+      // jsdom has no <dialog> methods.
+      HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) {
+        this.open = true;
+      };
+      HTMLDialogElement.prototype.close ??= function (this: HTMLDialogElement) {
+        this.open = false;
+        this.dispatchEvent(new Event('close'));
+      };
+    });
+
+    it('is only offered on meals with entries', async () => {
+      const el = await render(dayWith(null, [bread]));
+      expect(el.querySelector('[data-testid=save-meal-breakfast]')).not.toBeNull();
+      expect(el.querySelector('[data-testid=save-meal-lunch]')).toBeNull();
+    });
+
+    it('asks for a name and saves the meal on the server', async () => {
+      saveFromDiary.mockReset().mockResolvedValue({
+        id: 'm1',
+        name: 'Min morgenmad',
+        createdAt: '2026-11-26T08:00:00.000Z',
+        items: [],
+        totals: { kcal: 178, protein: 4.9, carbs: 32.8, fat: 1.3 },
+      });
+      const el = await render(dayWith(null, [bread]));
+      const fixture = current;
+      (el.querySelector('[data-testid=save-meal-breakfast]') as HTMLButtonElement).click();
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+      const form = el.querySelector('dialog[aria-labelledby=save-meal-title] form')!;
+      form.dispatchEvent(new Event('submit'));
+      fixture.detectChanges();
+      expect(el.textContent).toContain(da.savedMeals.nameRequired);
+      expect(saveFromDiary).not.toHaveBeenCalled();
+
+      const input = el.querySelector<HTMLInputElement>('#saved-meal-name')!;
+      input.value = '  Min morgenmad ';
+      input.dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+      form.dispatchEvent(new Event('submit'));
+      await fixture.whenStable();
+      fixture.detectChanges();
+      expect(saveFromDiary).toHaveBeenCalledWith(
+        'Min morgenmad',
+        expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
+        'breakfast',
+      );
+      expect(el.querySelector('[data-testid=notice]')?.textContent).toContain(
+        da.savedMeals.saved('Min morgenmad'),
+      );
+    });
   });
 });

@@ -19,6 +19,7 @@ import {
   mealForTime,
 } from '@mundfuld/shared';
 import { DiaryService, FoodService, apiErrorMessage } from '../../core/api/diary.service';
+import { SavedMealsService } from '../../core/api/saved-meals.service';
 import { addDays, formatDayDa, isValidDateString, localDateString } from '../../shared/format/date';
 import { DaNumberPipe } from '../../shared/format/number';
 import { da } from '../../shared/i18n/da';
@@ -79,6 +80,9 @@ import { Logo } from '../../shared/ui/logo';
       <p class="sr-only" aria-live="polite">{{ status() }}</p>
       @if (error()) {
         <p class="alert" role="alert">{{ error() }}</p>
+      }
+      @if (notice()) {
+        <p class="card py-3 text-sm" data-testid="notice">{{ notice() }}</p>
       }
 
       @if (day(); as d) {
@@ -197,12 +201,35 @@ import { Logo } from '../../shared/ui/logo';
                   {{ t.diary.copyToToday }}
                 </button>
               }
+              @if (m.entries.length > 0) {
+                <button
+                  type="button"
+                  class="link min-h-11"
+                  [attr.aria-label]="t.savedMeals.saveAsLabel(t.diary.meals[meal])"
+                  (click)="openSaveMeal(meal)"
+                  [attr.data-testid]="'save-meal-' + meal"
+                >
+                  {{ t.savedMeals.saveAs }}
+                </button>
+              }
             </div>
           </section>
         }
       } @else if (!error()) {
-        <div class="card h-40 animate-pulse" aria-busy="true"></div>
-        <div class="card h-24 animate-pulse"></div>
+        <div
+          class="flex flex-col gap-6"
+          role="status"
+          aria-busy="true"
+          [attr.aria-label]="t.common.loading"
+        >
+          <div class="card h-40 animate-pulse"></div>
+          <div class="card h-28 animate-pulse"></div>
+          <div class="card h-28 animate-pulse"></div>
+        </div>
+      } @else {
+        <button type="button" class="btn-secondary" (click)="load(date())">
+          {{ t.common.retry }}
+        </button>
       }
 
       <div
@@ -226,6 +253,48 @@ import { Logo } from '../../shared/ui/logo';
         </div>
       </div>
     </main>
+
+    <dialog
+      #saveMealDialog
+      class="m-auto w-[min(440px,calc(100vw-2rem))] rounded-2xl bg-[var(--color-surface-raised)] p-0 text-[var(--color-ink)]"
+      aria-labelledby="save-meal-title"
+      (close)="savingMeal.set(null)"
+    >
+      @if (savingMeal(); as meal) {
+        <form class="flex flex-col gap-4 p-5" (submit)="$event.preventDefault(); saveMeal(meal)">
+          <h2 id="save-meal-title" class="text-lg font-semibold">
+            {{ t.savedMeals.dialogTitle }}
+          </h2>
+          <p class="muted text-sm">{{ t.savedMeals.dialogText }}</p>
+          <div>
+            <label class="label" for="saved-meal-name">{{ t.savedMeals.nameLabel }}</label>
+            <input
+              id="saved-meal-name"
+              name="name"
+              class="input"
+              maxlength="60"
+              autocomplete="off"
+              [placeholder]="t.savedMeals.namePlaceholder"
+              [value]="mealName()"
+              (input)="mealName.set(inputValue($event))"
+              [attr.aria-invalid]="mealNameError() ? true : null"
+              [attr.aria-describedby]="mealNameError() ? 'saved-meal-error' : null"
+            />
+            @if (mealNameError()) {
+              <p id="saved-meal-error" class="field-error">{{ mealNameError() }}</p>
+            }
+          </div>
+          <div class="flex gap-3">
+            <button type="button" class="btn-secondary ml-auto" (click)="closeSaveMeal()">
+              {{ t.savedMeals.cancel }}
+            </button>
+            <button type="submit" class="btn-primary w-auto px-6" [disabled]="busy()">
+              {{ busy() ? t.common.loading : t.savedMeals.save }}
+            </button>
+          </div>
+        </form>
+      }
+    </dialog>
 
     <dialog
       #editDialog
@@ -297,12 +366,21 @@ export class Diary {
   protected readonly error = signal<string | null>(null);
   protected readonly status = signal('');
   protected readonly busy = signal(false);
+  /** Visible confirmation (e.g. after "Gem som måltid"). */
+  protected readonly notice = signal<string | null>(null);
 
   protected readonly editing = signal<DiaryEntry | null>(null);
   protected readonly editFood = signal<FoodDetail | null>(null);
   protected readonly editAmount = signal<Amount | null>(null);
   protected editMeal: Meal = 'breakfast';
   private readonly editDialog = viewChild.required<ElementRef<HTMLDialogElement>>('editDialog');
+
+  protected readonly savingMeal = signal<Meal | null>(null);
+  protected readonly mealNameError = signal<string | null>(null);
+  protected readonly mealName = signal('');
+  private readonly savedMeals = inject(SavedMealsService);
+  private readonly saveMealDialog =
+    viewChild.required<ElementRef<HTMLDialogElement>>('saveMealDialog');
 
   protected readonly title = computed(() => {
     const d = this.date();
@@ -322,8 +400,9 @@ export class Diary {
     });
   }
 
-  private async load(date: string): Promise<void> {
+  protected async load(date: string): Promise<void> {
     this.error.set(null);
+    this.notice.set(null);
     this.day.set(null);
     try {
       const day = await this.diary.day(date);
@@ -399,6 +478,45 @@ export class Diary {
     } catch (err) {
       this.closeEdit();
       this.error.set(apiErrorMessage(err));
+    }
+  }
+
+  protected openSaveMeal(meal: Meal): void {
+    this.savingMeal.set(meal);
+    this.mealName.set('');
+    this.mealNameError.set(null);
+    const dialog = this.saveMealDialog().nativeElement;
+    dialog.showModal();
+    // The form renders after the signal change; move focus to the name field once it exists.
+    setTimeout(() => dialog.querySelector<HTMLInputElement>('#saved-meal-name')?.focus());
+  }
+
+  protected inputValue(event: Event): string {
+    return (event.target as HTMLInputElement).value;
+  }
+
+  protected closeSaveMeal(): void {
+    this.saveMealDialog().nativeElement.close();
+  }
+
+  /** "Gem som måltid": the server copies this meal's foods and amounts under the name. */
+  protected async saveMeal(meal: Meal): Promise<void> {
+    const name = this.mealName().trim();
+    if (!name || name.length > 60) {
+      this.mealNameError.set(da.savedMeals.nameRequired);
+      return;
+    }
+    this.busy.set(true);
+    this.mealNameError.set(null);
+    try {
+      const saved = await this.savedMeals.saveFromDiary(name, this.date(), meal);
+      this.closeSaveMeal();
+      this.status.set(da.savedMeals.saved(saved.name));
+      this.notice.set(da.savedMeals.saved(saved.name));
+    } catch (err) {
+      this.mealNameError.set(apiErrorMessage(err));
+    } finally {
+      this.busy.set(false);
     }
   }
 

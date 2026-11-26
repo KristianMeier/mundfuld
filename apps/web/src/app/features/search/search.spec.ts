@@ -1,8 +1,14 @@
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
-import { type FoodDetail, type FoodSummary, nutritionForGrams } from '@mundfuld/shared';
+import {
+  type FoodDetail,
+  type FoodSummary,
+  type SavedMeal,
+  nutritionForGrams,
+} from '@mundfuld/shared';
 import { BarcodeService } from '../../core/api/barcode.service';
 import { DiaryService, FoodService } from '../../core/api/diary.service';
+import { SavedMealsService } from '../../core/api/saved-meals.service';
 import { da } from '../../shared/i18n/da';
 import { ReviewDraftService } from '../log/review-draft';
 import { SEARCH_DEBOUNCE_MS, Search } from './search';
@@ -42,6 +48,7 @@ describe('Search', () => {
   };
   const add = vi.fn();
   const searchOff = vi.fn();
+  const saved = { list: vi.fn(), log: vi.fn(), remove: vi.fn() };
 
   beforeEach(async () => {
     vi.useFakeTimers();
@@ -51,6 +58,9 @@ describe('Search', () => {
     foods.detail.mockReset().mockResolvedValue(detail);
     add.mockReset().mockResolvedValue([]);
     searchOff.mockReset().mockResolvedValue([]);
+    saved.list.mockReset().mockResolvedValue([]);
+    saved.log.mockReset().mockResolvedValue([]);
+    saved.remove.mockReset().mockResolvedValue(undefined);
     await TestBed.configureTestingModule({
       imports: [Search],
       providers: [
@@ -58,6 +68,7 @@ describe('Search', () => {
         { provide: FoodService, useValue: foods },
         { provide: DiaryService, useValue: { add } },
         { provide: BarcodeService, useValue: { searchOff } },
+        { provide: SavedMealsService, useValue: saved },
       ],
     }).compileComponents();
     vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
@@ -204,5 +215,76 @@ describe('Search', () => {
     await settle();
     expect(el.querySelector('[data-testid=off-results]')).toBeNull();
     expect(searchOff).toHaveBeenCalledTimes(1);
+  });
+
+  describe('saved meals (F8)', () => {
+    const meal: SavedMeal = {
+      id: '22222222-2222-4222-8222-222222222222',
+      name: 'Min standardmorgenmad',
+      createdAt: '2026-11-20T08:00:00.000Z',
+      items: [
+        {
+          foodId: leverpostej.id,
+          foodName: 'Leverpostej',
+          source: 'fcdb',
+          grams: 30,
+          unit: null,
+          unitCount: null,
+        },
+      ],
+      totals: nutritionForGrams(per100g, 30),
+    };
+
+    it('explains how to make one when there are none', async () => {
+      const { el } = await setup();
+      expect(el.querySelector('[data-testid=saved-meals]')?.textContent).toContain(
+        da.savedMeals.empty,
+      );
+    });
+
+    it('logs a saved meal with one tap into the chosen meal and goes back', async () => {
+      saved.list.mockResolvedValue([meal]);
+      const { el, settle } = await setup();
+      const section = el.querySelector('[data-testid=saved-meals]') as HTMLElement;
+      expect(section.textContent).toContain('Min standardmorgenmad');
+      expect(section.textContent).toContain('1 vare');
+      const button = section.querySelector(
+        `button[aria-label="${da.savedMeals.logLabel(meal.name, 'Frokost')}"]`,
+      ) as HTMLButtonElement;
+      button.click();
+      await settle();
+      expect(saved.log).toHaveBeenCalledWith(meal.id, '2026-11-26', 'lunch');
+      expect(TestBed.inject(Router).navigate).toHaveBeenCalledWith(['/'], {
+        queryParams: { dato: '2026-11-26' },
+      });
+    });
+
+    it('deletes a saved meal', async () => {
+      saved.list.mockResolvedValue([meal]);
+      const { el, settle } = await setup();
+      (
+        el.querySelector(
+          `button[aria-label="${da.savedMeals.deleteLabel(meal.name)}"]`,
+        ) as HTMLButtonElement
+      ).click();
+      await settle();
+      expect(saved.remove).toHaveBeenCalledWith(meal.id);
+      expect(el.textContent).toContain(da.savedMeals.deleted);
+      expect(el.textContent).not.toContain('Min standardmorgenmad');
+    });
+
+    it('shows an error with a retry when the lists fail to load', async () => {
+      saved.list.mockRejectedValue(new Error('offline'));
+      const { el, settle } = await setup();
+      expect(el.querySelector('[role=alert]')).not.toBeNull();
+      saved.list.mockResolvedValue([]);
+      const retry = [...el.querySelectorAll('button')].find(
+        (b) => b.textContent?.trim() === da.common.retry,
+      ) as HTMLButtonElement;
+      retry.click();
+      await settle();
+      expect(el.querySelector('[role=alert]')).toBeNull();
+      expect(saved.list).toHaveBeenCalledTimes(2);
+    });
   });
 });

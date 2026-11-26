@@ -204,7 +204,7 @@ Liste over de genkendte varer. For hver:
 ### F8 – Favoritter, seneste og "gentag"
 - "Seneste" (de 20 seneste unikke varer) og "Favoritter" (stjerne på en vare) vises i søgning.
 - **Gentag måltid:** På et måltid i dagbogen → "Kopiér til i dag" / "Samme som i går".
-- **Gemte måltider:** Gem et måltid med navn ("Min standardmorgenmad") og log det med ét tryk.
+- **Gemte måltider:** Gem et måltid med navn ("Min standardmorgenmad") og log det med ét tryk. *(M9: "Gem som måltid" i dagbogen; listen står i søgningen; logning bruger de aktuelle næringsværdier.)*
 
 ### F9 – (fjernet) Vægt
 Fjernet 26. nov. 2026: appen gemmer ingen vægtdata.
@@ -223,8 +223,8 @@ Fjernet 26. nov. 2026: appen gemmer ingen vægtdata.
 ### F12 – Demo-tilstand
 - Knap på login-siden: **"Prøv uden at oprette konto"**.
 - Opretter en midlertidig demo-session på en delt, nulstillelig demo-bruger *eller* en ny anonym bruger med seedet data (foretræk: ny anonym bruger pr. besøg, slettes efter 24 timer via Vercel Cron).
-- Seed: 14 dages realistiske danske måltider (`scripts/seed-demo.ts`).
-- AI-kald i demo er begrænset (fx 10 pr. session), og et banner viser "Demo – data slettes efter 24 timer".
+- Seed: 14 dages realistiske danske måltider. *(M9: planen ligger i `apps/api/src/services/demo-plan.ts`, fordi den køres af API'et ved hvert demo-start; rigtige FCDB-FoodIDs, næring beregnet af serveren.)*
+- AI-kald i demo er begrænset (fx 10 pr. session), og et banner viser "Demo – data slettes efter 24 timer". *(M9: `DEMO_AI_LIMIT` pr. demo-bruger, som lever 24 t; "Opret rigtig konto" sletter demoen og åbner oprettelse – data flyttes ikke med.)*
 
 ---
 
@@ -312,7 +312,7 @@ diary_entries
 
 favorites                (user_id, food_id) pk
 saved_meals              id, user_id, name
-saved_meal_items         saved_meal_id, food_id, grams, unit, unit_count
+saved_meal_items         id, saved_meal_id, food_id, grams, unit, unit_count, position   -- M9: ingen næring gemmes; beregnes ved logning
 
 ai_requests              (observability – INGEN billeder eller lyd gemmes)
   id, user_id
@@ -595,7 +595,7 @@ For hver AI-vare:
 ## 13. UI/UX og design
 
 - **Mobile-first** (375–430 px), men pænt på desktop (centreret kolonne, maks ~480 px for app-delen).
-- **PWA:** manifest, ikon, kan "tilføjes til hjemmeskærm". Offline er ikke et krav.
+- **PWA:** manifest, ikon, kan "tilføjes til hjemmeskærm". Offline er ikke et krav. *(M9: manifest uden service worker.)*
 - **Sprog:** alt UI på dansk. Talformat `da-DK` (komma som decimal, punktum som tusindtalsseparator). Datoer: "torsdag 26. nov."
 - **Tone:** venlig, kort, uformel ("Hvad har du spist?", "Gemt ✓").
 - **Visuel stil:** rolig og varm – ikke den typiske lilla "AI-gradient". Én accentfarve, god kontrast, store trykflader (min. 44 px). Lys og mørk tilstand.

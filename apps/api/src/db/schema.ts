@@ -313,3 +313,46 @@ export const favorites = pgTable(
   },
   (t) => [primaryKey({ columns: [t.userId, t.foodId] })],
 );
+
+// ---------------------------------------------------------------------------
+// Saved meals (SPEC.md F8, M9): a named list of foods and amounts. No nutrition is stored –
+// logging a saved meal computes it from the current food data, like any other new entry.
+// ---------------------------------------------------------------------------
+
+export const savedMeals = pgTable(
+  'saved_meals',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    name: text('name').notNull(),
+    createdAt: timestamp('created_at', tz).defaultNow().notNull(),
+  },
+  (t) => [
+    index('saved_meals_user_idx').on(t.userId),
+    check('saved_meals_name_ck', sql`char_length(${t.name}) between 1 and 60`),
+  ],
+);
+
+export const savedMealItems = pgTable(
+  'saved_meal_items',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    savedMealId: uuid('saved_meal_id')
+      .notNull()
+      .references(() => savedMeals.id, { onDelete: 'cascade' }),
+    foodId: uuid('food_id')
+      .notNull()
+      .references(() => foods.id, { onDelete: 'restrict' }),
+    grams: numeric('grams', { mode: 'number' }).notNull(),
+    unit: text('unit'),
+    unitCount: numeric('unit_count', { mode: 'number' }),
+    /** Keeps the order of the diary meal it was saved from. */
+    position: integer('position').notNull().default(0),
+  },
+  (t) => [
+    index('saved_meal_items_meal_idx').on(t.savedMealId),
+    check('saved_meal_items_grams_ck', sql`${t.grams} > 0 and ${t.grams} <= 5000`),
+  ],
+);

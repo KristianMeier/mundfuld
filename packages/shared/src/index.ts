@@ -8,3 +8,5 @@ export * from './parse.js';
 export * from './history.js';
 export * from './me.js';
 export * from './barcode.js';
+export * from './saved-meals.js';
+export * from './demo.js';

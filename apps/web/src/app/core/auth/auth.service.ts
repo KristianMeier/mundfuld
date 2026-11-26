@@ -3,7 +3,14 @@ import { Injectable, computed, inject, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { da } from '../../shared/i18n/da';
 
-export type SessionUser = { id: string; name: string; email: string };
+export type SessionUser = {
+  id: string;
+  name: string;
+  email: string;
+  /** F12: a temporary demo user (deleted 24 h after it was created). */
+  isDemo?: boolean | null;
+  demoExpiresAt?: string | null;
+};
 
 type SessionResponse = { user: SessionUser } | null;
 
@@ -27,6 +34,7 @@ export class AuthService {
 
   readonly user = this._user.asReadonly();
   readonly isLoggedIn = computed(() => this._user() !== null);
+  readonly isDemo = computed(() => this._user()?.isDemo === true);
 
   /** Loads the session once per page load (guards call this). */
   ensureLoaded(): Promise<SessionUser | null> {
@@ -56,6 +64,17 @@ export class AuthService {
     await this.loaded;
   }
 
+  /** F12: creates a fresh demo user with seeded data; the server sets the session cookie. */
+  async startDemo(localDate: string): Promise<void> {
+    try {
+      await firstValueFrom(this.http.post('/api/demo/start', { localDate }));
+    } catch (err) {
+      throw new Error(demoErrorMessage(err), { cause: err });
+    }
+    this.loaded = this.refresh();
+    await this.loaded;
+  }
+
   async signOut(): Promise<void> {
     try {
       await this.call('/api/auth/sign-out', {});
@@ -78,6 +97,14 @@ export class AuthService {
       throw new Error(authErrorMessage(err), { cause: err });
     }
   }
+}
+
+/** Danish message for a failed demo start (rate limits and DEMO_BUSY carry their own text). */
+export function demoErrorMessage(err: unknown): string {
+  if (!(err instanceof HttpErrorResponse)) return da.common.genericError;
+  if (err.status === 0) return da.common.networkError;
+  const message = (err.error as { error?: { message?: unknown } } | null)?.error?.message;
+  return typeof message === 'string' && message ? message : da.auth.demoFailed;
 }
 
 /** Maps Better Auth error responses to Danish messages. */

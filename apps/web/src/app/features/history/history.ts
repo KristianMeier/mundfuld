@@ -118,7 +118,11 @@ const shortDate = new Intl.DateTimeFormat('da-DK', { day: 'numeric', month: 'sho
             </dl>
             <p class="muted mt-2 text-sm">{{ t.averageBasis(a.loggedDays) }}</p>
           } @else {
-            <p class="muted mt-2 text-sm">{{ t.emptyWeek }}</p>
+            <p class="mt-2 text-sm font-semibold">{{ t.emptyWeek }}</p>
+            <p class="muted text-sm">{{ t.emptyWeekHint }}</p>
+            <a class="link inline-flex min-h-11 items-center text-sm" routerLink="/">{{
+              t.toDiary
+            }}</a>
           }
         </section>
 
@@ -159,7 +163,20 @@ const shortDate = new Intl.DateTimeFormat('da-DK', { day: 'numeric', month: 'sho
           </table>
         </section>
       } @else if (!error()) {
-        <div class="card h-56 animate-pulse" aria-busy="true"></div>
+        <div
+          class="flex flex-col gap-6"
+          role="status"
+          aria-busy="true"
+          [attr.aria-label]="loadingLabel"
+        >
+          <div class="card h-56 animate-pulse"></div>
+          <div class="card h-24 animate-pulse"></div>
+          <div class="card h-64 animate-pulse"></div>
+        </div>
+      } @else {
+        <button type="button" class="btn-secondary" (click)="load(monday(), sunday())">
+          {{ retryLabel }}
+        </button>
       }
     </main>
   `,
@@ -205,7 +222,10 @@ export class History {
     });
   }
 
-  private async load(from: string, to: string): Promise<void> {
+  protected readonly loadingLabel = da.common.loading;
+  protected readonly retryLabel = da.common.retry;
+
+  protected async load(from: string, to: string): Promise<void> {
     this.error.set(null);
     this.data.set(null);
     try {

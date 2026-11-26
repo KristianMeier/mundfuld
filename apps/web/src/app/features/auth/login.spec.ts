@@ -1,0 +1,54 @@
+import { TestBed } from '@angular/core/testing';
+import { Router, provideRouter } from '@angular/router';
+import { AuthService } from '../../core/auth/auth.service';
+import { da } from '../../shared/i18n/da';
+import { Login } from './login';
+
+describe('Login – demo (F12)', () => {
+  const startDemo = vi.fn();
+
+  beforeEach(async () => {
+    startDemo.mockReset().mockResolvedValue(undefined);
+    await TestBed.configureTestingModule({
+      imports: [Login],
+      providers: [provideRouter([]), { provide: AuthService, useValue: { startDemo } }],
+    }).compileComponents();
+    vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+  });
+
+  async function setup() {
+    const fixture = TestBed.createComponent(Login);
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    const click = async () => {
+      (el.querySelector('[data-testid=demo-start]') as HTMLButtonElement).click();
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+    };
+    return { el, click };
+  }
+
+  it('offers "Prøv uden at oprette konto" and says what the demo is', async () => {
+    const { el } = await setup();
+    const button = el.querySelector('[data-testid=demo-start]');
+    expect(button?.textContent?.trim()).toBe(da.auth.demoButton);
+    expect(el.querySelector('#demo-consent')?.textContent).toContain('24 timer');
+    expect(el.querySelector('#demo-consent a')?.getAttribute('href')).toBe('/privatliv');
+  });
+
+  it('starts the demo with the local date and opens the diary', async () => {
+    const { click } = await setup();
+    await click();
+    expect(startDemo).toHaveBeenCalledWith(expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/));
+    expect(TestBed.inject(Router).navigateByUrl).toHaveBeenCalledWith('/');
+  });
+
+  it('shows the Danish error when the demo cannot start', async () => {
+    startDemo.mockRejectedValue(new Error('Demoen er meget brugt lige nu.'));
+    const { el, click } = await setup();
+    await click();
+    expect(el.querySelector('[role=alert]')?.textContent).toContain('Demoen er meget brugt');
+    expect(TestBed.inject(Router).navigateByUrl).not.toHaveBeenCalled();
+  });
+});

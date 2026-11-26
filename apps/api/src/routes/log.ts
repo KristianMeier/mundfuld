@@ -10,7 +10,7 @@ import {
   type TranscribeResponse,
   apiError,
 } from '@mundfuld/shared';
-import { userIdOf } from '../middleware/require-auth.js';
+import { isDemoOf, userIdOf } from '../middleware/require-auth.js';
 import { AUDIO_MIME, audioDurationSeconds, detectAudioKind } from '../services/audio.js';
 import type { FoodParser } from '../services/claude.js';
 import type { AppDb } from '../services/food-search.js';
@@ -201,15 +201,16 @@ export function logRouter(
   getDb: () => AppDb,
   getParser: () => FoodParser,
   getTranscriber: () => Transcriber,
-  limits: { daily: number; perMinute?: number },
+  limits: { daily: number; demo?: number; perMinute?: number },
 ): Router {
   const router = Router();
   router.use(perMinuteLimiter(limits.perMinute ?? DEFAULT_LOG_PER_MINUTE));
-  const deps = () => ({
+  // Demo users (F12) get DEMO_AI_LIMIT instead of AI_DAILY_LIMIT.
+  const deps = (res: Response) => ({
     db: getDb(),
     parser: getParser(),
     transcriber: getTranscriber(),
-    dailyLimit: limits.daily,
+    dailyLimit: isDemoOf(res.locals) ? (limits.demo ?? limits.daily) : limits.daily,
   });
 
   router.post('/transcribe', async (req, res) => {
@@ -220,7 +221,7 @@ export function logRouter(
     if (!(await readMultipart(req, res, transcribeUpload))) return;
     try {
       const audio = checkAudio(req.file);
-      const out: TranscribeResponse = await transcribeLog(deps(), userIdOf(res.locals), audio);
+      const out: TranscribeResponse = await transcribeLog(deps(res), userIdOf(res.locals), audio);
       res.json(out);
     } catch (err) {
       sendLogError(res, err);
@@ -265,7 +266,7 @@ export function logRouter(
       input = parsed.data;
     }
     try {
-      res.json(await parseLog(deps(), userIdOf(res.locals), input));
+      res.json(await parseLog(deps(res), userIdOf(res.locals), input));
     } catch (err) {
       sendLogError(res, err);
     }

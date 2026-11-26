@@ -47,7 +47,7 @@ export const routes: Routes = [
     loadComponent: () => import('./features/settings/settings').then((m) => m.Settings),
   },
   {
-    // Public: the privacy text must be readable before sign-up. Placeholder until M9.
+    // Public: the privacy text must be readable before sign-up.
     path: 'privatliv',
     title: 'Privatliv – Mundfuld.app',
     loadComponent: () => import('./features/privacy/privacy').then((m) => m.Privacy),

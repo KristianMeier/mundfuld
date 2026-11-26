@@ -12,6 +12,7 @@ export const da = {
     next: 'Næste',
     back: 'Tilbage',
     loading: 'Et øjeblik…',
+    retry: 'Prøv igen',
     genericError: 'Noget gik galt. Prøv igen om lidt.',
     networkError: 'Vi kunne ikke få forbindelse. Tjek dit internet og prøv igen.',
   },
@@ -23,12 +24,19 @@ export const da = {
     password: 'Kodeord',
     passwordHint: 'Mindst 10 tegn.',
     consent:
-      'Jeg giver samtykke til, at Mundfuld.app behandler mine kostdata, som kan være helbredsoplysninger. Jeg kan altid eksportere eller slette mine data.',
+      'Jeg giver samtykke til, at Mundfuld.app behandler mine kostdata, som kan være helbredsoplysninger. Det, jeg skriver, siger eller tager billeder af, sendes til Anthropic (Claude) og ElevenLabs for at finde maden – billeder og lyd gemmes ikke. Jeg kan altid eksportere eller slette mine data.',
+    consentPrivacyLink: 'Læs hvordan vi behandler dine data',
     adult: 'Jeg er mindst 18 år.',
     loginButton: 'Log ind',
     signupButton: 'Opret konto',
     toSignup: 'Har du ikke en konto? Opret en',
     toLogin: 'Har du allerede en konto? Log ind',
+    or: 'eller',
+    demoButton: 'Prøv uden at oprette konto',
+    demoStarting: 'Gør demoen klar…',
+    demoConsent:
+      'Demoen viser 14 dages eksempeldata og slettes efter 24 timer. Ved at starte den bekræfter du, at du er mindst 18 år, og at det, du selv logger, må behandles som beskrevet i privatlivspolitikken.',
+    demoFailed: 'Demoen kunne ikke starte. Prøv igen om lidt.',
     logout: 'Log ud',
     errors: {
       required: 'Udfyld feltet.',
@@ -111,6 +119,10 @@ export const da = {
     recent: 'Seneste',
     noResults: 'Vi fandt ikke noget. Prøv et andet ord.',
     emptyHint: 'Skriv hvad du har spist, fx “rugbrød” eller “skyr”.',
+    emptyListsHint:
+      'Dine favoritter (tryk ☆ på en vare) og de varer, du logger, vises her, så du hurtigt kan finde dem igen.',
+    noFavorites: 'Ingen favoritter endnu – tryk ☆ på en vare for at gemme den her.',
+    loadingLists: 'Henter dine varer…',
     per100: 'pr. 100 g',
     incomplete: 'Ufuldstændige næringsdata',
     addFavorite: 'Tilføj til favoritter',
@@ -323,6 +335,35 @@ export const da = {
       pakke: 'pakker',
     } as Record<string, string>,
   },
+  /** F12 demo banner (shown on every page while logged in as a demo user). */
+  demo: {
+    banner: 'Demo – data slettes efter 24 timer',
+    createAccount: 'Opret rigtig konto',
+    createAccountHint: 'Demoen og dens data slettes nu, og du kan oprette din egen konto.',
+    ending: 'Sletter demoen…',
+  },
+  savedMeals: {
+    title: 'Gemte måltider',
+    saveAs: 'Gem som måltid',
+    saveAsLabel: (meal: string) => `Gem som måltid: ${meal.toLowerCase()}`,
+    dialogTitle: 'Gem som måltid',
+    dialogText: 'Giv måltidet et navn, så kan du logge det igen med ét tryk under “Find mad”.',
+    nameLabel: 'Navn',
+    namePlaceholder: 'fx Min standardmorgenmad',
+    nameRequired: 'Skriv et navn (højst 60 tegn).',
+    save: 'Gem måltid',
+    cancel: 'Annuller',
+    saved: (name: string) => `Gemt som “${name}” ✓`,
+    log: (meal: string) => `Log i ${meal.toLowerCase()}`,
+    logLabel: (name: string, meal: string) => `Log i ${meal.toLowerCase()}: ${name}`,
+    logged: (name: string) => `${name} er logget ✓`,
+    delete: 'Slet',
+    deleteLabel: (name: string) => `Slet gemt måltid ${name}`,
+    deleted: 'Gemt måltid slettet',
+    items: (n: number) => (n === 1 ? '1 vare' : `${n} varer`),
+    empty:
+      'Ingen gemte måltider endnu. Tryk “Gem som måltid” under et måltid i dagbogen for at logge det igen med ét tryk.',
+  },
   /** Diary header links (M8). */
   nav: {
     history: 'Historik',
@@ -347,6 +388,8 @@ export const da = {
     averageBasis: (n: number) =>
       n === 1 ? 'Ud fra 1 dag med registreringer.' : `Ud fra ${n} dage med registreringer.`,
     emptyWeek: 'Ingen registreringer i denne uge.',
+    emptyWeekHint: 'Når du logger mad, kan du se dine dage her. Gå til dagbogen og tryk “Log mad”.',
+    toDiary: 'Gå til dagbogen',
     tableCaption: 'Kalorier og protein pr. dag',
     colDay: 'Dag',
     colKcal: 'kcal',
@@ -398,9 +441,99 @@ export const da = {
       'Mundfuld er ikke medicinsk rådgivning. Tal med din læge, hvis du har en spiseforstyrrelse eller sygdom.',
     privacy: 'Privatliv',
   },
+  /**
+   * /privatliv (SPEC.md 11). Plain language. Not legal advice – see docs/decisions/M9.md.
+   * Keep in sync with what the code actually does (retention, processors, cookies).
+   */
   privacy: {
     title: 'Privatliv',
-    placeholder: 'Privatlivssiden er på vej.',
     back: '← Tilbage',
+    updated: 'Senest opdateret 27. november 2026',
+    intro:
+      'Mundfuld.app er en app til at holde styr på, hvad du spiser. Her kan du læse, hvilke oplysninger vi gemmer, hvorfor, hvor de ligger, og hvem der hjælper os med at behandle dem.',
+    sections: [
+      {
+        id: 'hvad',
+        title: 'Hvad vi gemmer',
+        items: [
+          'Din konto: fornavn, email, kodeord (kun som et hash – en envejskode, som vi ikke kan læse kodeordet ud fra) og tidspunktet for, hvornår du gav samtykke og bekræftede, at du er 18 år.',
+          'Din kostdagbog: hvad du har spist, hvor meget, hvornår og næringsværdierne for det.',
+          'Dine valg: mål for kalorier og protein (hvis du har sat dem), favoritter, gemte måltider og indstillingen “Send automatisk”.',
+          'Det, du skriver eller siger, når du logger mad med AI (som tekst), plus tekniske oplysninger om kaldet (fx hvor lang tid det tog). Teksten slettes automatisk efter 30 dage.',
+          'Login-sessioner: tidspunkt, IP-adresse og browser, så du kan forblive logget ind og vi kan opdage misbrug.',
+        ],
+      },
+      {
+        id: 'ikke',
+        title: 'Hvad vi ikke gemmer',
+        items: [
+          'Billeder og lydoptagelser gemmes aldrig. De sendes kun videre for at finde maden og glemmes bagefter.',
+          'Vi spørger ikke om din vægt, højde, alder eller køn.',
+          'Vi bruger ingen reklame, ingen analyseværktøjer og sælger aldrig dine data.',
+        ],
+      },
+      {
+        id: 'hvorfor',
+        title: 'Hvorfor – og vores grundlag',
+        items: [
+          'Vi bruger dine data til én ting: at vise dig din egen kostdagbog og hjælpe dig med at logge mad.',
+          'Hvad du spiser, kan sige noget om dit helbred. Derfor behandler vi det kun med dit udtrykkelige samtykke, som du giver, når du opretter kontoen. Du kan til enhver tid trække det tilbage ved at slette din konto.',
+        ],
+      },
+      {
+        id: 'hvor',
+        title: 'Hvor dine data ligger',
+        items: [
+          'Databasen ligger hos Neon i EU (Frankfurt, Tyskland).',
+          'Appen og serveren kører hos Vercel i EU-regionen Frankfurt (fra1).',
+        ],
+      },
+      {
+        id: 'hvem',
+        title: 'Hvem der hjælper os (databehandlere)',
+        items: [
+          'Anthropic (Claude): modtager det, du skriver, transskriptionen af det, du siger, og dine billeder for at genkende maden og mængderne. Næringsværdierne kommer aldrig fra AI’en, men fra Fødevaredatabasen (DTU) og Open Food Facts.',
+          'ElevenLabs: modtager dine lydoptagelser for at lave dem om til tekst.',
+          'Open Food Facts: modtager stregkoden, når du scanner en vare, eller søgeordet, når du trykker “Søg også i Open Food Facts” – aldrig oplysninger om dig.',
+          'Vercel (drift af app og server) og Neon (database).',
+          'Anthropic og ElevenLabs er amerikanske virksomheder, så data kan blive behandlet uden for EU.',
+        ],
+      },
+      {
+        id: 'hvor-laenge',
+        title: 'Hvor længe vi gemmer',
+        items: [
+          'Din konto og dagbog gemmes, indtil du sletter kontoen.',
+          'Teksten fra AI-logninger (det, du skrev eller sagde) slettes efter 30 dage.',
+          'Prøver du demoen, slettes demo-kontoen og alle dens data efter 24 timer.',
+        ],
+      },
+      {
+        id: 'rettigheder',
+        title: 'Dine rettigheder',
+        items: [
+          'Se og hent alle dine data: Indstillinger → “Eksportér mine data” (en JSON-fil).',
+          'Slet alt: Indstillinger → “Slet konto”. Det sker med det samme og kan ikke fortrydes.',
+          'Ret dine mål og indstillinger når som helst under Indstillinger.',
+          'Du kan klage til Datatilsynet (datatilsynet.dk), hvis du mener, vi behandler dine data forkert.',
+        ],
+      },
+      {
+        id: 'cookies',
+        title: 'Cookies',
+        items: [
+          'Vi bruger kun én cookie: login-cookien, som holder dig logget ind. Den er nødvendig og kan ikke læses af andre sider.',
+          'Dit valg af lyst eller mørkt tema gemmes i din browser (localStorage) – ikke hos os.',
+          'Ingen sporings- eller reklamecookies.',
+        ],
+      },
+      {
+        id: 'kontakt',
+        title: 'Kontakt',
+        items: [
+          'Mundfuld.app er et porteføljeprojekt udviklet af én person. Har du spørgsmål om dine data, så skriv via supportlinket, når det er klar. Indtil da kan du altid se og slette dine data selv under Indstillinger.',
+        ],
+      },
+    ],
   },
 } as const;

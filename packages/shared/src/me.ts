@@ -84,6 +84,23 @@ export const UserExport = z.object({
     }),
   ),
   favorites: z.array(z.object({ foodId: z.string(), foodName: z.string(), createdAt: z.string() })),
+  /** Added in M9 (additive, so the format version stays 1). */
+  savedMeals: z.array(
+    z.object({
+      id: z.string(),
+      name: z.string(),
+      createdAt: z.string(),
+      items: z.array(
+        z.object({
+          foodId: z.string(),
+          foodName: z.string(),
+          grams: z.number(),
+          unit: z.nullable(z.string()),
+          unitCount: z.nullable(z.number()),
+        }),
+      ),
+    }),
+  ),
   aiRequests: z.array(
     z.object({
       id: z.string(),
