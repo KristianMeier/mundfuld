@@ -30,7 +30,7 @@ AI'en (Claude) omdanner input til en liste over varer og mængder. Backenden mat
 5. **Demo-tilstand:** En rekrutter kan prøve appen på 10 sekunder uden at oprette konto.
 
 ### 1.4 Ikke-mål (bygges IKKE i MVP)
-- Native iOS/Android-app (vi laver en mobilvenlig PWA).
+- Native iOS/Android-app i MVP (vi laver en mobilvenlig PWA). Native apps kommer bagefter som **M11** (afsnit 14.1).
 - Apple Health / Google Health-integration.
 - Sociale funktioner, opskrifts-community, betaling/abonnement.
 - Medicinsk rådgivning eller diagnoser.
@@ -620,6 +620,63 @@ Hver milepæl afsluttes med: tests grønne, kort status til brugeren, commit (`f
 | M8 | Historik, indstillinger | F10, F11 (eksport + slet) | Alle funktioner virker; slet konto fjerner alt |
 | M9 | Demo + polish | F12, seed-data, tomme tilstande, mørk tilstand, PWA, tilgængelighedstjek | Demo-knap virker på 10 sek. |
 | M10 | Deploy + README | Vercel-projekt (`fra1`), Neon via Marketplace, env vars, cron-jobs, README med skærmbilleder og eval-resultater | Live URL virker; README er færdig |
+| M11 | Apps til iOS og Android | Expo/React Native-app i `apps/mobile` mod samme API, EAS-builds, TestFlight + Google Play-test, butikstekster (afsnit 14.1) | Tekst, tale, billede og stregkode virker i en TestFlight-build og en Google Play-testbuild mod produktions-API'et; klar til at indsende til review |
+
+---
+
+## 14.1 M11 – Apps til iOS og Android
+
+Bygges efter M10, når web-appen er live og gennemtestet. Erstatter punkt 5 i afsnit 15. Følger `C:\Users\kmia\Documents\Kristian\MOBILE-IAP-PLAYBOOK.md` (dog uden køb i appen).
+
+### Valg
+- **Expo / React Native (TypeScript, Expo Router).** Ikke en web-wrapper som Capacitor: Apple afviser ofte apps, der bare viser en hjemmeside (App Review 4.2), og EAS er allerede sat op og bevist med TestFlight (AI Swing Analyzer).
+- **Samme backend.** Appen kalder `https://www.mundfuld.app/api` – ingen ny server, ingen ny database. Al logik om matching, næring, grænser og AI bliver på serveren.
+- **Genbrug:** `packages/shared` (Zod-schemas med `zod/mini`, `nutritionForGrams`, `mealForTime`, fejlkoder). De danske UI-tekster flyttes fra `apps/web/.../i18n/da.ts` til `packages/shared/src/i18n/da.ts`, så web og app bruger de samme tekster.
+- **UI skrives på ny** i React Native (Angular-komponenter kan ikke genbruges). Samme design-tokens (farver, lys/mørk), samme logoer (`media/`), samme skærme og flows.
+- **Gratis app.** Ingen køb i appen i første version.
+
+### Opsætning
+- Monorepo: `apps/mobile` som npm-workspace (Expo understøtter monorepos; tjek Metro-opsætning mod Expo-docs).
+- **Bundle id / application id:** forslag `app.mundfuld` (omvendt af domænet). Kan ikke ændres bagefter – **Kristian godkender før første build.**
+- **Login:** Better Auth's Expo-plugin (`@better-auth/expo`) med sessionen i `expo-secure-store`. Backend: tilføj plugin og app-scheme (`mundfuld://`) til `trustedOrigins`. Samme email + kodeord, samme samtykke og 18+.
+- **Ingen hemmeligheder i appen.** Alle nøgler bliver på serveren, som i dag.
+
+### Funktioner (samme som web, i denne rækkefølge)
+1. Log ind / opret konto (samtykke + 18+), valgfrie mål.
+2. Dagbog (F3) med dato-navigation, ret/flyt/slet, kopiér måltid, lys/mørk efter telefonens indstilling (`useColorScheme`) + valget System/Lys/Mørk.
+3. Søgning (F6), favoritter og seneste (F8).
+4. AI-logning (F4/F5): **Skriv**, **Tal** (`expo-audio`, m4a, maks 60 s), **Billede** og **Billede + tale** (kamera/galleri, komprimeret til maks 1568 px med `expo-image-manipulator`, EXIF fjernet) → samme review-skærm.
+5. Stregkode (F7) med kameraets indbyggede stregkodescanner (`expo-camera`).
+6. Historik og indstillinger (F10/F11), **slet konto i appen** (krav fra Apple) og eksport.
+- Tilladelsestekster på dansk: mikrofon ("Mundfuld.app bruger mikrofonen, når du vil fortælle, hvad du har spist"), kamera, fotos.
+
+### Butikker
+- **Apple:** udviklerkontoen findes (AI Swing Analyzer). Kristian opretter app-posten i App Store Connect (kan ikke automatiseres) og trykker "Submit for Review". Claude laver builds med EAS, TestFlight-workflow, butikstekster (EAS Metadata, `store.config.json`), skærmbilleder og privatlivsmærkat (kostdata = "Health & Fitness", brugt til app-funktionalitet, ikke til sporing).
+- **Google Play:** kræver en Google Play-udviklerkonto (engangsbetaling, **Kristian beslutter og opretter**). Ny personlig konto kræver en **lukket test med mindst 12 testere i 14 dage** før produktion. "Data safety"-formular og Health apps-erklæring udfyldes.
+- **Krav fra begge butikker:**
+  - Privatlivspolitik på `mundfuld.app/privatliv` (bygges i M9/M10), som nævner Anthropic og ElevenLabs ved navn (Apple 5.1.2).
+  - Slet konto i appen.
+  - Demo-konto til reviewerne (F12-demodata).
+  - Ingen medicinske løfter, ingen HealthKit / Health Connect i første version.
+  - Kun email + kodeord. Tilføjes "Log ind med Google" senere, skal "Log ind med Apple" også med (Apple 4.8).
+
+### Trin
+| # | Trin | Hvem |
+|---|---|---|
+| 11.1 | Flyt danske tekster til `packages/shared`; Expo-projekt i `apps/mobile`; Better Auth Expo-plugin på serveren; bundle id godkendt | Claude (+ Kristian godkender id) |
+| 11.2 | Login, mål, dagbog, søgning, favoritter | Claude |
+| 11.3 | AI-logning: skriv, tal, billede, billede + tale, review | Claude |
+| 11.4 | Stregkode, historik, indstillinger, slet konto, lys/mørk | Claude |
+| 11.5 | EAS-builds (iOS + Android), TestFlight-workflow, Android intern test | Claude (+ Kristian logger ind med 2FA første gang) |
+| 11.6 | App-post i App Store Connect, Google Play-konto, butikstekster, skærmbilleder, privatlivsmærkat, Data safety | Kristian opretter konti/poster; Claude skriver og uploader tekster |
+| 11.7 | Test på Kristians iPhone (TestFlight) og en Android-telefon; lukket Google-test med 12 testere i 14 dage | Kristian + testere |
+| 11.8 | Indsend til review i begge butikker | Kristian trykker "Submit" |
+
+### Test
+- Samme Vitest-tests for `packages/shared`. Komponent-tests med React Native Testing Library. Ingen rigtige API-kald i tests.
+- En lille e2e-røgtest (Maestro) for: log ind → skriv "to rugbrød med leverpostej" (mocket AI) → gem → dagbogen viser varerne.
+
+**Færdig når:** Tekst, tale, billede og stregkode virker i en TestFlight-build og en Google Play-testbuild mod produktions-API'et, og alt til review er klar.
 
 ---
 
@@ -632,7 +689,7 @@ Hver milepæl afsluttes med: tests grønne, kort status til brugeren, commit (`f
 2. ~~Adaptivt kalorieforbrug~~ – udgår, da appen ikke gemmer vægt.
 3. **Opskrifter:** indsæt en opskrift (tekst/URL) → beregn næring pr. portion.
 4. **Ugentlig AI-opsummering** baseret på brugerens egne tal (stadig ingen opfundne næringsværdier).
-5. **Mobilapp (iOS + Android)** – først når web-appen er gennemtestet og brugt i en periode.
+5. **Mobilapp (iOS + Android)** – nu planlagt som **M11** (afsnit 14.1). Punkterne nedenfor er baggrunden for den plan.
    - Expo / React Native (EAS er allerede sat op), genbruger API'et og `packages/shared`. Ikke en web-wrapper (Apple 4.2).
    - Gratis i første version. Evt. betaling senere kun via App Store / Google Play-køb (se `MOBILE-IAP-PLAYBOOK.md`).
    - Kræver: privatlivspolitik på `mundfuld.app/privatliv`, samtykke der nævner Anthropic og ElevenLabs ved navn (Apple 5.1.2), danske tilladelsestekster til kamera/mikrofon, slet konto i appen, demo-konto til reviewere, ingen medicinske løfter, ingen HealthKit / Health Connect i første version.
