@@ -1,0 +1,40 @@
+@import 'tailwindcss';
+
+/*
+ * Design tokens. One warm accent colour, calm neutrals, light and dark mode.
+ * Final palette is tuned in M9; components use these tokens, never raw colours.
+ */
+@theme {
+  --color-accent: #c2410c;
+  --color-accent-ink: #ffffff;
+  --color-surface: #fbf8f4;
+  --color-surface-raised: #ffffff;
+  --color-ink: #1f1b16;
+  --color-ink-muted: #5c544b;
+  --color-line: #e7e0d6;
+  --font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --color-accent: #fb923c;
+    --color-accent-ink: #1f1b16;
+    --color-surface: #171411;
+    --color-surface-raised: #221e1a;
+    --color-ink: #f4efe8;
+    --color-ink-muted: #b5aca1;
+    --color-line: #38322c;
+  }
+}
+
+html {
+  color-scheme: light dark;
+}
+
+body {
+  margin: 0;
+  background: var(--color-surface);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}

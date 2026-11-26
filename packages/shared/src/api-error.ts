@@ -1,0 +1,28 @@
+import * as z from 'zod/mini';
+
+/**
+ * Error codes are English and stable; `message` is Danish and shown to the user.
+ * Extend this list as new failure cases appear (see SPEC.md section 8).
+ */
+export const ErrorCode = z.enum([
+  'BAD_REQUEST',
+  'UNAUTHORIZED',
+  'FORBIDDEN',
+  'NOT_FOUND',
+  'RATE_LIMITED',
+  'PAYLOAD_TOO_LARGE',
+  'INTERNAL_ERROR',
+]);
+export type ErrorCode = z.infer<typeof ErrorCode>;
+
+export const ApiErrorBody = z.object({
+  error: z.object({
+    code: ErrorCode,
+    message: z.string().check(z.minLength(1)),
+  }),
+});
+export type ApiErrorBody = z.infer<typeof ApiErrorBody>;
+
+export function apiError(code: ErrorCode, message: string): ApiErrorBody {
+  return { error: { code, message } };
+}

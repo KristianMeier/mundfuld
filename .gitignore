@@ -1,0 +1,26 @@
+node_modules/
+dist/
+coverage/
+.angular/
+.vercel/
+*.tsbuildinfo
+
+# Secrets
+.env
+.env.*
+!.env.example
+
+# Raw Frida download and other local data
+data/*
+!data/.gitkeep
+!data/synonyms.da.csv
+
+# Eval runs
+evals/results/*.json
+
+# Editors / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+npm-debug.log*
