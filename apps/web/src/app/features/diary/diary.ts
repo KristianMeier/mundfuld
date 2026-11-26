@@ -25,12 +25,14 @@ import { addDays, formatDayDa, isValidDateString, localDateString } from '../../
 import { DaNumberPipe } from '../../shared/format/number';
 import { da } from '../../shared/i18n/da';
 import { type Amount, AmountPicker } from '../../shared/ui/amount-picker';
+import { Logo } from '../../shared/ui/logo';
+import { ThemeSwitcher } from '../../shared/ui/theme-switcher';
 import { ReviewDraftService } from '../log/review-draft';
 
 /** The diary (SPEC.md F3): one day, four meals, totals against optional targets. */
 @Component({
   selector: 'app-diary',
-  imports: [FormsModule, RouterLink, DaNumberPipe, AmountPicker],
+  imports: [FormsModule, RouterLink, DaNumberPipe, AmountPicker, Logo, ThemeSwitcher],
   styles: `
     dialog::backdrop {
       background: rgb(0 0 0 / 0.4);
@@ -39,9 +41,10 @@ import { ReviewDraftService } from '../log/review-draft';
   template: `
     <main class="page pb-28">
       <header class="flex flex-col gap-3">
-        <div class="flex items-center justify-between">
-          <span class="text-sm font-semibold text-[var(--color-accent)]">{{ t.appName }}</span>
-          <nav class="flex items-center gap-4 text-sm">
+        <div class="flex items-center justify-between gap-3">
+          <app-logo [height]="28" />
+          <nav class="flex items-center gap-3 text-sm">
+            <app-theme-switcher />
             <a class="link" routerLink="/goals">{{ t.diary.goals }}</a>
             <button type="button" class="link" (click)="logout()">{{ t.auth.logout }}</button>
           </nav>

@@ -3,16 +3,17 @@ import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angula
 import { Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../core/auth/auth.service';
 import { da } from '../../shared/i18n/da';
+import { Logo } from '../../shared/ui/logo';
 
 export const MIN_PASSWORD_LENGTH = 10;
 
 @Component({
   selector: 'app-signup',
-  imports: [ReactiveFormsModule, RouterLink],
+  imports: [ReactiveFormsModule, RouterLink, Logo],
   template: `
     <main class="page justify-center">
       <header>
-        <h1 class="text-3xl font-bold tracking-tight">{{ t.appName }}</h1>
+        <h1><app-logo [height]="48" /></h1>
         <p class="muted mt-1">{{ t.tagline }}</p>
       </header>
 
