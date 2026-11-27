@@ -31,7 +31,7 @@ const t = da.diaryNav;
  * måltid". Nutrition always comes from the server (snapshots in diary_entries).
  */
 export default function DiaryScreen() {
-  const { api, signOut } = useSession();
+  const { api } = useSession();
   const { colors } = useTheme();
   const params = useLocalSearchParams<{ dato?: string }>();
   const today = localDateString();
@@ -350,9 +350,6 @@ export default function DiaryScreen() {
               );
             })
           : null}
-
-        {/* Log out stays here until the settings screen (M11 step 4) is merged. */}
-        <Button label={da.auth.logout} variant="secondary" onPress={() => void signOut()} />
       </ScrollView>
 
       <Sheet

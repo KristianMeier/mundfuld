@@ -5,6 +5,8 @@ module.exports = {
   // Screen tests load expo-router and React Native on first use; 5 s is too tight on a busy PC.
   testTimeout: 30000,
   resolver: '<rootDir>/jest/resolver.js',
+  // Screen tests render the whole router; the first one in a file can take > 5 s on a busy PC.
+  testTimeout: 30_000,
   moduleNameMapper: {
     '^@/(.*)$': '<rootDir>/src/$1',
     '^@mundfuld/shared$': '<rootDir>/../../packages/shared/src/index.ts',
