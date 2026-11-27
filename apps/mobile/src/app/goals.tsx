@@ -1,14 +1,16 @@
 import { router, useLocalSearchParams } from 'expo-router';
+import { DIARY_HREF } from '@/lib/routes';
 import { useEffect, useState } from 'react';
-import { KeyboardAvoidingView, StyleSheet } from 'react-native';
-import { Alert, Body, Button, Screen, TextField, Title } from '@/components/ui';
+import { KeyboardAvoidingView, StyleSheet, View } from 'react-native';
+import { Alert, Button, Card, Header, IconWell, Screen, T, TextField } from '@/components/ui';
+import { SPACE } from '@/theme/tokens';
 import { da } from '@/i18n/da';
 import { kcalError, optionalInt, proteinInvalid } from '@/lib/goals';
 import { useSession } from '@/lib/session';
 
 function leave() {
   if (router.canGoBack()) router.back();
-  else router.replace('/');
+  else router.replace(DIARY_HREF);
 }
 
 /**
@@ -66,37 +68,46 @@ export default function GoalsScreen() {
 
   return (
     <KeyboardAvoidingView behavior="padding" style={styles.flex}>
-      <Screen>
-        {!isOnboarding ? (
-          <Button label={`← ${da.goals.back}`} variant="secondary" onPress={leave} />
-        ) : null}
-        <Title>{isOnboarding ? da.goals.title : da.goals.editTitle}</Title>
-        {isOnboarding ? <Body muted>{da.goals.intro}</Body> : null}
+      <Screen gap={SPACE.xl}>
+        {isOnboarding ? (
+          <View style={styles.intro}>
+            <IconWell icon="target" size={56} />
+            <T variant="title" accessibilityRole="header">
+              {da.goals.title}
+            </T>
+            <T tone="muted">{da.goals.intro}</T>
+          </View>
+        ) : (
+          <Header title={da.goals.editTitle} onBack={leave} backLabel={da.goals.back} />
+        )}
         {error ? <Alert>{error}</Alert> : null}
-        <TextField
-          label={da.goals.kcal}
-          hint={da.goals.kcalHint}
-          value={kcalText}
-          onChangeText={setKcalText}
-          keyboardType="number-pad"
-          returnKeyType="next"
-          error={showErrors && kErr ? da.goals.errors[kErr] : null}
-        />
-        <TextField
-          label={da.goals.protein}
-          hint={da.goals.proteinHint}
-          value={proteinText}
-          onChangeText={setProteinText}
-          keyboardType="number-pad"
-          returnKeyType="done"
-          onSubmitEditing={save}
-          error={showErrors && pErr ? da.goals.errors.protein : null}
-        />
-        <Button label={da.goals.save} onPress={save} busy={busy} />
+        <Card gap={SPACE.xl}>
+          <TextField
+            label={da.goals.kcal}
+            hint={da.goals.kcalHint}
+            value={kcalText}
+            onChangeText={setKcalText}
+            keyboardType="number-pad"
+            returnKeyType="next"
+            error={showErrors && kErr ? da.goals.errors[kErr] : null}
+          />
+          <TextField
+            label={da.goals.protein}
+            hint={da.goals.proteinHint}
+            value={proteinText}
+            onChangeText={setProteinText}
+            keyboardType="number-pad"
+            returnKeyType="done"
+            onSubmitEditing={save}
+            error={showErrors && pErr ? da.goals.errors.protein : null}
+          />
+        </Card>
+        <Button label={da.goals.save} icon="check" onPress={save} busy={busy} />
         {isOnboarding ? (
           <Button
             label={da.goals.skip}
-            variant="secondary"
+            variant="quiet"
+            align="center"
             disabled={busy}
             onPress={() => void submit(null, null)}
           />
@@ -106,4 +117,7 @@ export default function GoalsScreen() {
   );
 }
 
-const styles = StyleSheet.create({ flex: { flex: 1 } });
+const styles = StyleSheet.create({
+  flex: { flex: 1 },
+  intro: { gap: SPACE.m, paddingTop: SPACE.xl },
+});

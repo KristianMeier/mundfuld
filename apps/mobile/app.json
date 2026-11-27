@@ -7,7 +7,7 @@
     "icon": "./assets/icon.png",
     "scheme": "mundfuld",
     "userInterfaceStyle": "automatic",
-    "backgroundColor": "#fbf8f4",
+    "backgroundColor": "#f3f5f3",
     "ios": {
       "bundleIdentifier": "app.mundfuld",
       "supportsTablet": false,
@@ -17,13 +17,14 @@
       "infoPlist": {
         "CFBundleDevelopmentRegion": "da",
         "CFBundleAllowMixedLocalizations": true
-      }
+      },
+      "backgroundColor": "#f3f5f3"
     },
     "android": {
       "package": "app.mundfuld",
       "adaptiveIcon": {
-        "foregroundImage": "./assets/icon.png",
-        "backgroundColor": "#24786a"
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#1e6b5d"
       },
       "predictiveBackGestureEnabled": false,
       "blockedPermissions": [
@@ -45,12 +46,13 @@
       [
         "expo-splash-screen",
         {
-          "image": "./assets/icon.png",
-          "imageWidth": 160,
-          "backgroundColor": "#24786a",
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 120,
+          "resizeMode": "contain",
+          "backgroundColor": "#1e6b5d",
           "dark": {
-            "image": "./assets/icon.png",
-            "backgroundColor": "#24786a"
+            "image": "./assets/splash-icon.png",
+            "backgroundColor": "#1e6b5d"
           }
         }
       ],
@@ -87,7 +89,8 @@
           "microphonePermission": "Mundfuld.app bruger mikrofonen, når du vil fortælle, hvad du har spist. Lyden gemmes ikke."
         }
       ],
-      "expo-asset"
+      "expo-asset",
+      "expo-font"
     ],
     "experiments": {
       "typedRoutes": true

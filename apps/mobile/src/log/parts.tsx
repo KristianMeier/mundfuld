@@ -1,15 +1,24 @@
 import type { ReactNode } from 'react';
-import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Linking, Pressable, StyleSheet, View } from 'react-native';
+import { Icon } from '@/components/icon';
+import { Alert, Button, type Option, Segmented, T } from '@/components/ui';
 import { da } from '@/i18n/da';
 import { ApiError } from '@/lib/api';
-import { MIN_TOUCH, RADIUS } from '@/theme/tokens';
+import { SPACE } from '@/theme/tokens';
 import { useTheme } from '@/theme/use-theme';
 import { clock } from './use-voice-recorder';
 
-/** Small building blocks shared by the "Tal", "Billede" and "Billede + tale" panels. */
+/** Small building blocks shared by the "Tal", "Foto" and "Foto + tale" panels. */
 
 export type LogMode = 'voice' | 'photo' | 'photoVoice' | 'text';
 export const LOG_MODES: readonly LogMode[] = ['voice', 'photo', 'photoVoice', 'text'];
+
+const MODE_OPTIONS: readonly Option<LogMode>[] = [
+  { value: 'voice', label: da.aiLog.tabs.voice, icon: 'mic' },
+  { value: 'photo', label: da.aiLog.tabs.photo, icon: 'camera' },
+  { value: 'photoVoice', label: da.aiLog.tabs.photoVoice, icons: ['camera', 'mic'] },
+  { value: 'text', label: da.aiLog.tabs.text, icon: 'keyboard' },
+];
 
 /** The API error code and its Danish message (the server's own text when there is one). */
 export function errorInfo(err: unknown): { message: string; code: string | null } {
@@ -17,6 +26,7 @@ export function errorInfo(err: unknown): { message: string; code: string | null 
   return { message: da.common.genericError, code: null };
 }
 
+/** Log modes as an icon segmented control (icon over label). */
 export function ModeTabs({
   value,
   onChange,
@@ -26,42 +36,20 @@ export function ModeTabs({
   onChange: (m: LogMode) => void;
   disabled?: boolean;
 }) {
-  const { colors } = useTheme();
   return (
-    <View accessibilityRole="tablist" accessibilityLabel={da.aiLog.modes} style={styles.tabs}>
-      {LOG_MODES.map((m) => {
-        const selected = m === value;
-        return (
-          <Pressable
-            key={m}
-            accessibilityRole="tab"
-            accessibilityState={{ selected, disabled: !!disabled }}
-            disabled={disabled}
-            onPress={() => onChange(m)}
-            style={[
-              styles.tab,
-              {
-                borderColor: selected ? colors.accent : colors.line,
-                backgroundColor: selected ? colors.accent : colors.surfaceRaised,
-              },
-              disabled && !selected && styles.disabled,
-            ]}
-          >
-            <Text
-              style={[styles.tabText, { color: selected ? colors.accentInk : colors.ink }]}
-              numberOfLines={1}
-              adjustsFontSizeToFit
-            >
-              {da.aiLog.tabs[m]}
-            </Text>
-          </Pressable>
-        );
-      })}
-    </View>
+    <Segmented
+      options={MODE_OPTIONS}
+      value={value}
+      onChange={onChange}
+      label={da.aiLog.modes}
+      role="tab"
+      stacked
+      disabled={disabled}
+    />
   );
 }
 
-/** The big round-dot/square record button (like the web). */
+/** The big round record button: a mic, or a stop square while recording. */
 export function RecordButton({
   recording,
   label,
@@ -76,6 +64,7 @@ export function RecordButton({
   testID?: string;
 }) {
   const { colors } = useTheme();
+  const busy = !!disabled && !recording;
   return (
     <Pressable
       accessibilityRole="button"
@@ -84,17 +73,26 @@ export function RecordButton({
       disabled={disabled}
       onPress={onPress}
       testID={testID}
-      style={({ pressed }) => [
-        styles.record,
-        { backgroundColor: recording ? colors.danger : colors.accent },
-        disabled && styles.disabled,
-        pressed && styles.pressed,
-      ]}
+      style={({ pressed }) => [styles.record, pressed && styles.pressed]}
     >
       <View
-        style={[styles.dot, { backgroundColor: colors.accentInk, borderRadius: recording ? 3 : 8 }]}
-      />
-      <Text style={[styles.recordText, { color: colors.accentInk }]}>{label}</Text>
+        style={[
+          styles.recordCircle,
+          { backgroundColor: recording ? colors.danger : colors.accent },
+          recording && { borderColor: colors.dangerSoft },
+          !recording && { borderColor: colors.accentSoft },
+          disabled && styles.disabled,
+        ]}
+      >
+        {busy ? (
+          <ActivityIndicator color={colors.accentInk} size="large" />
+        ) : (
+          <Icon name={recording ? 'stop' : 'mic'} size={36} color={colors.accentInk} strokeWidth={2} />
+        )}
+      </View>
+      <T variant="bodyStrong" style={styles.center}>
+        {label}
+      </T>
     </Pressable>
   );
 }
@@ -103,24 +101,27 @@ export function RecordingTimer({ elapsed, max }: { elapsed: number; max: number 
   const { colors } = useTheme();
   return (
     <View style={styles.timerBox}>
-      <Text
+      <T
+        variant="title"
         accessibilityRole="timer"
         accessibilityLabel={`${da.aiLog.voice.timerLabel}: ${clock(elapsed)}`}
-        style={[styles.timer, { color: colors.ink }]}
+        style={styles.tabular}
         testID="timer"
       >
         {clock(elapsed)}
-        <Text style={[styles.timerMax, { color: colors.inkMuted }]}>{` / ${clock(max)}`}</Text>
-      </Text>
-      <View style={[styles.bar, { backgroundColor: colors.line }]}>
+        <T variant="body" tone="muted">{` / ${clock(max)}`}</T>
+      </T>
+      <View style={[styles.bar, { backgroundColor: colors.surfaceSunken }]}>
         <View
           style={[
             styles.barFill,
-            { backgroundColor: colors.accent, width: `${Math.round((elapsed / max) * 100)}%` },
+            { backgroundColor: colors.danger, width: `${Math.round((elapsed / max) * 100)}%` },
           ]}
         />
       </View>
-      <Text style={{ color: colors.inkMuted }}>{da.aiLog.voice.maxHint(max)}</Text>
+      <T variant="caption" tone="muted">
+        {da.aiLog.voice.maxHint(max)}
+      </T>
     </View>
   );
 }
@@ -130,14 +131,17 @@ export function StepText({ text }: { text: string }) {
   const { colors } = useTheme();
   if (!text) return null;
   return (
-    <Text
-      accessibilityLiveRegion="polite"
-      accessibilityRole="text"
-      style={[styles.step, { color: colors.ink }]}
-      testID="step"
-    >
-      {text}
-    </Text>
+    <View style={styles.step}>
+      <ActivityIndicator color={colors.accent} size="small" />
+      <T
+        variant="smallStrong"
+        accessibilityLiveRegion="polite"
+        accessibilityRole="text"
+        testID="step"
+      >
+        {text}
+      </T>
+    </View>
   );
 }
 
@@ -152,19 +156,14 @@ export function LinkButton({
   disabled?: boolean;
   accessibilityLabel?: string;
 }) {
-  const { colors } = useTheme();
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={accessibilityLabel ?? label}
-      accessibilityState={{ disabled: !!disabled }}
-      disabled={disabled}
+    <Button
+      label={label}
       onPress={onPress}
-      style={[styles.link, disabled && styles.disabled]}
-      hitSlop={4}
-    >
-      <Text style={[styles.linkText, { color: colors.accent }]}>{label}</Text>
-    </Pressable>
+      variant="quiet"
+      {...(disabled ? { disabled } : {})}
+      {...(accessibilityLabel ? { accessibilityLabel } : {})}
+    />
   );
 }
 
@@ -180,18 +179,10 @@ export function Problem({
   actions?: ReactNode;
   testID?: string;
 }) {
-  const { colors } = useTheme();
   return (
-    <View
-      accessibilityRole="alert"
-      accessibilityLiveRegion="polite"
-      style={[styles.problem, { borderColor: colors.danger }]}
-      testID={testID}
-    >
-      {title ? <Text style={[styles.problemTitle, { color: colors.ink }]}>{title}</Text> : null}
-      <Text style={{ color: colors.ink, fontSize: 15, lineHeight: 21 }}>{children}</Text>
-      {actions ? <View style={styles.actions}>{actions}</View> : null}
-    </View>
+    <Alert {...(title ? { title } : {})} actions={actions} testID={testID}>
+      {children}
+    </Alert>
   );
 }
 
@@ -201,39 +192,26 @@ export function OpenSettings() {
 }
 
 const styles = StyleSheet.create({
-  tabs: { flexDirection: 'row', gap: 6 },
-  tab: {
-    flex: 1,
-    minHeight: MIN_TOUCH,
-    borderWidth: 1,
-    borderRadius: RADIUS,
-    paddingHorizontal: 4,
+  center: { textAlign: 'center' },
+  tabular: { fontVariant: ['tabular-nums'] },
+  disabled: { opacity: 0.6 },
+  pressed: { opacity: 0.85, transform: [{ scale: 0.98 }] },
+  record: { alignItems: 'center', gap: SPACE.m, alignSelf: 'center', paddingVertical: SPACE.s },
+  recordCircle: {
+    width: 104,
+    height: 104,
+    borderRadius: 52,
+    borderWidth: 8,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  tabText: { fontSize: 14, fontWeight: '600', textAlign: 'center' },
-  disabled: { opacity: 0.5 },
-  pressed: { opacity: 0.85 },
-  record: {
-    minHeight: 64,
-    borderRadius: RADIUS,
+  timerBox: { alignItems: 'center', gap: SPACE.s },
+  bar: { height: 6, width: '100%', borderRadius: 3, overflow: 'hidden' },
+  barFill: { height: '100%', borderRadius: 3 },
+  step: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 12,
-    paddingHorizontal: 16,
+    gap: SPACE.s,
   },
-  dot: { width: 16, height: 16 },
-  recordText: { fontSize: 18, fontWeight: '700' },
-  timerBox: { alignItems: 'center', gap: 8 },
-  timer: { fontSize: 32, fontWeight: '700', fontVariant: ['tabular-nums'] },
-  timerMax: { fontSize: 16, fontWeight: '400' },
-  bar: { height: 10, width: '100%', borderRadius: 5, overflow: 'hidden' },
-  barFill: { height: '100%', borderRadius: 5 },
-  step: { textAlign: 'center', fontWeight: '600', fontSize: 16 },
-  link: { minHeight: MIN_TOUCH, justifyContent: 'center', alignSelf: 'flex-start' },
-  linkText: { fontSize: 16, fontWeight: '600', textDecorationLine: 'underline' },
-  problem: { borderWidth: 1, borderRadius: RADIUS, padding: 12, gap: 8 },
-  problemTitle: { fontWeight: '700', fontSize: 16 },
-  actions: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 20 },
 });

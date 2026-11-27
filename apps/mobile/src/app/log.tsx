@@ -1,8 +1,9 @@
 import { IsoDate, Meal, type ParseResult, mealForTime } from '@mundfuld/shared';
 import { router, useLocalSearchParams } from 'expo-router';
+import { DIARY_HREF } from '@/lib/routes';
 import { useCallback, useEffect, useState } from 'react';
 import { BackHandler } from 'react-native';
-import { Button, Screen, Title } from '@/components/ui';
+import { Header, Screen } from '@/components/ui';
 import { da } from '@/i18n/da';
 import { localDateString } from '@/lib/format';
 import type { AiLogSource } from '@/lib/review';
@@ -15,7 +16,7 @@ import { VoicePanel } from '@/log/voice-panel';
 /** Back to the diary; also works when /log was opened directly (deep link, tests). */
 function goToDiary() {
   if (router.canGoBack()) router.back();
-  else router.replace('/');
+  else router.replace(DIARY_HREF);
 }
 
 const MODE_FOR_SOURCE: Record<AiLogSource, LogMode> = {
@@ -68,25 +69,22 @@ export default function LogScreen() {
 
   if (review) {
     return (
-      <Screen>
-        <Title>{da.review.title}</Title>
-        <ReviewView
-          result={review.result}
-          logSource={review.source}
-          date={date}
-          meal={meal}
-          onMealChange={setMeal}
-          onRetry={retry}
-          onSaved={goToDiary}
-        />
-      </Screen>
+      <ReviewView
+        header={<Header title={da.review.title} onBack={retry} backLabel={da.common.back} />}
+        result={review.result}
+        logSource={review.source}
+        date={date}
+        meal={meal}
+        onMealChange={setMeal}
+        onRetry={retry}
+        onSaved={goToDiary}
+      />
     );
   }
 
   return (
     <Screen>
-      <Button label={`← ${da.log.back}`} variant="secondary" onPress={() => goToDiary()} />
-      <Title>{da.log.title}</Title>
+      <Header title={da.log.title} onBack={goToDiary} backLabel={da.log.back} />
       <ModeTabs
         value={mode}
         onChange={(m) => {
@@ -97,7 +95,7 @@ export default function LogScreen() {
       />
       {mode === 'voice' ? (
         <VoicePanel
-          meal={meal}
+        meal={meal}
           onParsed={(r) => showResult(r, 'voice')}
           onWriteInstead={(t) => {
             if (t) setText(t);
@@ -110,7 +108,7 @@ export default function LogScreen() {
         <PhotoPanel
           key={mode}
           withVoice={mode === 'photoVoice'}
-          meal={meal}
+        meal={meal}
           onParsed={showResult}
           onBusyChange={setLocked}
         />
@@ -118,7 +116,7 @@ export default function LogScreen() {
         <TextPanel
           text={text}
           onTextChange={setText}
-          meal={meal}
+        meal={meal}
           onParsed={(r) => showResult(r, 'text')}
           onBusyChange={setLocked}
         />

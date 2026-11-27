@@ -7,22 +7,46 @@ import {
 import { router, useFocusEffect } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
 import { useCallback, useState } from 'react';
-import { Modal, Pressable, Alert as RNAlert, StyleSheet, Switch, Text, View } from 'react-native';
-import { Alert, Body, Button, Card, Screen, TextField, Title } from '@/components/ui';
+import Constants from 'expo-constants';
+import {
+  ActivityIndicator,
+  Modal,
+  Platform,
+  Alert as RNAlert,
+  StyleSheet,
+  Switch,
+  View,
+} from 'react-native';
+import {
+  Alert,
+  Button,
+  Card,
+  Header,
+  IconWell,
+  ListGroup,
+  ListRow,
+  Logo,
+  type Option,
+  Screen,
+  Segmented,
+  T,
+  TextField,
+} from '@/components/ui';
 import { da } from '@/i18n/da';
 import { ApiError } from '@/lib/api';
 import { shareExportFile } from '@/lib/export-data';
 import { formatDa, localDateString } from '@/lib/format';
 import { useSession } from '@/lib/session';
-import { RADIUS } from '@/theme/tokens';
+import { RADIUS, SPACE } from '@/theme/tokens';
 import { type ThemePreference, useTheme, useThemePreference } from '@/theme/use-theme';
 
 const t = da.settings;
-const THEMES: { value: ThemePreference; label: string }[] = [
-  { value: 'system', label: da.theme.system },
-  { value: 'light', label: da.theme.light },
-  { value: 'dark', label: da.theme.dark },
+const THEMES: Option<ThemePreference>[] = [
+  { value: 'system', label: da.theme.system, icon: 'monitor' },
+  { value: 'light', label: da.theme.light, icon: 'sun' },
+  { value: 'dark', label: da.theme.dark, icon: 'moon' },
 ];
+const version = Constants.expoConfig?.version ?? null;
 
 function message(err: unknown): string {
   if (err instanceof ApiError) return err.message;
@@ -146,152 +170,140 @@ export default function SettingsScreen() {
   }
 
   return (
-    <Screen>
-      <View style={styles.header}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={t.back.replace('← ', '')}
-          onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))}
-          style={styles.link}
-        >
-          <Text style={{ color: colors.accent, fontSize: 16 }}>{t.back}</Text>
-        </Pressable>
-        <Title>{t.title}</Title>
-      </View>
+    <Screen inTabs gap={SPACE.xxl}>
+      <Header title={t.title} />
 
       {status ? (
-        <Text accessibilityLiveRegion="polite" style={{ color: colors.inkMuted }} testID="status">
+        <Alert tone="success" testID="status">
           {status}
-        </Text>
+        </Alert>
       ) : null}
       {error ? <Alert>{error}</Alert> : null}
 
-      <Card>
-        <Heading>{t.goalsTitle}</Heading>
-        <Body muted>{goalsParts.length ? goalsParts.join(' · ') : t.goalsNone}</Body>
-        <Button label={t.goalsEdit} variant="secondary" onPress={() => router.push('/goals')} />
-      </Card>
-
-      <Card>
-        <Heading>{t.voiceTitle}</Heading>
-        <View style={styles.switchRow}>
-          <Text style={[styles.bold, { color: colors.ink, flex: 1 }]}>{t.autoSend}</Text>
-          <Switch
-            accessibilityLabel={t.autoSend}
-            accessibilityHint={t.autoSendHint}
-            value={autoSend}
-            disabled={savingAutoSend || profile === null}
-            onValueChange={(v) => void toggleAutoSend(v)}
-            trackColor={{ true: colors.accent, false: colors.line }}
-            testID="auto-send"
-          />
-        </View>
-        <Body muted>{t.autoSendHint}</Body>
-      </Card>
-
-      <Card>
-        <Heading>{t.themeTitle}</Heading>
-        <View
-          style={styles.segments}
-          accessibilityRole="radiogroup"
-          accessibilityLabel={da.theme.label}
-        >
-          {THEMES.map((th) => {
-            const selected = th.value === preference;
-            return (
-              <Pressable
-                key={th.value}
-                accessibilityRole="radio"
-                accessibilityState={{ selected, checked: selected }}
-                accessibilityLabel={th.label}
-                onPress={() => setPreference(th.value)}
-                style={[
-                  styles.segment,
-                  {
-                    borderColor: selected ? colors.accent : colors.line,
-                    backgroundColor: selected ? colors.accent : colors.surfaceRaised,
-                  },
-                ]}
-              >
-                <Text
-                  style={{ color: selected ? colors.accentInk : colors.ink, fontWeight: '600' }}
-                >
-                  {th.label}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </View>
-      </Card>
-
-      <Card>
-        <Heading>{t.dataTitle}</Heading>
-        <Button
-          label={exporting ? t.exporting : t.export}
-          variant="secondary"
-          busy={exporting}
-          onPress={() => void exportData()}
+      <ListGroup title={t.goalsTitle}>
+        <ListRow
+          icon="target"
+          label={t.goalsRow}
+          sublabel={goalsParts.length ? goalsParts.join(' · ') : t.goalsNone}
+          accessibilityLabel={t.goalsEdit}
+          onPress={() => router.push('/goals')}
         />
-        <Body muted>{t.exportHint}</Body>
-        <Button label={t.deleteAccount} variant="secondary" onPress={openDelete} />
-        <Body muted>{t.deleteHint}</Body>
-        <Button label={t.logout} variant="secondary" onPress={() => void signOut()} />
-      </Card>
+      </ListGroup>
 
-      <Card>
-        <Heading>{t.sourcesTitle}</Heading>
-        <Text style={{ color: colors.ink, fontSize: 14 }} testID="fcdb-attribution">
-          {`${t.fcdbCitation} `}
-          <Text
-            accessibilityRole="link"
-            style={{ color: colors.accent }}
-            onPress={() => open(t.fcdbDoi)}
-          >
-            {t.fcdbDoi}
-          </Text>
-          {` – ${t.licensedUnder} `}
-          <Text
-            accessibilityRole="link"
-            style={{ color: colors.accent }}
-            onPress={() => open(t.fcdbLicenseUrl)}
-          >
-            {t.fcdbLicense}
-          </Text>
-          .
-        </Text>
-        <Text style={{ color: colors.ink, fontSize: 14 }} testID="off-attribution">
-          <Text
-            accessibilityRole="link"
-            style={{ color: colors.accent }}
-            onPress={() => open(t.offUrl)}
-          >
-            {t.offText}
-          </Text>
-          {' ('}
-          <Text
-            accessibilityRole="link"
-            style={{ color: colors.accent }}
-            onPress={() => open(t.offLicenseUrl)}
-          >
-            {t.offLicense}
-          </Text>
-          )
-        </Text>
-        {sources.map((s) => (
-          <Text key={s.name} style={{ color: colors.inkMuted, fontSize: 14 }}>
-            {t.datasetVersion(
-              s.name === 'fcdb' ? 'FCDB' : s.name === 'off' ? 'Open Food Facts' : s.name,
-              s.version,
-            )}
-          </Text>
-        ))}
-      </Card>
+      <ListGroup title={t.voiceTitle} footer={t.autoSendHint}>
+        <ListRow
+          icon="mic"
+          label={t.autoSend}
+          right={
+            <Switch
+              accessibilityLabel={t.autoSend}
+              accessibilityHint={t.autoSendHint}
+              value={autoSend}
+              disabled={savingAutoSend || profile === null}
+              onValueChange={(v) => void toggleAutoSend(v)}
+              trackColor={{ true: colors.accent, false: colors.surfaceSunken }}
+              thumbColor={Platform.OS === 'android' ? colors.surfaceRaised : undefined}
+              ios_backgroundColor={colors.surfaceSunken}
+              testID="auto-send"
+            />
+          }
+        />
+      </ListGroup>
+
+      <View style={styles.group}>
+        <T variant="smallStrong" tone="muted" accessibilityRole="header" style={styles.groupTitle}>
+          {t.themeTitle}
+        </T>
+        <Segmented options={THEMES} value={preference} onChange={setPreference} label={da.theme.label} />
+      </View>
+
+      <ListGroup title={t.dataTitle}>
+        <ListRow
+          icon="download"
+          label={exporting ? t.exporting : t.export}
+          sublabel={t.exportHint}
+          disabled={exporting}
+          onPress={() => void exportData()}
+          right={exporting ? <ActivityIndicator color={colors.accent} /> : undefined}
+        />
+      </ListGroup>
+
+      <ListGroup title={t.aboutTitle}>
+        <ListRow
+          icon="shield"
+          label={t.privacy}
+          accessibilityRole="link"
+          external
+          onPress={() => open(t.privacyUrl)}
+        />
+        <ListRow icon="info" label={t.disclaimerTitle} sublabel={t.disclaimerText} />
+      </ListGroup>
+
+      <View style={styles.group}>
+        <T variant="smallStrong" tone="muted" accessibilityRole="header" style={styles.groupTitle}>
+          {t.sourcesTitle}
+        </T>
+        <Card gap={SPACE.s}>
+          <T variant="caption" testID="fcdb-attribution">
+            {`${t.fcdbCitation} `}
+            <T variant="caption" tone="accent" accessibilityRole="link" onPress={() => open(t.fcdbDoi)}>
+              {t.fcdbDoi}
+            </T>
+            {` – ${t.licensedUnder} `}
+            <T
+              variant="caption"
+              tone="accent"
+              accessibilityRole="link"
+              onPress={() => open(t.fcdbLicenseUrl)}
+            >
+              {t.fcdbLicense}
+            </T>
+            .
+          </T>
+          <T variant="caption" testID="off-attribution">
+            <T variant="caption" tone="accent" accessibilityRole="link" onPress={() => open(t.offUrl)}>
+              {t.offText}
+            </T>
+            {' ('}
+            <T
+              variant="caption"
+              tone="accent"
+              accessibilityRole="link"
+              onPress={() => open(t.offLicenseUrl)}
+            >
+              {t.offLicense}
+            </T>
+            )
+          </T>
+          {sources.map((s) => (
+            <T key={s.name} variant="caption" tone="muted">
+              {t.datasetVersion(
+                s.name === 'fcdb' ? 'FCDB' : s.name === 'off' ? 'Open Food Facts' : s.name,
+                s.version,
+              )}
+            </T>
+          ))}
+        </Card>
+      </View>
+
+      <ListGroup title={t.accountTitle}>
+        <ListRow icon="logOut" label={t.logout} onPress={() => void signOut()} />
+        <ListRow
+          icon="trash"
+          label={t.deleteAccount}
+          sublabel={t.deleteHint}
+          destructive
+          onPress={openDelete}
+        />
+      </ListGroup>
 
       <View style={styles.footer}>
-        <Body muted>{t.disclaimer}</Body>
-        <Pressable accessibilityRole="link" onPress={() => open(t.privacyUrl)} style={styles.link}>
-          <Text style={{ color: colors.accent, fontSize: 16 }}>{t.privacy}</Text>
-        </Pressable>
+        <Logo width={120} />
+        {version ? (
+          <T variant="caption" tone="muted">
+            {t.version(version)}
+          </T>
+        ) : null}
       </View>
 
       <Modal
@@ -307,8 +319,11 @@ export default function SettingsScreen() {
             style={[styles.dialog, { backgroundColor: colors.surfaceRaised }]}
             accessibilityViewIsModal
           >
-            <Title>{t.deleteDialogTitle}</Title>
-            <Body>{t.deleteDialogText}</Body>
+            <IconWell icon="trash" size={48} tone="danger" />
+            <T variant="heading" accessibilityRole="header">
+              {t.deleteDialogTitle}
+            </T>
+            <T variant="small">{t.deleteDialogText}</T>
             {deleteError ? <Alert>{deleteError}</Alert> : null}
             <TextField
               label={t.deleteTypeLabel}
@@ -320,6 +335,8 @@ export default function SettingsScreen() {
             />
             <Button
               label={deleting ? t.deleting : t.deleteConfirm}
+              icon="trash"
+              variant="danger"
               disabled={!canDelete}
               busy={deleting}
               onPress={() => void deleteAccount()}
@@ -337,41 +354,20 @@ export default function SettingsScreen() {
   );
 }
 
-function Heading({ children }: { children: string }) {
-  const { colors } = useTheme();
-  return (
-    <Text accessibilityRole="header" style={[styles.h2, { color: colors.ink }]}>
-      {children}
-    </Text>
-  );
-}
-
 const styles = StyleSheet.create({
-  header: { gap: 4 },
-  link: { minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start' },
-  h2: { fontSize: 17, fontWeight: '700' },
-  bold: { fontSize: 16, fontWeight: '600' },
-  switchRow: { flexDirection: 'row', alignItems: 'center', minHeight: 44, gap: 12 },
-  segments: { flexDirection: 'row', gap: 8 },
-  segment: {
-    flex: 1,
-    minHeight: 44,
-    borderWidth: 1,
-    borderRadius: RADIUS,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  footer: { gap: 8, paddingBottom: 16 },
+  group: { gap: SPACE.s },
+  groupTitle: { paddingHorizontal: SPACE.xs },
+  footer: { alignItems: 'center', gap: SPACE.xs, paddingTop: SPACE.s },
   backdrop: {
     flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.4)',
+    backgroundColor: 'rgba(8, 14, 12, 0.5)',
     justifyContent: 'center',
-    padding: 20,
+    padding: SPACE.xl,
   },
   dialog: {
-    borderRadius: 16,
-    padding: 20,
-    gap: 16,
+    borderRadius: RADIUS.card,
+    padding: SPACE.xl,
+    gap: SPACE.l,
     maxWidth: 440,
     width: '100%',
     alignSelf: 'center',

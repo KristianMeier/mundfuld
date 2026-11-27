@@ -1,15 +1,14 @@
-import { Link } from 'expo-router';
+import { router } from 'expo-router';
 import { useState } from 'react';
-import { StyleSheet, Text } from 'react-native';
-import { Alert, Body, Button, Logo, Screen, TextField, Title } from '@/components/ui';
+import { StyleSheet, View } from 'react-native';
+import { Alert, BrandMark, Button, Card, Screen, T, TextField } from '@/components/ui';
 import { da } from '@/i18n/da';
 import { looksLikeEmail } from '@/lib/auth-errors';
 import { useSession } from '@/lib/session';
-import { useTheme } from '@/theme/use-theme';
+import { SPACE } from '@/theme/tokens';
 
 export default function LoginScreen() {
   const { signIn } = useSession();
-  const { colors } = useTheme();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -30,37 +29,53 @@ export default function LoginScreen() {
   }
 
   return (
-    <Screen>
-      <Logo />
-      <Title>{da.auth.loginTitle}</Title>
-      <Body muted>{da.tagline}</Body>
-      <TextField
-        label={da.auth.email}
-        value={email}
-        onChangeText={setEmail}
-        autoCapitalize="none"
-        autoComplete="email"
-        keyboardType="email-address"
-        textContentType="username"
+    <Screen gap={SPACE.xl}>
+      <View style={styles.brand}>
+        <BrandMark size={72} />
+        <T variant="title" style={styles.center}>
+          {da.appName}
+        </T>
+        <T tone="muted" style={styles.center}>
+          {da.tagline}
+        </T>
+      </View>
+      <Card gap={SPACE.l}>
+        <T variant="heading" accessibilityRole="header">
+          {da.auth.loginTitle}
+        </T>
+        <TextField
+          label={da.auth.email}
+          value={email}
+          onChangeText={setEmail}
+          autoCapitalize="none"
+          autoComplete="email"
+          keyboardType="email-address"
+          textContentType="username"
+        />
+        <TextField
+          label={da.auth.password}
+          value={password}
+          onChangeText={setPassword}
+          secureTextEntry
+          autoComplete="current-password"
+          textContentType="password"
+          onSubmitEditing={submit}
+        />
+        {error ? <Alert>{error}</Alert> : null}
+        <Button label={da.auth.loginButton} onPress={submit} busy={busy} />
+      </Card>
+      <Button
+        label={da.auth.toSignup}
+        variant="quiet"
+        align="center"
+        accessibilityRole="link"
+        onPress={() => router.replace('/signup')}
       />
-      <TextField
-        label={da.auth.password}
-        value={password}
-        onChangeText={setPassword}
-        secureTextEntry
-        autoComplete="current-password"
-        textContentType="password"
-        onSubmitEditing={submit}
-      />
-      {error ? <Alert>{error}</Alert> : null}
-      <Button label={da.auth.loginButton} onPress={submit} busy={busy} />
-      <Link href="/signup" replace>
-        <Text style={[styles.link, { color: colors.accent }]}>{da.auth.toSignup}</Text>
-      </Link>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  link: { fontSize: 16, fontWeight: '600', paddingVertical: 12 },
+  brand: { alignItems: 'center', gap: SPACE.s, paddingTop: SPACE.xxxl, paddingBottom: SPACE.s },
+  center: { textAlign: 'center' },
 });

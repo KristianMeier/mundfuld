@@ -1,5 +1,5 @@
 import { fireEvent, renderRouter, screen, waitFor, within } from 'expo-router/testing-library';
-import DiaryScreen from '@/app/index';
+import DiaryScreen from '@/app/(tabs)/index';
 import { da } from '@/i18n/da';
 import { addDays } from '@/lib/dates';
 import { localDateString } from '@/lib/format';
@@ -51,7 +51,8 @@ describe('diary screen', () => {
     await renderDiary(routes());
     expect(await screen.findByText('Rugbrød, fuldkorn')).toBeTruthy();
     expect(screen.getByTestId('day-title')).toHaveTextContent(da.diary.today);
-    expect(screen.getByTestId('kcal-total')).toHaveTextContent(`1.811 ${da.diary.left}`);
+    expect(screen.getByTestId('kcal-total')).toHaveTextContent('1.811');
+    expect(screen.getByText(da.diary.left)).toBeTruthy();
     expect(screen.getByText('2 skiver · 90 g')).toBeTruthy();
     expect(screen.getByText('5,4 / 90 g')).toBeTruthy();
   });
@@ -175,11 +176,10 @@ describe('diary screen', () => {
     expect(screen).toHaveSearchParams({ dato: today, maaltid: 'dinner' });
   });
 
-  it('shows the header links', async () => {
+  it('shows the quick actions and the goals button on the plate', async () => {
     await renderDiary(routes());
-    const header = await screen.findByRole('button', { name: t.history });
-    expect(header).toBeTruthy();
-    expect(screen.getByRole('button', { name: t.settings })).toBeTruthy();
+    await screen.findByText('Rugbrød, fuldkorn');
+    expect(screen.getByRole('button', { name: t.goalsLabel })).toBeTruthy();
     expect(screen.getByRole('button', { name: t.barcodeLabel })).toBeTruthy();
     expect(screen.getByRole('button', { name: t.searchLabel })).toBeTruthy();
     expect(

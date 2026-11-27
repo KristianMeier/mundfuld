@@ -1,7 +1,6 @@
 import {
   type BarcodeProduct,
   IsoDate,
-  MEAL_ORDER,
   type Meal,
   Meal as MealSchema,
   type Per100g,
@@ -10,24 +9,29 @@ import {
 } from '@mundfuld/shared';
 import { type BarcodeScanningResult, CameraView, useCameraPermissions } from 'expo-camera';
 import { router, useLocalSearchParams } from 'expo-router';
+import { DIARY_HREF } from '@/lib/routes';
 import * as WebBrowser from 'expo-web-browser';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import {
-  ActivityIndicator,
-  BackHandler,
-  Linking,
-  Pressable,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
+import { BackHandler, Linking, StyleSheet, View } from 'react-native';
 import { type BarcodeAmount, BarcodeAmountInput } from '@/components/barcode-amount';
-import { Alert, Body, Button, Card, Screen, TextField, Title } from '@/components/ui';
+import { MealChips } from '@/components/meal-chips';
+import {
+  Alert,
+  Button,
+  Card,
+  Header,
+  IconWell,
+  Loading,
+  Screen,
+  T,
+  TextField,
+} from '@/components/ui';
 import { da } from '@/i18n/da';
 import { ApiError } from '@/lib/api';
 import { formatDa, localDateString } from '@/lib/format';
 import { useSession } from '@/lib/session';
-import { RADIUS } from '@/theme/tokens';
+import { RADIUS, SPACE } from '@/theme/tokens';
+import { font } from '@/theme/type';
 import { useTheme } from '@/theme/use-theme';
 
 type Step = 'scan' | 'loading' | 'result' | 'notFound';
@@ -165,7 +169,7 @@ export default function BarcodeScreen() {
 
   function leave() {
     if (router.canGoBack()) router.back();
-    else router.replace('/');
+    else router.replace(DIARY_HREF);
   }
 
   async function save(p: BarcodeProduct) {
@@ -193,28 +197,16 @@ export default function BarcodeScreen() {
   const back = view === 'scan' ? leave : scanAgain;
 
   return (
-    <Screen>
-      <View style={styles.header}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={da.barcode.back}
-          onPress={back}
-          style={styles.backButton}
-        >
-          <Text style={{ color: colors.accent, fontSize: 16 }}>{`← ${da.barcode.back}`}</Text>
-        </Pressable>
-        <Title>{da.barcode.title}</Title>
-      </View>
+    <Screen gap={SPACE.xl}>
+      <Header title={da.barcode.title} onBack={back} backLabel={da.barcode.back} />
 
       {error ? <Alert>{error}</Alert> : null}
 
       {view === 'scan' ? (
         <>
-          <Card>
-            <Body>{da.barcode.intro}</Body>
-            <Body muted>{da.barcode.cameraExplain}</Body>
+          <Card gap={SPACE.l} style={scanning ? undefined : styles.hero}>
             {scanning ? (
-              <View style={styles.cameraBox}>
+              <View style={[styles.cameraBox, { backgroundColor: '#000' }]}>
                 <CameraView
                   style={StyleSheet.absoluteFill}
                   facing="back"
@@ -223,38 +215,61 @@ export default function BarcodeScreen() {
                   accessibilityLabel={da.barcode.cameraLabel}
                   testID="barcode-camera"
                 />
+                <View style={styles.frame} pointerEvents="none">
+                  <View style={[styles.frameBox, { borderColor: colors.plateRing }]} />
+                </View>
               </View>
-            ) : null}
+            ) : (
+              <>
+                <IconWell icon="barcode" size={56} />
+                <T style={styles.center}>{da.barcode.intro}</T>
+              </>
+            )}
             {requesting || scanning ? (
-              <Text style={{ color: colors.inkMuted }} accessibilityLiveRegion="polite">
+              <T
+                variant="small"
+                tone="muted"
+                style={styles.center}
+                accessibilityLiveRegion="polite"
+              >
                 {requesting ? da.barcode.askingCamera : da.barcode.scanning}
-              </Text>
+              </T>
             ) : null}
             <Button
               label={scanning ? da.barcode.stop : da.barcode.start}
+              icon={scanning ? 'stop' : 'camera'}
+              variant={scanning ? 'secondary' : 'primary'}
+              style={styles.full}
               onPress={() => void toggleCamera()}
               busy={requesting}
             />
-            {denied ? (
-              <View
-                accessibilityRole="alert"
-                style={[styles.problem, { borderColor: colors.danger }]}
-                testID="camera-denied"
-              >
-                <Text style={[styles.bold, { color: colors.ink }]}>{da.barcode.deniedTitle}</Text>
-                <Body>{da.barcode.denied}</Body>
-                <Body>{da.barcode.deniedSettings}</Body>
-                <Button
-                  label={da.barcode.openSettings}
-                  variant="secondary"
-                  onPress={() => void Linking.openSettings()}
-                />
-                <Body>{da.barcode.deniedManual}</Body>
-              </View>
+            {!scanning ? (
+              <T variant="caption" tone="muted" style={styles.center}>
+                {da.barcode.cameraExplain}
+              </T>
             ) : null}
           </Card>
 
-          <Card>
+          {denied ? (
+            <Alert
+              title={da.barcode.deniedTitle}
+              testID="camera-denied"
+              actions={
+                <Button
+                  label={da.barcode.openSettings}
+                  icon="settings"
+                  variant="quiet"
+                  onPress={() => void Linking.openSettings()}
+                />
+              }
+            >
+              <T variant="small">{da.barcode.denied}</T>
+              <T variant="small">{da.barcode.deniedSettings}</T>
+              <T variant="small">{da.barcode.deniedManual}</T>
+            </Alert>
+          ) : null}
+
+          <Card gap={SPACE.m}>
             <TextField
               label={da.barcode.manualLabel}
               placeholder={da.barcode.manualPlaceholder}
@@ -267,186 +282,197 @@ export default function BarcodeScreen() {
               onSubmitEditing={submitManual}
               error={manualInvalid ? da.barcode.invalid : null}
             />
-            <Button label={da.barcode.manualSubmit} variant="secondary" onPress={submitManual} />
+            <Button
+              label={da.barcode.manualSubmit}
+              icon="search"
+              variant="secondary"
+              onPress={submitManual}
+            />
           </Card>
         </>
       ) : null}
 
       {view === 'loading' ? (
-        <Card>
-          <ActivityIndicator color={colors.accent} />
-          <Body muted>{da.barcode.lookingUp}</Body>
+        <Card style={styles.hero}>
+          <Loading label={da.barcode.lookingUp} />
+          <T tone="muted" style={styles.center}>
+            {da.barcode.lookingUp}
+          </T>
         </Card>
       ) : null}
 
       {view === 'notFound' ? (
-        <Card>
+        <Card style={styles.hero} gap={SPACE.m}>
+          <IconWell icon="search" size={56} tone="muted" />
           <View accessibilityRole="alert" testID="barcode-not-found">
-            <Text style={[styles.h2, { color: colors.ink }]}>{da.barcode.notFoundTitle}</Text>
+            <T variant="heading" style={styles.center}>
+              {da.barcode.notFoundTitle}
+            </T>
           </View>
-          <Body muted>{da.barcode.notFound}</Body>
-          {code ? <Body muted>{code}</Body> : null}
-          <Button label={da.barcode.searchManually} variant="secondary" onPress={searchManually} />
-          <Button label={da.barcode.scanAgain} variant="secondary" onPress={scanAgain} />
+          <T variant="small" tone="muted" style={styles.center}>
+            {da.barcode.notFound}
+          </T>
+          {code ? (
+            <T variant="caption" tone="muted" style={styles.code}>
+              {code}
+            </T>
+          ) : null}
+          <Button
+            label={da.barcode.searchManually}
+            icon="search"
+            style={styles.full}
+            onPress={searchManually}
+          />
+          <Button
+            label={da.barcode.scanAgain}
+            icon="barcode"
+            variant="secondary"
+            style={styles.full}
+            onPress={scanAgain}
+          />
         </Card>
       ) : null}
 
       {view === 'result' && product ? (
-        <Card>
-          <View style={[styles.badge, { borderColor: colors.line }]}>
-            <Text style={{ color: colors.ink, fontSize: 12, fontWeight: '600' }}>
-              {da.barcode.source}
-            </Text>
-          </View>
-          <Text accessibilityRole="header" style={[styles.h2, { color: colors.ink }]}>
-            {product.food.name}
-          </Text>
-          {product.food.brand || product.quantity ? (
-            <Body muted>
-              {[product.food.brand, product.quantity].filter((x) => !!x).join(' · ')}
-            </Body>
-          ) : null}
+        <>
+          <Card gap={SPACE.m}>
+            <View style={[styles.badge, { backgroundColor: colors.accentSoft }]}>
+              <T variant="caption" tone="accent" style={styles.bold}>
+                {da.barcode.source}
+              </T>
+            </View>
+            <View>
+              <T variant="heading" accessibilityRole="header">
+                {product.food.name}
+              </T>
+              {product.food.brand || product.quantity ? (
+                <T variant="small" tone="muted">
+                  {[product.food.brand, product.quantity].filter((x) => !!x).join(' · ')}
+                </T>
+              ) : null}
+            </View>
 
-          <Text style={[styles.bold, { color: colors.ink }]}>{da.barcode.per100}</Text>
-          {NUTRIENTS.map((n) => {
-            const v = product.food.per100g[n.key];
-            return (
-              <View key={n.key} style={[styles.nutrient, { borderTopColor: colors.line }]}>
-                <Text style={{ color: colors.ink, paddingLeft: n.key === 'sugar' ? 16 : 0 }}>
-                  {da.barcode.nutrients[n.key]}
-                </Text>
-                <Text style={{ color: colors.ink }} testID={`n-${n.key}`}>
-                  {v === null ? da.barcode.missing : `${formatDa(v)} ${n.unit}`}
-                </Text>
+            <View style={[styles.table, { borderColor: colors.line }]}>
+              <View style={[styles.nutrient, { backgroundColor: colors.surfaceSunken }]}>
+                <T variant="caption" tone="muted">
+                  {da.barcode.per100}
+                </T>
               </View>
-            );
-          })}
+              {NUTRIENTS.map((n) => {
+                const v = product.food.per100g[n.key];
+                return (
+                  <View
+                    key={n.key}
+                    style={[styles.nutrient, styles.nutrientBorder, { borderTopColor: colors.line }]}
+                  >
+                    <T
+                      variant="small"
+                      tone={n.key === 'sugar' ? 'muted' : 'ink'}
+                      style={n.key === 'sugar' ? styles.indent : undefined}
+                    >
+                      {da.barcode.nutrients[n.key]}
+                    </T>
+                    <T variant="smallStrong" style={styles.tabular} testID={`n-${n.key}`}>
+                      {v === null ? da.barcode.missing : `${formatDa(v)} ${n.unit}`}
+                    </T>
+                  </View>
+                );
+              })}
+            </View>
 
-          <Text style={{ color: colors.inkMuted, fontSize: 12 }}>
-            {`${da.barcode.attribution} (`}
-            <Text
-              style={{ color: colors.accent }}
-              accessibilityRole="link"
-              onPress={() => void WebBrowser.openBrowserAsync(da.barcode.licenseUrl)}
-            >
-              {da.barcode.license}
-            </Text>
-            {') · '}
-            <Text
-              style={{ color: colors.accent }}
-              accessibilityRole="link"
-              onPress={() =>
-                void WebBrowser.openBrowserAsync(da.barcode.productUrl(product.barcode))
-              }
-            >
-              {product.barcode}
-            </Text>
-            {` · ${da.barcode.checkData}`}
-          </Text>
+            <T variant="caption" tone="muted">
+              {`${da.barcode.attribution} (`}
+              <T
+                variant="caption"
+                tone="accent"
+                accessibilityRole="link"
+                onPress={() => void WebBrowser.openBrowserAsync(da.barcode.licenseUrl)}
+              >
+                {da.barcode.license}
+              </T>
+              {') · '}
+              <T
+                variant="caption"
+                tone="accent"
+                accessibilityRole="link"
+                onPress={() =>
+                  void WebBrowser.openBrowserAsync(da.barcode.productUrl(product.barcode))
+                }
+              >
+                {product.barcode}
+              </T>
+              {` · ${da.barcode.checkData}`}
+            </T>
+          </Card>
 
           {!product.complete ? (
-            <View
-              accessibilityRole="alert"
-              style={[styles.problem, { borderColor: colors.danger }]}
+            <Alert
+              title={da.barcode.incomplete}
               testID="barcode-incomplete"
+              actions={
+                <Button
+                  label={da.barcode.searchManually}
+                  icon="search"
+                  variant="quiet"
+                  onPress={searchManually}
+                />
+              }
             >
-              <Text style={[styles.bold, { color: colors.ink }]}>{da.barcode.incomplete}</Text>
-              <Body>{da.barcode.incompleteHint}</Body>
-              <Button
-                label={da.barcode.searchManually}
-                variant="secondary"
-                onPress={searchManually}
-              />
-            </View>
+              {da.barcode.incompleteHint}
+            </Alert>
           ) : (
-            <>
+            <Card gap={SPACE.l}>
               <BarcodeAmountInput
                 per100g={product.food.per100g}
                 portionUnits={product.food.portionUnits}
                 initialUnit="portion"
                 onChange={setAmount}
               />
-              <Text style={[styles.bold, { color: colors.ink }]}>{da.barcode.meal}</Text>
-              <View
-                style={styles.chips}
-                accessibilityRole="radiogroup"
-                accessibilityLabel={da.barcode.meal}
-              >
-                {MEAL_ORDER.map((m) => {
-                  const selected = m === meal;
-                  return (
-                    <Pressable
-                      key={m}
-                      accessibilityRole="radio"
-                      accessibilityState={{ selected, checked: selected }}
-                      accessibilityLabel={da.diary.meals[m]}
-                      onPress={() => setMeal(m)}
-                      style={[
-                        styles.chip,
-                        {
-                          borderColor: selected ? colors.accent : colors.line,
-                          backgroundColor: selected ? colors.accent : colors.surfaceRaised,
-                        },
-                      ]}
-                    >
-                      <Text
-                        style={{
-                          color: selected ? colors.accentInk : colors.ink,
-                          fontWeight: '600',
-                        }}
-                      >
-                        {da.diary.meals[m]}
-                      </Text>
-                    </Pressable>
-                  );
-                })}
-              </View>
+              <MealChips value={meal} onChange={setMeal} label={da.barcode.meal} />
               <Button
                 label={busy ? da.common.loading : da.barcode.save}
+                icon="check"
                 onPress={() => void save(product)}
                 disabled={!amount}
                 busy={busy}
               />
-            </>
+            </Card>
           )}
-        </Card>
+        </>
       ) : null}
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  header: { gap: 4 },
-  backButton: { minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start' },
+  center: { textAlign: 'center' },
+  bold: font(700),
+  tabular: { fontVariant: ['tabular-nums'] },
+  full: { alignSelf: 'stretch' },
+  hero: { alignItems: 'center', paddingVertical: SPACE.xxl },
+  code: { fontVariant: ['tabular-nums'], letterSpacing: 1 },
   cameraBox: {
     width: '100%',
     aspectRatio: 4 / 3,
-    borderRadius: RADIUS,
+    borderRadius: RADIUS.control,
     overflow: 'hidden',
-    backgroundColor: '#000',
   },
-  problem: { borderWidth: 1, borderRadius: RADIUS, padding: 12, gap: 8 },
-  bold: { fontSize: 15, fontWeight: '700' },
-  h2: { fontSize: 20, fontWeight: '700' },
+  frame: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center' },
+  frameBox: { width: '72%', height: '42%', borderWidth: 3, borderRadius: RADIUS.control },
   badge: {
     alignSelf: 'flex-start',
-    borderWidth: 1,
-    borderRadius: 999,
-    paddingHorizontal: 8,
-    paddingVertical: 2,
+    borderRadius: RADIUS.pill,
+    paddingHorizontal: 10,
+    paddingVertical: 3,
   },
+  table: { borderWidth: 1, borderRadius: RADIUS.control, overflow: 'hidden' },
   nutrient: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    borderTopWidth: StyleSheet.hairlineWidth,
-    paddingVertical: 4,
+    alignItems: 'center',
+    paddingHorizontal: SPACE.m,
+    paddingVertical: SPACE.s,
   },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  chip: {
-    minHeight: 44,
-    borderWidth: 1,
-    borderRadius: 999,
-    paddingHorizontal: 14,
-    justifyContent: 'center',
-  },
+  nutrientBorder: { borderTopWidth: StyleSheet.hairlineWidth },
+  indent: { paddingLeft: SPACE.l },
 });

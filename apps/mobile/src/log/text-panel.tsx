@@ -1,11 +1,11 @@
 import { type Meal, PARSE_TEXT_MAX, type ParseResult } from '@mundfuld/shared';
 import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { Alert, Body, Button, TextField } from '@/components/ui';
+import { Alert, Button, TextField } from '@/components/ui';
 import { da } from '@/i18n/da';
 import { localTimeString } from '@/lib/format';
 import { useSession } from '@/lib/session';
-import { errorInfo } from './parts';
+import { StepText, errorInfo } from './parts';
 
 type Props = {
   text: string;
@@ -59,17 +59,15 @@ export function TextPanel({ text, onTextChange, meal, onParsed, onBusyChange }: 
         onChangeText={onTextChange}
         multiline
         maxLength={PARSE_TEXT_MAX}
-        style={styles.textarea}
         testID="log-text"
       />
-      {busy ? <Body muted>{da.log.working}</Body> : null}
+      {busy ? <StepText text={da.log.working} /> : null}
       {error ? <Alert>{error}</Alert> : null}
-      <Button label={da.log.submit} onPress={() => void find()} busy={busy} />
+      <Button label={da.log.submit} icon="sparkles" onPress={() => void find()} busy={busy} />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   panel: { gap: 16 },
-  textarea: { minHeight: 120, paddingTop: 12, textAlignVertical: 'top' },
 });

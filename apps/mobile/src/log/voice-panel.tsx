@@ -1,7 +1,7 @@
 import { type Meal, PARSE_TEXT_MAX, type ParseResult } from '@mundfuld/shared';
 import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { Body, Button, TextField } from '@/components/ui';
+import { Button, Card, T, TextField } from '@/components/ui';
 import { da } from '@/i18n/da';
 import { localTimeString } from '@/lib/format';
 import { useSession } from '@/lib/session';
@@ -239,12 +239,9 @@ export function VoicePanel({ meal, onParsed, onWriteInstead, onBusyChange }: Pro
   return (
     <View style={styles.panel}>
       {transcript === null ? (
-        <>
+        <Card gap={16} style={styles.hero}>
           {recorder.state === 'idle' && busy === null ? (
-            <>
-              <Body>{da.aiLog.voice.intro}</Body>
-              <Body muted>{da.aiLog.voice.micExplain}</Body>
-            </>
+            <T style={styles.center}>{da.aiLog.voice.intro}</T>
           ) : null}
           <RecordButton
             recording={recording}
@@ -258,7 +255,12 @@ export function VoicePanel({ meal, onParsed, onWriteInstead, onBusyChange }: Pro
           {recording ? (
             <RecordingTimer elapsed={recorder.elapsed} max={recorder.maxSeconds} />
           ) : null}
-        </>
+          {recorder.state === 'idle' && busy === null ? (
+            <T variant="caption" tone="muted" style={styles.center}>
+              {da.aiLog.voice.micExplain}
+            </T>
+          ) : null}
+        </Card>
       ) : (
         <>
           <TextField
@@ -270,16 +272,17 @@ export function VoicePanel({ meal, onParsed, onWriteInstead, onBusyChange }: Pro
             multiline
             maxLength={PARSE_TEXT_MAX + 200}
             editable={busy === null}
-            style={styles.textarea}
             testID="voice-transcript"
           />
           <Button
             label={busy === 'parsing' ? da.common.loading : da.aiLog.voice.find}
+            icon="sparkles"
             onPress={() => void submitTranscript()}
             busy={busy !== null}
           />
           <Button
             label={da.aiLog.voice.recordAgain}
+            icon="mic"
             variant="secondary"
             onPress={recordAgain}
             disabled={busy !== null}
@@ -337,5 +340,6 @@ export function VoicePanel({ meal, onParsed, onWriteInstead, onBusyChange }: Pro
 
 const styles = StyleSheet.create({
   panel: { gap: 16 },
-  textarea: { minHeight: 120, paddingTop: 12, textAlignVertical: 'top' },
+  hero: { alignItems: 'center', paddingVertical: 24 },
+  center: { textAlign: 'center' },
 });

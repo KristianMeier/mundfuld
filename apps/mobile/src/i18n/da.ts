@@ -7,9 +7,12 @@
 export const da = {
   appName: 'Mundfuld.app',
   tagline: 'Log din mad med billede, tale eller tekst.',
+  tabs: { diary: 'Dagbog', log: 'Log mad', history: 'Historik', settings: 'Indstillinger' },
   common: {
     loading: 'Et øjeblik…',
     retry: 'Prøv igen',
+    close: 'Luk',
+    back: 'Tilbage',
     genericError: 'Noget gik galt. Prøv igen om lidt.',
     networkError: 'Vi kunne ikke få forbindelse. Tjek dit internet og prøv igen.',
     sessionExpired: 'Du er blevet logget ud. Log ind igen.',
@@ -28,6 +31,7 @@ export const da = {
     signupButton: 'Opret konto',
     toSignup: 'Har du ikke en konto? Opret en',
     toLogin: 'Har du allerede en konto? Log ind',
+    privacyLink: 'Læs privatlivspolitikken',
     logout: 'Log ud',
     errors: {
       required: 'Udfyld feltet.',
@@ -45,6 +49,9 @@ export const da = {
     left: 'kcal tilbage',
     over: 'kcal over dit mål',
     eaten: 'kcal spist',
+    overShort: 'kcal over målet',
+    eatenLabel: 'Spist',
+    targetLabel: 'Dit mål',
     ofTarget: (target: string) => `af ${target} kcal`,
     protein: 'Protein',
     carbs: 'Kulhydrat',
@@ -163,8 +170,8 @@ export const da = {
     noResults: 'Vi fandt ikke noget. Prøv et andet ord.',
     emptyHint: 'Skriv hvad du har spist, fx “rugbrød” eller “skyr”.',
     emptyListsHint:
-      'Dine favoritter (tryk ☆ på en vare) og de varer, du logger, vises her, så du hurtigt kan finde dem igen.',
-    noFavorites: 'Ingen favoritter endnu – tryk ☆ på en vare for at gemme den her.',
+      'Dine favoritter (tryk på stjernen ved en vare) og de varer, du logger, vises her, så du hurtigt kan finde dem igen.',
+    noFavorites: 'Ingen favoritter endnu – tryk på stjernen ved en vare for at gemme den her.',
     loadingLists: 'Henter dine varer…',
     per100: 'pr. 100 g',
     incomplete: 'Ufuldstændige næringsdata',
@@ -309,10 +316,12 @@ export const da = {
   },
   history: {
     title: 'Historik',
-    back: '← Dagbog',
     prevWeek: 'Forrige uge',
     nextWeek: 'Næste uge',
     thisWeek: 'Gå til denne uge',
+    thisWeekShort: 'Denne uge',
+    currentWeek: 'Denne uge',
+    chartTitle: 'Kalorier',
     weekLabel: (from: string, to: string) => `${from} – ${to}`,
     days: ['Mandag', 'Tirsdag', 'Onsdag', 'Torsdag', 'Fredag', 'Lørdag', 'Søndag'],
     daysShort: ['Man', 'Tir', 'Ons', 'Tor', 'Fre', 'Lør', 'Søn'],
@@ -335,8 +344,8 @@ export const da = {
   },
   settings: {
     title: 'Indstillinger',
-    back: '← Dagbog',
     goalsTitle: 'Mål',
+    goalsRow: 'Dagligt mål',
     goalsNone: 'Intet mål sat',
     goalsKcal: (kcal: string) => `${kcal} kcal pr. dag`,
     goalsProtein: (g: string) => `${g} g protein pr. dag`,
@@ -380,7 +389,12 @@ export const da = {
     datasetVersion: (name: string, version: string) => `Importeret version: ${name} ${version}`,
     disclaimer:
       'Mundfuld er ikke medicinsk rådgivning. Tal med din læge, hvis du har en spiseforstyrrelse eller sygdom.',
-    privacy: 'Privatliv',
+    privacy: 'Privatlivspolitik',
+    aboutTitle: 'Om Mundfuld',
+    accountTitle: 'Konto',
+    disclaimerTitle: 'Ikke medicinsk rådgivning',
+    disclaimerText: 'Tal med din læge, hvis du har en spiseforstyrrelse eller sygdom.',
+    version: (v: string) => `Version ${v}`,
     privacyUrl: 'https://www.mundfuld.app/privatliv',
   },
   // --- end of M11 step 4 ---
@@ -389,7 +403,7 @@ export const da = {
   // same. Texts about the browser (permission dialogs, Chrome/Safari) are rewritten for the app.
   aiLog: {
     modes: 'Hvordan vil du logge?',
-    tabs: { voice: 'Tal', photo: 'Billede', photoVoice: 'Billede + tale', text: 'Skriv' },
+    tabs: { voice: 'Tal', photo: 'Foto', photoVoice: 'Foto + tale', text: 'Skriv' },
     steps: {
       matching: 'Finder varer i fødevaredatabasen…',
       almost: 'Næsten færdig…',
@@ -449,7 +463,7 @@ export const da = {
     openSettings: 'Åbn indstillinger',
     review: {
       searchSelf: 'Søg selv',
-      addManual: '+ Tilføj vare manuelt',
+      addManual: 'Tilføj vare manuelt',
       noMatchHint:
         'Vælg et andet forslag, søg selv, eller slet linjen. Linjer uden vare gemmes ikke.',
       alternatives: 'Andre forslag',

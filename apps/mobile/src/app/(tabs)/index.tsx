@@ -8,19 +8,32 @@ import {
 } from '@mundfuld/shared';
 import { type Href, router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { AmountPicker } from '@/components/amount-picker';
-import { LinkButton } from '@/components/link-button';
+import { Icon, type IconName } from '@/components/icon';
 import { MealChips } from '@/components/meal-chips';
+import { Plate } from '@/components/plate';
 import { Sheet } from '@/components/sheet';
-import { Alert, Body, Button, Card, Logo, TextField } from '@/components/ui';
+import {
+  Alert,
+  Body,
+  Button,
+  Card,
+  Header,
+  IconButton,
+  Loading,
+  Screen,
+  SectionHeading,
+  T,
+  TextField,
+} from '@/components/ui';
 import { da } from '@/i18n/da';
 import { type Amount, entryAmountText } from '@/lib/amount';
 import { addDays, dateParam } from '@/lib/dates';
 import { formatDa, formatDayDa, localDateString } from '@/lib/format';
 import { useSession } from '@/lib/session';
-import { MIN_TOUCH, RADIUS } from '@/theme/tokens';
+import { MIN_TOUCH, RADIUS, SPACE } from '@/theme/tokens';
+import { TEXT, font } from '@/theme/type';
 import { useTheme } from '@/theme/use-theme';
 
 const t = da.diaryNav;
@@ -196,161 +209,191 @@ export default function DiaryScreen() {
   const isEmpty = day !== null && MEAL_ORDER.every((m) => day.meals[m].entries.length === 0);
 
   return (
-    <SafeAreaView
-      style={[styles.flex, { backgroundColor: colors.surface }]}
-      edges={['top', 'bottom']}
-    >
-      <ScrollView
-        contentContainerStyle={styles.page}
-        refreshControl={<RefreshControl refreshing={loading} onRefresh={() => load(date)} />}
-      >
-        <View style={styles.header}>
-          <Logo />
-          <View style={styles.nav}>
-            <LinkButton label={t.history} onPress={() => router.push('/history' as Href)} />
-            <LinkButton label={t.settings} onPress={() => router.push('/settings' as Href)} />
-          </View>
-        </View>
-
-        <View style={styles.dateRow}>
-          <SquareButton label="‹" a11y={t.prevDay} onPress={() => goTo(addDays(date, -1))} />
-          <View style={styles.dateTitle}>
-            <Text
-              accessibilityRole="header"
-              style={[styles.h1, { color: colors.ink }]}
-              testID="day-title"
-            >
-              {title}
-            </Text>
-            {date !== today ? (
-              <LinkButton
-                label={t.today}
+    <Screen inTabs refreshing={loading} onRefresh={() => void load(date)} gap={SPACE.xl}>
+      <Header
+        title={title}
+        titleTestID="day-title"
+        subtitle={
+          date !== today ? (
+            <View style={styles.subRow}>
+              <T variant="small" tone="muted">
+                {capitalize(formatDayDa(date))}
+              </T>
+              <Pressable
+                accessibilityRole="button"
                 accessibilityLabel={t.backToToday}
                 onPress={() => goTo(today)}
-              />
-            ) : (
-              <Body muted>{formatDayDa(date)}</Body>
-            )}
-          </View>
-          <SquareButton label="›" a11y={t.nextDay} onPress={() => goTo(addDays(date, 1))} />
-        </View>
-
-        <View style={styles.actions}>
-          <View style={styles.flex}>
-            <Button
-              label={da.diary.logFood}
-              onPress={() => router.push({ pathname: '/log', params: dayParams })}
+                hitSlop={12}
+                style={({ pressed }) => [
+                  styles.todayPill,
+                  { backgroundColor: colors.accentSoft },
+                  pressed && styles.pressed,
+                ]}
+              >
+                <T variant="caption" tone="accent" style={styles.bold}>
+                  {t.today}
+                </T>
+              </Pressable>
+            </View>
+          ) : (
+            capitalize(formatDayDa(date))
+          )
+        }
+        right={
+          <View style={styles.dayNav}>
+            <IconButton
+              icon="chevronLeft"
+              label={t.prevDay}
+              variant="raised"
+              onPress={() => goTo(addDays(date, -1))}
+            />
+            <IconButton
+              icon="chevronRight"
+              label={t.nextDay}
+              variant="raised"
+              onPress={() => goTo(addDays(date, 1))}
             />
           </View>
-          <Button
-            label={t.barcode}
-            accessibilityLabel={t.barcodeLabel}
-            variant="secondary"
-            onPress={() => router.push({ pathname: '/barcode', params: dayParams } as Href)}
-          />
-          <Button
-            label={t.search}
-            accessibilityLabel={t.searchLabel}
-            variant="secondary"
-            onPress={() => router.push({ pathname: '/search', params: dayParams })}
-          />
-        </View>
+        }
+      />
 
-        {error ? (
-          <>
-            <Alert>{error}</Alert>
-            {!day ? (
-              <Button label={da.common.retry} variant="secondary" onPress={() => load(date)} />
-            ) : null}
-          </>
-        ) : null}
-        {notice ? (
-          <Card>
-            <Text style={{ color: colors.ink }} accessibilityLiveRegion="polite" testID="notice">
-              {notice}
-            </Text>
-          </Card>
-        ) : null}
+      {day ? <Plate day={day} onEditGoals={() => router.push('/goals')} /> : null}
+      {!day && !error ? <Loading label={da.common.loading} /> : null}
 
-        {day ? <Summary day={day} /> : null}
+      <View style={styles.actions}>
+        <QuickAction
+          icon="plus"
+          label={da.diary.logFood}
+          primary
+          onPress={() => router.push({ pathname: '/log', params: dayParams })}
+        />
+        <QuickAction
+          icon="barcode"
+          label={t.barcode}
+          a11y={t.barcodeLabel}
+          onPress={() => router.push({ pathname: '/barcode', params: dayParams } as Href)}
+        />
+        <QuickAction
+          icon="search"
+          label={t.search}
+          a11y={t.searchLabel}
+          onPress={() => router.push({ pathname: '/search', params: dayParams })}
+        />
+      </View>
 
-        {isEmpty ? <Body muted>{da.diary.emptyDay}</Body> : null}
+      {error ? (
+        <Alert
+          actions={
+            !day ? (
+              <Button
+                label={da.common.retry}
+                icon="refresh"
+                variant="quiet"
+                onPress={() => void load(date)}
+              />
+            ) : undefined
+          }
+        >
+          {error}
+        </Alert>
+      ) : null}
+      {notice ? (
+        <Alert tone="success" testID="notice">
+          {notice}
+        </Alert>
+      ) : null}
 
-        {day
-          ? MEAL_ORDER.map((meal) => {
-              const m = day.meals[meal];
-              const mealLabel = da.diary.meals[meal];
-              return (
-                <Card key={meal}>
-                  <View style={styles.row}>
-                    <Text
-                      style={[styles.mealTitle, { color: colors.ink }]}
-                      accessibilityRole="header"
+      {isEmpty ? (
+        <T variant="small" tone="muted" style={styles.emptyDay}>
+          {da.diary.emptyDay}
+        </T>
+      ) : null}
+
+      {day
+        ? MEAL_ORDER.map((meal) => {
+            const m = day.meals[meal];
+            const mealLabel = da.diary.meals[meal];
+            const hasEntries = m.entries.length > 0;
+            return (
+              <View key={meal} style={styles.meal}>
+                <SectionHeading
+                  title={mealLabel}
+                  right={hasEntries ? `${formatDa(m.totals.kcal, 0)} ${da.units.kcal}` : undefined}
+                />
+                <Card padded={false}>
+                  {m.entries.map((e, i) => (
+                    <Pressable
+                      key={e.id}
+                      accessibilityRole="button"
+                      accessibilityLabel={t.editLabel(e.foodName, entryAmountText(e))}
+                      onPress={() => void openEdit(e)}
+                      style={({ pressed }) => [
+                        styles.entry,
+                        i > 0 && [styles.border, { borderTopColor: colors.line }],
+                        pressed && { backgroundColor: colors.surfaceSunken },
+                      ]}
                     >
-                      {mealLabel}
-                    </Text>
-                    <Text style={{ color: colors.inkMuted }}>
-                      {`${formatDa(m.totals.kcal, 0)} ${da.units.kcal}`}
-                    </Text>
-                  </View>
-                  {m.entries.length === 0 ? (
-                    <Body muted>{da.diary.emptyMeal}</Body>
-                  ) : (
-                    m.entries.map((e) => (
-                      <Pressable
-                        key={e.id}
-                        accessibilityRole="button"
-                        accessibilityLabel={t.editLabel(e.foodName, entryAmountText(e))}
-                        onPress={() => void openEdit(e)}
-                        style={({ pressed }) => [
-                          styles.entry,
-                          pressed && { backgroundColor: colors.line },
-                        ]}
-                      >
-                        <View style={styles.flex}>
-                          <Text style={{ color: colors.ink, fontSize: 15 }}>{e.foodName}</Text>
-                          <Text style={{ color: colors.inkMuted, fontSize: 13 }}>
-                            {entryAmountText(e)}
-                          </Text>
-                        </View>
-                        <Text style={{ color: colors.ink, fontWeight: '600' }}>
-                          {`${formatDa(e.nutrition.kcal, 0)} ${da.units.kcal}`}
-                        </Text>
-                      </Pressable>
-                    ))
-                  )}
-                  <View style={styles.links}>
-                    <LinkButton
-                      label={`+ ${t.add}`}
+                      <View style={styles.flex}>
+                        <T variant="bodyStrong" numberOfLines={2}>
+                          {e.foodName}
+                        </T>
+                        <T variant="caption" tone="muted">
+                          {entryAmountText(e)}
+                        </T>
+                      </View>
+                      <T variant="smallStrong" style={styles.tabular}>
+                        {`${formatDa(e.nutrition.kcal, 0)} ${da.units.kcal}`}
+                      </T>
+                    </Pressable>
+                  ))}
+                  <View
+                    style={[
+                      styles.mealFooter,
+                      hasEntries && [styles.border, { borderTopColor: colors.line }],
+                    ]}
+                  >
+                    <Pressable
+                      accessibilityRole="button"
                       accessibilityLabel={t.addTo(mealLabel)}
                       onPress={() =>
                         router.push({ pathname: '/search', params: { dato: date, maaltid: meal } })
                       }
-                    />
-                    {m.entries.length === 0 ? (
-                      <LinkButton
+                      style={({ pressed }) => [styles.add, pressed && { opacity: 0.7 }]}
+                    >
+                      <Icon name="plus" size={20} color={colors.accent} strokeWidth={2.25} />
+                      <T variant="bodyStrong" tone="accent">
+                        {t.add}
+                      </T>
+                    </Pressable>
+                    {!hasEntries ? (
+                      <Button
                         label={t.copyFromYesterday}
+                        icon="copy"
+                        variant="quiet"
                         onPress={() => void copy(addDays(date, -1), date, meal)}
                       />
                     ) : date !== today ? (
-                      <LinkButton
+                      <Button
                         label={t.copyToToday}
+                        icon="copy"
+                        variant="quiet"
                         onPress={() => void copy(date, today, meal)}
                       />
                     ) : null}
-                    {m.entries.length > 0 ? (
-                      <LinkButton
-                        label={da.savedMeals.saveAs}
-                        accessibilityLabel={da.savedMeals.saveAsLabel(mealLabel)}
+                    {hasEntries ? (
+                      <IconButton
+                        icon="bookmark"
+                        label={da.savedMeals.saveAsLabel(mealLabel)}
+                        tone="accent"
                         onPress={() => openSaveMeal(meal)}
                       />
                     ) : null}
                   </View>
                 </Card>
-              );
-            })
-          : null}
-      </ScrollView>
+              </View>
+            );
+          })
+        : null}
 
       <Sheet
         visible={editing !== null}
@@ -366,11 +409,12 @@ export default function DiaryScreen() {
             onChange={setEditAmount}
           />
         ) : (
-          <Body muted>{da.common.loading}</Body>
+          <Loading label={da.common.loading} />
         )}
         <MealChips value={editMeal} onChange={setEditMeal} label={t.edit.meal} />
         <Button
           label={t.edit.save}
+          icon="check"
           onPress={() => void saveEdit()}
           disabled={!editAmount}
           busy={busy}
@@ -379,7 +423,8 @@ export default function DiaryScreen() {
           <View style={styles.flex}>
             <Button
               label={t.edit.delete}
-              variant="secondary"
+              icon="trash"
+              variant="danger"
               onPress={() => void deleteEntry()}
               disabled={busy}
             />
@@ -407,101 +452,56 @@ export default function DiaryScreen() {
           onSubmitEditing={() => void saveMeal()}
           error={mealNameError}
         />
-        <Button label={da.savedMeals.save} onPress={() => void saveMeal()} busy={busy} />
+        <Button
+          label={da.savedMeals.save}
+          icon="bookmark"
+          onPress={() => void saveMeal()}
+          busy={busy}
+        />
         <Button
           label={da.savedMeals.cancel}
           variant="secondary"
           onPress={() => setSavingMeal(null)}
         />
       </Sheet>
-    </SafeAreaView>
+    </Screen>
   );
 }
 
-function Summary({ day }: { day: DiaryDay }) {
-  const { colors } = useTheme();
-  const target = day.targets.kcal;
-  const eaten = day.totals.kcal;
-  const proteinTarget = day.targets.protein;
-  return (
-    <Card>
-      <Text style={[styles.big, { color: colors.ink }]} testID="kcal-total">
-        {target !== null
-          ? `${formatDa(Math.abs(target - eaten), 0)} ${eaten <= target ? da.diary.left : da.diary.over}`
-          : `${formatDa(eaten, 0)} ${da.diary.eaten}`}
-      </Text>
-      {target !== null ? (
-        <>
-          <Body
-            muted
-          >{`${formatDa(eaten, 0)} ${da.diary.eaten} · ${da.diary.ofTarget(formatDa(target, 0))}`}</Body>
-          <Bar value={eaten} target={target} />
-        </>
-      ) : null}
-      <View style={styles.macros}>
-        <Macro
-          label={da.diary.protein}
-          value={`${formatDa(day.totals.protein)}${proteinTarget !== null ? ` / ${formatDa(proteinTarget, 0)}` : ''} ${da.units.g}`}
-        />
-        <Macro label={da.diary.carbs} value={`${formatDa(day.totals.carbs)} ${da.units.g}`} />
-        <Macro label={da.diary.fat} value={`${formatDa(day.totals.fat)} ${da.units.g}`} />
-      </View>
-      <LinkButton
-        label={t.goals}
-        accessibilityLabel={t.goalsLabel}
-        onPress={() => router.push('/goals')}
-      />
-    </Card>
-  );
-}
-
-/** Progress towards the target; decorative (the numbers are in the text). No "shame" colours. */
-function Bar({ value, target }: { value: number; target: number }) {
-  const { colors } = useTheme();
-  const pct = target > 0 ? Math.min(100, (value / target) * 100) : 0;
-  return (
-    <View
-      style={[styles.bar, { backgroundColor: colors.line }]}
-      accessibilityElementsHidden
-      importantForAccessibility="no-hide-descendants"
-    >
-      <View style={[styles.barFill, { width: `${pct}%`, backgroundColor: colors.accent }]} />
-    </View>
-  );
-}
-
-function Macro({ label, value }: { label: string; value: string }) {
-  const { colors } = useTheme();
-  return (
-    <View style={styles.macro}>
-      <Text style={{ color: colors.inkMuted, fontSize: 13 }}>{label}</Text>
-      <Text style={{ color: colors.ink, fontSize: 16, fontWeight: '600' }}>{value}</Text>
-    </View>
-  );
-}
-
-function SquareButton({
+function QuickAction({
+  icon,
   label,
   a11y,
+  primary,
   onPress,
 }: {
+  icon: IconName;
   label: string;
-  a11y: string;
+  a11y?: string;
+  primary?: boolean;
   onPress: () => void;
 }) {
   const { colors } = useTheme();
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={a11y}
+      accessibilityLabel={a11y ?? label}
       onPress={onPress}
       style={({ pressed }) => [
-        styles.square,
-        { borderColor: colors.line, backgroundColor: colors.surfaceRaised },
-        pressed && { opacity: 0.85 },
+        styles.quick,
+        primary
+          ? { backgroundColor: colors.accent, borderColor: colors.accent }
+          : { backgroundColor: colors.surfaceRaised, borderColor: colors.line },
+        pressed && styles.pressed,
       ]}
     >
-      <Text style={{ color: colors.ink, fontSize: 24, fontWeight: '600' }}>{label}</Text>
+      <Icon name={icon} size={24} color={primary ? colors.accentInk : colors.accent} />
+      <Text
+        style={[TEXT.smallStrong, { color: primary ? colors.accentInk : colors.ink }]}
+        numberOfLines={1}
+      >
+        {label}
+      </Text>
     </Pressable>
   );
 }
@@ -516,43 +516,50 @@ function capitalize(s: string): string {
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  page: { padding: 20, gap: 16, maxWidth: 560, width: '100%', alignSelf: 'center' },
-  header: {
-    flexDirection: 'row',
+  bold: font(700),
+  tabular: { fontVariant: ['tabular-nums'] },
+  subRow: { flexDirection: 'row', alignItems: 'center', gap: SPACE.s, minHeight: 20 },
+  todayPill: { borderRadius: RADIUS.pill, paddingHorizontal: 10, paddingVertical: 2 },
+  dayNav: { flexDirection: 'row', gap: SPACE.s },
+  actions: { flexDirection: 'row', gap: SPACE.m },
+  quick: {
+    flex: 1,
+    minHeight: 76,
+    borderWidth: 1,
+    borderRadius: RADIUS.control,
     alignItems: 'center',
-    justifyContent: 'space-between',
-    flexWrap: 'wrap',
-    gap: 8,
+    justifyContent: 'center',
+    gap: 6,
+    paddingHorizontal: 4,
   },
-  nav: { flexDirection: 'row', gap: 16 },
-  dateRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  dateTitle: { flex: 1, alignItems: 'center' },
-  h1: { fontSize: 24, fontWeight: '700' },
-  actions: { flexDirection: 'row', gap: 8 },
-  big: { fontSize: 28, fontWeight: '700' },
-  bar: { height: 8, borderRadius: 4, overflow: 'hidden', marginTop: 4 },
-  barFill: { height: '100%', borderRadius: 4 },
-  macros: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 8 },
-  macro: { gap: 2 },
-  row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12 },
-  mealTitle: { fontSize: 18, fontWeight: '700' },
+  pressed: { opacity: 0.85, transform: [{ scale: 0.98 }] },
+  emptyDay: { textAlign: 'center', paddingHorizontal: SPACE.l },
+  meal: { gap: SPACE.s },
   entry: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
-    minHeight: MIN_TOUCH,
-    paddingVertical: 6,
-    paddingHorizontal: 4,
-    borderRadius: RADIUS,
+    gap: SPACE.m,
+    minHeight: 60,
+    paddingVertical: SPACE.m,
+    paddingHorizontal: SPACE.l,
   },
-  links: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 16 },
-  square: {
-    width: MIN_TOUCH,
-    height: MIN_TOUCH,
-    borderWidth: 1,
-    borderRadius: RADIUS,
+  border: { borderTopWidth: StyleSheet.hairlineWidth },
+  mealFooter: {
+    flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
+    flexWrap: 'wrap',
+    columnGap: SPACE.s,
+    paddingLeft: SPACE.m,
+    paddingRight: SPACE.s,
+    minHeight: 52,
   },
-  sheetRow: { flexDirection: 'row', gap: 8 },
+  add: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    minHeight: MIN_TOUCH,
+    paddingHorizontal: 4,
+    flex: 1,
+  },
+  sheetRow: { flexDirection: 'row', gap: SPACE.s },
 });

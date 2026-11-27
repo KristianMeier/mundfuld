@@ -1,16 +1,16 @@
-import { Link } from 'expo-router';
+import { router } from 'expo-router';
+import * as WebBrowser from 'expo-web-browser';
 import { useState } from 'react';
-import { StyleSheet, Text } from 'react-native';
-import { Alert, Button, CheckRow, Logo, Screen, TextField, Title } from '@/components/ui';
+import { StyleSheet, View } from 'react-native';
+import { Alert, BrandMark, Button, Card, CheckRow, Screen, T, TextField } from '@/components/ui';
 import { da } from '@/i18n/da';
 import { MIN_PASSWORD_LENGTH, looksLikeEmail } from '@/lib/auth-errors';
 import { useSession } from '@/lib/session';
-import { useTheme } from '@/theme/use-theme';
+import { SPACE } from '@/theme/tokens';
 
 /** Sign-up with the same consent and 18+ checkboxes as the web (SPEC.md F1, 11). */
 export default function SignupScreen() {
   const { signUp } = useSession();
-  const { colors } = useTheme();
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -49,44 +49,68 @@ export default function SignupScreen() {
   }
 
   return (
-    <Screen>
-      <Logo />
-      <Title>{da.auth.signupTitle}</Title>
-      <TextField
-        label={da.auth.name}
-        value={name}
-        onChangeText={setName}
-        autoComplete="given-name"
-      />
-      <TextField
-        label={da.auth.email}
-        value={email}
-        onChangeText={setEmail}
-        autoCapitalize="none"
-        autoComplete="email"
-        keyboardType="email-address"
-        textContentType="username"
-      />
-      <TextField
-        label={da.auth.password}
-        hint={da.auth.passwordHint}
-        value={password}
-        onChangeText={setPassword}
-        secureTextEntry
-        autoComplete="new-password"
-        textContentType="newPassword"
-      />
-      <CheckRow label={da.auth.consent} checked={consent} onChange={setConsent} />
-      <CheckRow label={da.auth.adult} checked={adult} onChange={setAdult} />
+    <Screen gap={SPACE.xl}>
+      <View style={styles.brand}>
+        <BrandMark size={56} />
+        <T variant="title" accessibilityRole="header" style={styles.center}>
+          {da.auth.signupTitle}
+        </T>
+        <T tone="muted" style={styles.center}>
+          {da.tagline}
+        </T>
+      </View>
+      <Card gap={SPACE.l}>
+        <TextField
+          label={da.auth.name}
+          value={name}
+          onChangeText={setName}
+          autoComplete="given-name"
+        />
+        <TextField
+          label={da.auth.email}
+          value={email}
+          onChangeText={setEmail}
+          autoCapitalize="none"
+          autoComplete="email"
+          keyboardType="email-address"
+          textContentType="username"
+        />
+        <TextField
+          label={da.auth.password}
+          hint={da.auth.passwordHint}
+          value={password}
+          onChangeText={setPassword}
+          secureTextEntry
+          autoComplete="new-password"
+          textContentType="newPassword"
+        />
+      </Card>
+      <View style={styles.checks}>
+        <CheckRow label={da.auth.consent} checked={consent} onChange={setConsent} />
+        <CheckRow label={da.auth.adult} checked={adult} onChange={setAdult} />
+        <Button
+          label={da.auth.privacyLink}
+          icon="shield"
+          variant="quiet"
+          accessibilityRole="link"
+          onPress={() => void WebBrowser.openBrowserAsync(da.settings.privacyUrl)}
+        />
+      </View>
       {error ? <Alert>{error}</Alert> : null}
       <Button label={da.auth.signupButton} onPress={submit} busy={busy} />
-      <Link href="/login" replace>
-        <Text style={[styles.link, { color: colors.accent }]}>{da.auth.toLogin}</Text>
-      </Link>
+      <Button
+        label={da.auth.toLogin}
+        variant="quiet"
+        align="center"
+        accessibilityRole="link"
+        onPress={() => router.replace('/login')}
+      />
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  link: { fontSize: 16, fontWeight: '600', paddingVertical: 12 },
+  brand: { alignItems: 'center', gap: SPACE.s, paddingTop: SPACE.xl },
+  center: { textAlign: 'center' },
+  checks: { gap: SPACE.s },
 });

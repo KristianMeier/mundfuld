@@ -1,7 +1,8 @@
 import { LOG_UPLOAD_MAX_BYTES, type Meal, type ParseResult } from '@mundfuld/shared';
 import { useEffect, useRef, useState } from 'react';
 import { Image, StyleSheet, View } from 'react-native';
-import { Body, Button } from '@/components/ui';
+import { Body, Button, Card, IconWell, T } from '@/components/ui';
+import { RADIUS } from '@/theme/tokens';
 import { da } from '@/i18n/da';
 import { localTimeString } from '@/lib/format';
 import { useSession } from '@/lib/session';
@@ -262,7 +263,14 @@ export function PhotoPanel({ withVoice, meal, onParsed, onBusyChange }: Props) {
             resizeMode="contain"
             testID="preview"
           />
-          <LinkButton label={da.aiLog.photo.changePhoto} onPress={changePhoto} disabled={locked} />
+          <Button
+            label={da.aiLog.photo.changePhoto}
+            icon="refresh"
+            variant="quiet"
+            align="center"
+            onPress={changePhoto}
+            disabled={locked}
+          />
           {withVoice ? (
             <>
               <Body muted>{da.aiLog.photo.recordHint}</Body>
@@ -277,6 +285,7 @@ export function PhotoPanel({ withVoice, meal, onParsed, onBusyChange }: Props) {
                 <RecordingTimer elapsed={recorder.elapsed} max={recorder.maxSeconds} />
               ) : (
                 <Button
+                  icon="sparkles"
                   label={da.aiLog.photo.sendWithoutComment}
                   variant="secondary"
                   onPress={() => void send(false)}
@@ -287,27 +296,35 @@ export function PhotoPanel({ withVoice, meal, onParsed, onBusyChange }: Props) {
           ) : (
             <Button
               label={busy ? da.common.loading : da.aiLog.photo.find}
+              icon="sparkles"
               onPress={() => void send(false)}
               busy={busy}
             />
           )}
         </>
       ) : (
-        <>
-          <Body>{withVoice ? da.aiLog.photo.introVoice : da.aiLog.photo.intro}</Body>
-          <Body muted>{da.aiLog.photo.privacy}</Body>
+        <Card gap={16} style={styles.hero}>
+          <IconWell icon="camera" size={56} />
+          <T style={styles.center}>{withVoice ? da.aiLog.photo.introVoice : da.aiLog.photo.intro}</T>
           <Button
             label={da.aiLog.photo.takePhoto}
+            icon="camera"
+            style={styles.full}
             onPress={() => void take('camera')}
             disabled={preparing}
           />
           <Button
             label={da.aiLog.photo.choosePhoto}
+            icon="image"
             variant="secondary"
+            style={styles.full}
             onPress={() => void take('library')}
             disabled={preparing}
           />
-        </>
+          <T variant="caption" tone="muted" style={styles.center}>
+            {da.aiLog.photo.privacy}
+          </T>
+        </Card>
       )}
 
       <StepText text={step} />
@@ -377,5 +394,8 @@ export function PhotoPanel({ withVoice, meal, onParsed, onBusyChange }: Props) {
 
 const styles = StyleSheet.create({
   panel: { gap: 16 },
-  preview: { width: '100%', maxHeight: 320, borderWidth: 1, borderRadius: 12 },
+  preview: { width: '100%', maxHeight: 360, borderWidth: 1, borderRadius: RADIUS.card },
+  hero: { alignItems: 'center', paddingVertical: 24 },
+  center: { textAlign: 'center' },
+  full: { alignSelf: 'stretch' },
 });
