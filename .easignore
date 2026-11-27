@@ -1,0 +1,32 @@
+# EAS Build uploads the repo root (apps/mobile reads packages/shared). This file replaces
+# .gitignore for EAS, so it repeats it and also drops everything the app build does not need.
+node_modules/
+dist/
+coverage/
+.angular/
+.vercel/
+.expo/
+*.tsbuildinfo
+
+# Secrets
+.env
+.env.*
+!.env.example
+
+# Not needed to build the app
+data/
+pictures-and-voice/
+media/
+evals/
+docs/
+apps/web/
+apps/api/
+api/
+scripts/
+
+# Editors / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+npm-debug.log*
