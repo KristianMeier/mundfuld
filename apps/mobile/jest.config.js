@@ -3,6 +3,8 @@ module.exports = {
   preset: 'jest-expo',
   roots: ['<rootDir>/src'],
   resolver: '<rootDir>/jest/resolver.js',
+  // Screen tests render the whole router; the first one in a file can take > 5 s on a busy PC.
+  testTimeout: 30_000,
   moduleNameMapper: {
     '^@/(.*)$': '<rootDir>/src/$1',
     '^@mundfuld/shared$': '<rootDir>/../../packages/shared/src/index.ts',

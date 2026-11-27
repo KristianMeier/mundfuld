@@ -1,5 +1,11 @@
 import {
   ApiErrorBody,
+  BarcodeProduct,
+  DataSourcesResponse,
+  DELETE_ACCOUNT_CONFIRMATION,
+  HistoryResponse,
+  type ProfilePatchInput,
+  ProfileResponse,
   DiaryDay,
   EntriesResponse,
   type NewEntriesInput,
@@ -42,7 +48,11 @@ export type ApiClient = ReturnType<typeof createApiClient>;
 export function createApiClient(deps: ApiClientDeps) {
   const doFetch = deps.fetch ?? fetch;
 
-  async function request(method: 'GET' | 'POST', path: string, body?: unknown): Promise<unknown> {
+  async function request(
+    method: 'GET' | 'POST' | 'PATCH' | 'DELETE',
+    path: string,
+    body?: unknown,
+  ): Promise<unknown> {
     const headers: Record<string, string> = { Accept: 'application/json' };
     const cookie = deps.getCookie();
     if (cookie) headers['Cookie'] = cookie;
@@ -88,5 +98,46 @@ export function createApiClient(deps: ApiClientDeps) {
     async saveEntries(input: NewEntriesInput): Promise<EntriesResponse> {
       return EntriesResponse.parse(await request('POST', '/api/diary/entries', input));
     },
+
+    // --- M11 step 4: barcode, history, settings ---
+    /** GET /api/foods/barcode/:ean – ean must already be normalised (normalizeBarcode). */
+    async getBarcodeProduct(ean: string): Promise<BarcodeProduct> {
+      return BarcodeProduct.parse(
+        await request('GET', `/api/foods/barcode/${encodeURIComponent(ean)}`),
+      );
+    },
+    /** GET /api/history?from=&to= (both inclusive, local dates). */
+    async getHistory(from: string, to: string): Promise<HistoryResponse> {
+      const q = `from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`;
+      return HistoryResponse.parse(await request('GET', `/api/history?${q}`));
+    },
+    /** GET /api/profile */
+    async getProfile(): Promise<ProfileResponse> {
+      return ProfileResponse.parse(await request('GET', '/api/profile'));
+    },
+    /** PATCH /api/profile – single settings such as "Send automatisk". */
+    async patchProfile(input: ProfilePatchInput): Promise<ProfileResponse> {
+      return ProfileResponse.parse(await request('PATCH', '/api/profile', input));
+    },
+    /** GET /api/me/sources – imported dataset versions. */
+    async getSources(): Promise<DataSourcesResponse> {
+      return DataSourcesResponse.parse(await request('GET', '/api/me/sources'));
+    },
+    /**
+     * GET /api/me/export?dato= as pretty JSON text. Only the format marker is checked: parsing
+     * with UserExport would drop fields the server adds later, and the export must be complete.
+     */
+    async exportData(localDate: string): Promise<string> {
+      const json = await request('GET', `/api/me/export?dato=${encodeURIComponent(localDate)}`);
+      if ((json as { format?: unknown } | null)?.format !== 'mundfuld-export') {
+        throw new ApiError(200, 'INTERNAL_ERROR', da.common.genericError);
+      }
+      return JSON.stringify(json, null, 2);
+    },
+    /** DELETE /api/me – deletes the account and all data (204). */
+    async deleteAccount(): Promise<void> {
+      await request('DELETE', '/api/me', { confirm: DELETE_ACCOUNT_CONFIRMATION });
+    },
+    // --- end of M11 step 4 ---
   };
 }

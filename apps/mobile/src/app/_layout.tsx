@@ -7,7 +7,7 @@ import { createAuthService } from '@/lib/auth';
 import { authClient } from '@/lib/auth-client';
 import { API_URL } from '@/lib/config';
 import { SessionProvider, useSession } from '@/lib/session';
-import { useTheme } from '@/theme/use-theme';
+import { ThemeProvider, useTheme } from '@/theme/use-theme';
 
 void SplashScreen.preventAutoHideAsync();
 
@@ -15,9 +15,11 @@ const authService = createAuthService(authClient);
 
 export default function RootLayout() {
   return (
-    <SessionProvider auth={authService} baseUrl={API_URL}>
-      <RootNavigator />
-    </SessionProvider>
+    <ThemeProvider>
+      <SessionProvider auth={authService} baseUrl={API_URL}>
+        <RootNavigator />
+      </SessionProvider>
+    </ThemeProvider>
   );
 }
 
@@ -41,6 +43,9 @@ function RootNavigator() {
         <Stack.Protected guard={!!user}>
           <Stack.Screen name="index" />
           <Stack.Screen name="log" />
+          <Stack.Screen name="barcode" />
+          <Stack.Screen name="history" />
+          <Stack.Screen name="settings" />
         </Stack.Protected>
         <Stack.Protected guard={!user}>
           <Stack.Screen name="login" />
