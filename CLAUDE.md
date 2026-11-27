@@ -141,6 +141,7 @@ Angular 22 (apps/web) · Express 5 + TypeScript (apps/api) · Neon Postgres (Fra
 - Mål gemmes med `PUT /api/profile` (PATCH tager kun `autoSendTranscript`).
 - `app.json`: `expo-image-picker`/`expo-camera` skal have `microphonePermission` sat til teksten – `false` fjerner `RECORD_AUDIO` fra Android-manifestet (tale virker så ikke i en APK).
 - Bundle id/package `app.mundfuld` – permanent efter første butiksbuild; Kristian godkender før trin 11.5.
+- EAS-projekt `@kristianmeier/mundfuld` (27. nov.). Android-APK: `npx.cmd eas-cli@latest build -p android --profile preview`. iOS → TestFlight uden login: `npx.cmd eas-cli@latest workflow:run .eas/workflows/testflight.yml` (credentials og ASC API-nøgle ligger på EAS; `ascAppId` 6840032327 i `eas.json`). `.easignore` i roden holder uploaden lille.
 - **Ingen** `eas init`/`eas build`/`eas submit` uden Kristians accept (kræver Apple/Google-konto og opretter projekter eksternt). `eas.json` er kun konfiguration.
 
 ### Kommandoer (i `apps/mobile`, eller med `npm --prefix apps/mobile run …` fra roden)
