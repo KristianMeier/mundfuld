@@ -3,6 +3,7 @@ module.exports = {
   preset: 'jest-expo',
   roots: ['<rootDir>/src'],
   resolver: '<rootDir>/jest/resolver.js',
+  setupFiles: ['<rootDir>/jest/native-mocks.js'],
   moduleNameMapper: {
     '^@/(.*)$': '<rootDir>/src/$1',
     '^@mundfuld/shared$': '<rootDir>/../../packages/shared/src/index.ts',

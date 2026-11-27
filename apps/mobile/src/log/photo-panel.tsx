@@ -1,0 +1,381 @@
+import { LOG_UPLOAD_MAX_BYTES, type Meal, type ParseResult } from '@mundfuld/shared';
+import { useEffect, useRef, useState } from 'react';
+import { Image, StyleSheet, View } from 'react-native';
+import { Body, Button } from '@/components/ui';
+import { da } from '@/i18n/da';
+import { localTimeString } from '@/lib/format';
+import { useSession } from '@/lib/session';
+import { useTheme } from '@/theme/use-theme';
+import {
+  PhotoError,
+  type PhotoProblem,
+  type PreparedPhoto,
+  audioFile,
+  deleteFile,
+  imageFile,
+  pickPhoto,
+  preparePhoto,
+} from './media';
+import {
+  LinkButton,
+  OpenSettings,
+  Problem,
+  RecordButton,
+  RecordingTimer,
+  StepText,
+  errorInfo,
+} from './parts';
+import {
+  type RecorderProblem,
+  type RecordingOutcome,
+  useVoiceRecorder,
+} from './use-voice-recorder';
+
+export type PhotoSource = 'photo' | 'photo_voice';
+
+/** Photo: one request does it all, so the steps are timed guesses (web: log-steps.ts). */
+export const PHOTO_STEP_DELAYS_MS = {
+  withVoice: { looking: 2000, matching: 6000, almost: 10000 },
+  photoOnly: { looking: 0, matching: 4000, almost: 8000 },
+} as const;
+
+type PhotoErrorState = {
+  message: string;
+  code: string | null;
+  action: 'retry' | 'recordAgain' | 'newPhoto' | null;
+};
+
+/** Errors where the photo itself has to change (web: photo-log.ts). */
+const NEW_PHOTO_CODES = new Set(['UNSUPPORTED_IMAGE', 'PAYLOAD_TOO_LARGE', 'VALIDATION_FAILED']);
+/** Errors where the comment has to be recorded again. */
+const RECORD_AGAIN_CODES = new Set(['UNSUPPORTED_AUDIO', 'AUDIO_TOO_LONG', 'EMPTY_TRANSCRIPT']);
+
+const PREPARE_TEXT: Record<PhotoProblem, string> = {
+  unreadable: da.aiLog.photo.unreadable,
+  tooBig: da.aiLog.photo.tooBig,
+  failed: da.aiLog.photo.failed,
+};
+
+type Props = {
+  /** false = "Billede", true = "Billede + tale". */
+  withVoice: boolean;
+  meal: Meal;
+  onParsed: (result: ParseResult, source: PhotoSource) => void;
+  onBusyChange?: (busy: boolean) => void;
+};
+
+/**
+ * "Billede" and "Billede + tale" (SPEC.md F4, 6.1): take or pick a photo → scale it to ≤ 1568 px
+ * JPEG on the phone (no EXIF) → [record a short comment] → ONE multipart POST /api/log/parse →
+ * review. The photo and the recording are temporary cache files, deleted when no longer needed.
+ */
+export function PhotoPanel({ withVoice, meal, onParsed, onBusyChange }: Props) {
+  const { api } = useSession();
+  const { colors } = useTheme();
+  const recorder = useVoiceRecorder();
+  const [photo, setPhoto] = useState<PreparedPhoto | null>(null);
+  const [preparing, setPreparing] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<PhotoErrorState | null>(null);
+  const [micProblem, setMicProblem] = useState<RecorderProblem | null>(null);
+  const [cameraDenied, setCameraDenied] = useState<{ canAskAgain: boolean } | null>(null);
+  const [sendStep, setSendStep] = useState('');
+  /** The comment, kept until the parse succeeds so "Prøv igen" can resend it. */
+  const comment = useRef<{ uri: string; size: number } | null>(null);
+  const photoRef = useRef<PreparedPhoto | null>(null);
+  const lastWithComment = useRef(false);
+  const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
+  const alive = useRef(true);
+
+  const recording = recorder.state === 'recording';
+  const locked = busy || preparing || recorder.state !== 'idle';
+
+  useEffect(() => {
+    onBusyChange?.(locked);
+  }, [locked, onBusyChange]);
+
+  useEffect(() => {
+    alive.current = true;
+    return () => {
+      alive.current = false;
+      timers.current.forEach(clearTimeout);
+      deleteFile(photoRef.current?.uri);
+      deleteFile(comment.current?.uri);
+    };
+  }, []);
+
+  function setPhotoFile(p: PreparedPhoto | null) {
+    if (photoRef.current && photoRef.current.uri !== p?.uri) deleteFile(photoRef.current.uri);
+    photoRef.current = p;
+    setPhoto(p);
+  }
+
+  function dropComment() {
+    deleteFile(comment.current?.uri);
+    comment.current = null;
+  }
+
+  async function take(source: 'camera' | 'library') {
+    if (preparing || busy) return;
+    setError(null);
+    setMicProblem(null);
+    setCameraDenied(null);
+    let picked;
+    try {
+      picked = await pickPhoto(source);
+    } catch {
+      if (alive.current) setError({ message: da.aiLog.photo.failed, code: null, action: null });
+      return;
+    }
+    if (!alive.current) return;
+    if (picked.kind === 'denied') return setCameraDenied({ canAskAgain: picked.canAskAgain });
+    if (picked.kind === 'canceled') return;
+    setPreparing(true);
+    try {
+      const prepared = await preparePhoto(picked.uri);
+      // The picker's own copy is not needed any more.
+      deleteFile(picked.uri);
+      if (!alive.current) return deleteFile(prepared.uri);
+      setPhotoFile(prepared);
+    } catch (err) {
+      if (!alive.current) return;
+      const problem = err instanceof PhotoError ? err.problem : 'failed';
+      setError({ message: PREPARE_TEXT[problem], code: null, action: null });
+    } finally {
+      if (alive.current) setPreparing(false);
+    }
+  }
+
+  function changePhoto() {
+    setPhotoFile(null);
+    dropComment();
+    setError(null);
+    setMicProblem(null);
+  }
+
+  async function toggleRecording() {
+    if (recording) return void recorder.stop();
+    if (recorder.state !== 'idle' || busy || !photoRef.current) return;
+    setMicProblem(null);
+    setError(null);
+    dropComment();
+    const p = await recorder.start((outcome) => void onRecorded(outcome));
+    if (p && alive.current) setMicProblem(p);
+  }
+
+  async function onRecorded(outcome: RecordingOutcome) {
+    if (!alive.current) return;
+    if (!outcome.ok) {
+      const message = {
+        tooBig: da.aiLog.voice.tooBig,
+        empty: da.aiLog.voice.emptyRecording,
+        failed: da.aiLog.voice.micFailed,
+      }[outcome.reason];
+      setError({ message, code: null, action: 'recordAgain' });
+      return;
+    }
+    comment.current = { uri: outcome.uri, size: outcome.size };
+    await send(true);
+  }
+
+  /** ONE call with the photo (and the comment for "Billede + tale"). */
+  async function send(withComment: boolean) {
+    const p = photoRef.current;
+    const c = withComment ? comment.current : null;
+    if (!p || (withComment && !c)) return;
+    setError(null);
+    setMicProblem(null);
+    if (c && p.size + c.size > LOG_UPLOAD_MAX_BYTES) {
+      dropComment();
+      setError({ message: da.aiLog.photo.together, code: null, action: 'recordAgain' });
+      return;
+    }
+    lastWithComment.current = !!c;
+    setBusy(true);
+    stageSteps(!!c);
+    try {
+      const result = await api.parseMedia({
+        image: imageFile(p.uri),
+        meal,
+        localTime: localTimeString(),
+        ...(c ? { audio: audioFile(c.uri) } : {}),
+      });
+      if (!alive.current) return;
+      dropComment();
+      onParsed(result, c ? 'photo_voice' : 'photo');
+    } catch (err) {
+      if (!alive.current) return;
+      const { message, code } = errorInfo(err);
+      let action: PhotoErrorState['action'] = 'retry';
+      if (code === 'RATE_LIMITED') action = null;
+      else if (code && RECORD_AGAIN_CODES.has(code)) action = 'recordAgain';
+      else if (code === 'PAYLOAD_TOO_LARGE' && c) action = 'recordAgain';
+      else if (code && NEW_PHOTO_CODES.has(code)) action = 'newPhoto';
+      if (action === 'recordAgain') dropComment();
+      setError({ message, code, action });
+    } finally {
+      timers.current.forEach(clearTimeout);
+      timers.current = [];
+      if (alive.current) {
+        setSendStep('');
+        setBusy(false);
+      }
+    }
+  }
+
+  function stageSteps(withCommentNow: boolean) {
+    const delays = withCommentNow ? PHOTO_STEP_DELAYS_MS.withVoice : PHOTO_STEP_DELAYS_MS.photoOnly;
+    setSendStep(withCommentNow ? da.aiLog.steps.transcribing : da.aiLog.steps.looking);
+    const later = (text: string, ms: number) =>
+      setTimeout(() => alive.current && setSendStep(text), ms);
+    timers.current.push(
+      later(da.aiLog.steps.looking, delays.looking),
+      later(da.aiLog.steps.matching, delays.matching),
+      later(da.aiLog.steps.almost, delays.almost),
+    );
+  }
+
+  const step = preparing
+    ? da.aiLog.photo.preparing
+    : recorder.state === 'requesting'
+      ? da.aiLog.steps.askingMic
+      : recording
+        ? da.aiLog.steps.listening
+        : recorder.state === 'stopping'
+          ? da.aiLog.steps.transcribing
+          : busy
+            ? sendStep
+            : '';
+
+  return (
+    <View style={styles.panel}>
+      {photo ? (
+        <>
+          <Image
+            source={{ uri: photo.uri }}
+            accessibilityLabel={da.aiLog.photo.preview}
+            accessibilityRole="image"
+            style={[
+              styles.preview,
+              { borderColor: colors.line, aspectRatio: photo.width / Math.max(1, photo.height) },
+            ]}
+            resizeMode="contain"
+            testID="preview"
+          />
+          <LinkButton label={da.aiLog.photo.changePhoto} onPress={changePhoto} disabled={locked} />
+          {withVoice ? (
+            <>
+              <Body muted>{da.aiLog.photo.recordHint}</Body>
+              <RecordButton
+                recording={recording}
+                label={recording ? da.aiLog.photo.stopComment : da.aiLog.photo.recordComment}
+                onPress={() => void toggleRecording()}
+                disabled={busy || recorder.state === 'requesting' || recorder.state === 'stopping'}
+                testID="record"
+              />
+              {recording ? (
+                <RecordingTimer elapsed={recorder.elapsed} max={recorder.maxSeconds} />
+              ) : (
+                <Button
+                  label={da.aiLog.photo.sendWithoutComment}
+                  variant="secondary"
+                  onPress={() => void send(false)}
+                  disabled={locked}
+                />
+              )}
+            </>
+          ) : (
+            <Button
+              label={busy ? da.common.loading : da.aiLog.photo.find}
+              onPress={() => void send(false)}
+              busy={busy}
+            />
+          )}
+        </>
+      ) : (
+        <>
+          <Body>{withVoice ? da.aiLog.photo.introVoice : da.aiLog.photo.intro}</Body>
+          <Body muted>{da.aiLog.photo.privacy}</Body>
+          <Button
+            label={da.aiLog.photo.takePhoto}
+            onPress={() => void take('camera')}
+            disabled={preparing}
+          />
+          <Button
+            label={da.aiLog.photo.choosePhoto}
+            variant="secondary"
+            onPress={() => void take('library')}
+            disabled={preparing}
+          />
+        </>
+      )}
+
+      <StepText text={step} />
+
+      {cameraDenied ? (
+        <Problem
+          testID="camera-denied"
+          title={da.aiLog.photo.cameraDeniedTitle}
+          actions={
+            <>
+              {cameraDenied.canAskAgain ? (
+                <LinkButton label={da.review.tryAgain} onPress={() => void take('camera')} />
+              ) : (
+                <OpenSettings />
+              )}
+              <LinkButton label={da.aiLog.photo.choosePhoto} onPress={() => void take('library')} />
+            </>
+          }
+        >
+          {da.aiLog.photo.cameraDenied}
+        </Problem>
+      ) : null}
+
+      {micProblem ? (
+        <Problem
+          testID="problem"
+          {...(micProblem.kind === 'denied' ? { title: da.aiLog.voice.deniedTitle } : {})}
+          actions={
+            <>
+              {micProblem.kind === 'denied' && !micProblem.canAskAgain ? <OpenSettings /> : null}
+              <LinkButton
+                label={da.aiLog.photo.sendWithoutComment}
+                onPress={() => void send(false)}
+              />
+            </>
+          }
+        >
+          {micProblem.kind === 'denied' ? da.aiLog.voice.denied : da.aiLog.voice.micFailed}
+        </Problem>
+      ) : null}
+
+      {error ? (
+        <Problem
+          testID="error"
+          actions={
+            error.action === 'retry' ? (
+              <LinkButton
+                label={da.review.tryAgain}
+                onPress={() => void send(lastWithComment.current)}
+              />
+            ) : error.action === 'recordAgain' ? (
+              <LinkButton
+                label={da.aiLog.photo.recordAgain}
+                onPress={() => void toggleRecording()}
+              />
+            ) : error.action === 'newPhoto' ? (
+              <LinkButton label={da.aiLog.photo.changePhoto} onPress={changePhoto} />
+            ) : undefined
+          }
+        >
+          {error.message}
+        </Problem>
+      ) : null}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  panel: { gap: 16 },
+  preview: { width: '100%', maxHeight: 320, borderWidth: 1, borderRadius: 12 },
+});

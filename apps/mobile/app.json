@@ -69,7 +69,7 @@
         "expo-camera",
         {
           "cameraPermission": "Mundfuld.app bruger kameraet, når du vil tage et billede af din mad eller scanne en stregkode. Billederne gemmes ikke.",
-          "microphonePermission": false,
+          "microphonePermission": "Mundfuld.app bruger mikrofonen, når du vil fortælle, hvad du har spist. Lyden gemmes ikke.",
           "recordAudioAndroid": false,
           "barcodeScannerEnabled": true
         }
@@ -79,7 +79,7 @@
         {
           "photosPermission": "Mundfuld.app bruger dine billeder, når du vælger et billede af din mad. Billedet gemmes ikke.",
           "cameraPermission": "Mundfuld.app bruger kameraet, når du vil tage et billede af din mad eller scanne en stregkode. Billederne gemmes ikke.",
-          "microphonePermission": false
+          "microphonePermission": "Mundfuld.app bruger mikrofonen, når du vil fortælle, hvad du har spist. Lyden gemmes ikke."
         }
       ],
       "expo-asset"
