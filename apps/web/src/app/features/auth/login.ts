@@ -4,26 +4,22 @@ import { Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../core/auth/auth.service';
 import { localDateString } from '../../shared/format/date';
 import { da } from '../../shared/i18n/da';
-import { Logo } from '../../shared/ui/logo';
+import { Icon } from '../../shared/ui/icon';
+import { AuthShell } from './auth-shell';
 
 @Component({
   selector: 'app-login',
-  imports: [ReactiveFormsModule, RouterLink, Logo],
+  imports: [ReactiveFormsModule, RouterLink, AuthShell, Icon],
   template: `
-    <main class="page justify-center">
-      <header>
-        <h1><app-logo [height]="48" /></h1>
-        <p class="muted mt-1">{{ t.tagline }}</p>
-      </header>
-
+    <app-auth-shell>
       @if (slettet() === '1') {
-        <p class="card text-sm" role="status" data-testid="account-deleted">
+        <p class="notice" role="status" data-testid="account-deleted">
           {{ t.settings.deleted }}
         </p>
       }
 
       <form class="card flex flex-col gap-4" [formGroup]="form" (ngSubmit)="submit()" novalidate>
-        <h2 class="text-xl font-semibold">{{ t.auth.loginTitle }}</h2>
+        <h2 class="heading text-xl">{{ t.auth.loginTitle }}</h2>
 
         @if (error()) {
           <p class="alert" role="alert">{{ error() }}</p>
@@ -64,7 +60,7 @@ import { Logo } from '../../shared/ui/logo';
         </button>
       </form>
 
-      <p class="text-center">
+      <p class="-my-2 text-center">
         <a class="link inline-flex min-h-11 items-center" routerLink="/signup">{{
           t.auth.toSignup
         }}</a>
@@ -72,7 +68,12 @@ import { Logo } from '../../shared/ui/logo';
 
       <section class="flex flex-col gap-2" aria-labelledby="demo-title">
         <h2 id="demo-title" class="sr-only">{{ t.auth.demoButton }}</h2>
-        <p class="muted text-center text-sm" aria-hidden="true">{{ t.auth.or }}</p>
+        <p
+          class="muted flex items-center gap-3 text-sm before:h-px before:flex-1 before:bg-[var(--color-line)] after:h-px after:flex-1 after:bg-[var(--color-line)]"
+          aria-hidden="true"
+        >
+          {{ t.auth.or }}
+        </p>
         @if (demoError()) {
           <p class="alert" role="alert">{{ demoError() }}</p>
         }
@@ -84,14 +85,16 @@ import { Logo } from '../../shared/ui/logo';
           data-testid="demo-start"
           (click)="startDemo()"
         >
-          {{ demoBusy() ? t.auth.demoStarting : t.auth.demoButton }}
+          <app-icon name="flash" [size]="18" />{{
+            demoBusy() ? t.auth.demoStarting : t.auth.demoButton
+          }}
         </button>
-        <p id="demo-consent" class="muted text-xs">
+        <p id="demo-consent" class="muted text-[13px] leading-[18px]">
           {{ t.auth.demoConsent }}
           <a class="link" routerLink="/privatliv">{{ t.auth.consentPrivacyLink }}</a>
         </p>
       </section>
-    </main>
+    </app-auth-shell>
   `,
 })
 export class Login {

@@ -76,7 +76,7 @@ describe('Log', () => {
   it('has four working tabs (M6: photo and photo + voice enabled)', async () => {
     const { el } = await render();
     const tabs = [...el.querySelectorAll('[role=tab]')];
-    expect(tabs.map((t) => t.querySelector('span')?.textContent?.trim())).toEqual([
+    expect(tabs.map((t) => t.querySelector('span:last-child')?.textContent?.trim())).toEqual([
       da.log.tabs.voice,
       da.log.tabs.photo,
       da.log.tabs.photoVoice,

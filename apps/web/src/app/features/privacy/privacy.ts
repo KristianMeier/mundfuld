@@ -1,21 +1,22 @@
 import { Component, inject } from '@angular/core';
-import { RouterLink } from '@angular/router';
 import { AuthService } from '../../core/auth/auth.service';
 import { da } from '../../shared/i18n/da';
+import { BackButton } from '../../shared/ui/back-button';
 
 /** Privacy page (SPEC.md 11). Public: it must be readable before sign-up. Text in da.privacy. */
 @Component({
   selector: 'app-privacy',
-  imports: [RouterLink],
+  imports: [BackButton],
   template: `
     <main class="page">
       <header>
-        <a
-          class="link inline-flex min-h-11 items-center text-sm"
-          [routerLink]="auth.isLoggedIn() ? '/indstillinger' : '/login'"
-          >{{ t.back }}</a
-        >
-        <h1 class="mt-2 text-2xl font-bold tracking-tight">{{ t.title }}</h1>
+        <div class="flex items-center gap-3">
+          <app-back-button
+            [link]="auth.isLoggedIn() ? '/indstillinger' : '/login'"
+            [label]="t.back"
+          />
+          <h1 class="title">{{ t.title }}</h1>
+        </div>
         <p class="muted mt-1 text-sm">{{ t.updated }}</p>
       </header>
       <p>{{ t.intro }}</p>

@@ -24,245 +24,313 @@ import { addDays, formatDayDa, isValidDateString, localDateString } from '../../
 import { DaNumberPipe } from '../../shared/format/number';
 import { da } from '../../shared/i18n/da';
 import { type Amount, AmountPicker } from '../../shared/ui/amount-picker';
-import { Logo } from '../../shared/ui/logo';
+import { Icon } from '../../shared/ui/icon';
 
 /** The diary (SPEC.md F3): one day, four meals, totals against optional targets. */
 @Component({
   selector: 'app-diary',
-  imports: [FormsModule, RouterLink, DaNumberPipe, AmountPicker, Logo],
-  styles: `
-    dialog::backdrop {
-      background: rgb(0 0 0 / 0.4);
-    }
-  `,
+  imports: [FormsModule, RouterLink, DaNumberPipe, AmountPicker, Icon],
   template: `
-    <main class="page pb-28">
-      <header class="flex flex-col gap-3">
-        <div class="flex items-center justify-between gap-3">
-          <app-logo [height]="28" />
-          <nav class="flex items-center gap-4 text-sm">
-            <a class="link inline-flex min-h-11 items-center" routerLink="/historik">{{
-              t.nav.history
-            }}</a>
-            <a class="link inline-flex min-h-11 items-center" routerLink="/indstillinger">{{
-              t.nav.settings
-            }}</a>
-          </nav>
-        </div>
-        <div class="flex items-center justify-between gap-2">
-          <button
-            type="button"
-            class="btn-secondary min-h-11 w-11 px-0"
-            (click)="go(-1)"
-            [attr.aria-label]="t.diary.prevDay"
-          >
-            ‹
-          </button>
-          <div class="text-center">
-            <h1 class="text-xl font-bold tracking-tight" data-testid="day-title">{{ title() }}</h1>
-            @if (date() !== today()) {
-              <button type="button" class="link text-sm" (click)="goTo(today())">
-                {{ t.diary.backToToday }}
-              </button>
-            }
-          </div>
-          <button
-            type="button"
-            class="btn-secondary min-h-11 w-11 px-0"
-            (click)="go(1)"
-            [attr.aria-label]="t.diary.nextDay"
-          >
-            ›
-          </button>
-        </div>
-      </header>
-
-      <p class="sr-only" aria-live="polite">{{ status() }}</p>
-      @if (error()) {
-        <p class="alert" role="alert">{{ error() }}</p>
-      }
-      @if (notice()) {
-        <p class="card py-3 text-sm" data-testid="notice">{{ notice() }}</p>
-      }
-
-      @if (day(); as d) {
-        <section class="card" data-testid="summary">
-          @if (d.targets.kcal !== null) {
-            @let left = d.targets.kcal - d.totals.kcal;
-            <p class="text-4xl font-bold" data-testid="kcal-big">
-              {{ (left >= 0 ? left : -left) | daNumber }}
-              <span class="text-base font-semibold">{{
-                left >= 0 ? t.diary.left : t.diary.over
-              }}</span>
-            </p>
-            <p class="muted text-sm">
-              {{ d.totals.kcal | daNumber }} {{ t.diary.eaten }} ·
-              {{ t.diary.ofTarget(fmt(d.targets.kcal)) }}
-            </p>
-            <div
-              class="mt-3 h-2 overflow-hidden rounded-full bg-[var(--color-line)]"
-              aria-hidden="true"
-            >
-              <div
-                class="h-full rounded-full bg-[var(--color-accent)]"
-                [style.width.%]="pct(d.totals.kcal, d.targets.kcal)"
-              ></div>
-            </div>
-          } @else {
-            <p class="text-4xl font-bold" data-testid="kcal-big">
-              {{ d.totals.kcal | daNumber }}
-              <span class="text-base font-semibold">{{ t.diary.eaten }}</span>
-            </p>
-          }
-          <dl class="mt-4 grid grid-cols-3 gap-3 text-sm">
-            <div>
-              <dt class="muted">{{ t.diary.protein }}</dt>
-              <dd class="font-semibold">
-                {{ d.totals.protein | daNumber: 1
-                }}{{ d.targets.protein !== null ? ' / ' + fmt(d.targets.protein) : '' }} g
-              </dd>
-              @if (d.targets.protein !== null) {
-                <div
-                  class="mt-1 h-1.5 overflow-hidden rounded-full bg-[var(--color-line)]"
-                  aria-hidden="true"
-                >
-                  <div
-                    class="h-full rounded-full bg-[var(--color-accent)]"
-                    [style.width.%]="pct(d.totals.protein, d.targets.protein)"
-                  ></div>
-                </div>
-              }
-            </div>
-            <div>
-              <dt class="muted">{{ t.diary.carbs }}</dt>
-              <dd class="font-semibold">{{ d.totals.carbs | daNumber: 1 }} g</dd>
-            </div>
-            <div>
-              <dt class="muted">{{ t.diary.fat }}</dt>
-              <dd class="font-semibold">{{ d.totals.fat | daNumber: 1 }} g</dd>
-            </div>
-          </dl>
-        </section>
-
-        @if (d.totals.kcal === 0 && isEmpty(d)) {
-          <p class="muted text-center">{{ t.diary.emptyDay }}</p>
-        }
-
-        @for (meal of meals; track meal) {
-          @let m = d.meals[meal];
-          <section
-            class="card p-0"
-            [attr.aria-labelledby]="'meal-' + meal"
-            [attr.data-testid]="'meal-' + meal"
-          >
-            <header class="flex items-center justify-between px-5 pt-4">
-              <h2 [id]="'meal-' + meal" class="font-semibold">{{ t.diary.meals[meal] }}</h2>
-              <span class="muted text-sm">{{ m.totals.kcal | daNumber }} kcal</span>
-            </header>
-            <ul class="mt-2">
-              @for (e of m.entries; track e.id) {
-                <li>
-                  <button
-                    type="button"
-                    class="flex min-h-12 w-full items-center justify-between gap-3 px-5 py-2 text-left hover:bg-[var(--color-line)]/30"
-                    (click)="openEdit(e)"
-                  >
-                    <span>
-                      <span class="block">{{ e.foodName }}</span>
-                      <span class="muted block text-sm">{{ amountText(e) }}</span>
-                    </span>
-                    <span class="shrink-0 text-sm font-semibold"
-                      >{{ e.nutrition.kcal | daNumber }} kcal</span
-                    >
+    <main class="page-wide">
+      <div class="lg:grid lg:grid-cols-[360px_minmax(0,1fr)] lg:items-start lg:gap-10">
+        <div class="flex flex-col gap-5 lg:sticky lg:top-24">
+          <header class="flex items-center gap-2">
+            <div class="min-w-0 flex-1">
+              <h1 class="title" data-testid="day-title">{{ title() }}</h1>
+              <p class="muted text-[15px] font-medium">
+                {{ subtitle() }}
+                @if (date() !== today()) {
+                  ·
+                  <button type="button" class="link" (click)="goTo(today())">
+                    {{ t.diary.backToToday }}
                   </button>
-                </li>
-              } @empty {
-                <li class="muted px-5 py-1 text-sm">{{ t.diary.emptyMeal }}</li>
-              }
-            </ul>
-            <div class="flex flex-wrap gap-x-4 gap-y-1 px-5 pt-1 pb-4 text-sm">
-              <a
-                class="link inline-flex min-h-11 items-center"
-                routerLink="/search"
-                [queryParams]="{ dato: date(), maaltid: meal }"
-                [attr.aria-label]="t.diary.addTo(t.diary.meals[meal])"
-                >+ {{ t.diary.add }}</a
-              >
-              @if (m.entries.length === 0) {
-                <button
-                  type="button"
-                  class="link min-h-11"
-                  (click)="copy(addDaysTo(-1), date(), meal)"
-                >
-                  {{ t.diary.copyFromYesterday }}
-                </button>
-              } @else if (date() !== today()) {
-                <button type="button" class="link min-h-11" (click)="copy(date(), today(), meal)">
-                  {{ t.diary.copyToToday }}
-                </button>
-              }
-              @if (m.entries.length > 0) {
-                <button
-                  type="button"
-                  class="link min-h-11"
-                  [attr.aria-label]="t.savedMeals.saveAsLabel(t.diary.meals[meal])"
-                  (click)="openSaveMeal(meal)"
-                  [attr.data-testid]="'save-meal-' + meal"
-                >
-                  {{ t.savedMeals.saveAs }}
-                </button>
-              }
+                }
+              </p>
             </div>
-          </section>
-        }
-      } @else if (!error()) {
-        <div
-          class="flex flex-col gap-6"
-          role="status"
-          aria-busy="true"
-          [attr.aria-label]="t.common.loading"
-        >
-          <div class="card h-40 animate-pulse"></div>
-          <div class="card h-28 animate-pulse"></div>
-          <div class="card h-28 animate-pulse"></div>
-        </div>
-      } @else {
-        <button type="button" class="btn-secondary" (click)="load(date())">
-          {{ t.common.retry }}
-        </button>
-      }
+            <button
+              type="button"
+              class="icon-btn"
+              (click)="go(-1)"
+              [attr.aria-label]="t.diary.prevDay"
+            >
+              <app-icon name="chevronLeft" />
+            </button>
+            <button
+              type="button"
+              class="icon-btn"
+              (click)="go(1)"
+              [attr.aria-label]="t.diary.nextDay"
+            >
+              <app-icon name="chevronRight" />
+            </button>
+          </header>
 
-      <div
-        class="fixed inset-x-0 bottom-0 bg-gradient-to-t from-[var(--color-surface)] via-[var(--color-surface)] to-transparent pt-6 pb-5"
-      >
-        <div class="mx-auto flex max-w-[480px] gap-3 px-5">
-          <a
-            class="btn-primary flex flex-1 items-center justify-center text-lg"
-            routerLink="/log"
-            [queryParams]="{ dato: date(), maaltid: defaultMeal() }"
-            >{{ t.diary.logFood }}</a
-          >
-          <a
-            class="btn-secondary flex shrink-0 items-center justify-center bg-[var(--color-surface-raised)]"
-            routerLink="/barcode"
-            [queryParams]="{ dato: date(), maaltid: defaultMeal() }"
-            [attr.aria-label]="t.diary.barcodeLabel"
-            data-testid="barcode-link"
-            >{{ t.diary.barcode }}</a
-          >
+          <p class="sr-only" aria-live="polite">{{ status() }}</p>
+          @if (error()) {
+            <p class="alert" role="alert">{{ error() }}</p>
+          }
+          @if (notice()) {
+            <p class="notice" data-testid="notice">{{ notice() }}</p>
+          }
+
+          @if (day(); as d) {
+            <section
+              class="rounded-[28px] bg-[var(--color-plate)] p-5 text-[var(--color-plate-ink)]"
+              data-testid="summary"
+              [attr.aria-label]="t.diary.summaryLabel"
+            >
+              @if (d.targets.kcal !== null) {
+                @let left = d.targets.kcal - d.totals.kcal;
+                <div class="flex items-center gap-5">
+                  <div class="relative size-[136px] shrink-0">
+                    <svg viewBox="0 0 132 132" class="size-full -rotate-90" aria-hidden="true">
+                      <circle
+                        cx="66"
+                        cy="66"
+                        r="57"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-opacity="0.14"
+                        stroke-width="11"
+                      />
+                      <circle
+                        cx="66"
+                        cy="66"
+                        r="57"
+                        fill="none"
+                        stroke="var(--color-plate-ring)"
+                        stroke-width="11"
+                        stroke-linecap="round"
+                        [attr.stroke-dasharray]="ring.circumference"
+                        [attr.stroke-dashoffset]="ringOffset(d.totals.kcal, d.targets.kcal)"
+                        class="transition-[stroke-dashoffset] duration-700 ease-out"
+                      />
+                    </svg>
+                    <p
+                      class="absolute inset-0 flex flex-col items-center justify-center text-center"
+                      data-testid="kcal-big"
+                    >
+                      <span class="num text-[30px] leading-8 font-extrabold tracking-[-0.02em]">{{
+                        (left >= 0 ? left : -left) | daNumber
+                      }}</span>
+                      <span
+                        class="max-w-[100px] text-[12px] leading-4 font-semibold text-[var(--color-plate-muted)]"
+                      >
+                        {{ left >= 0 ? t.diary.left : t.diary.over }}</span
+                      >
+                    </p>
+                  </div>
+                  <dl class="num flex min-w-0 flex-1 flex-col gap-3">
+                    <div>
+                      <dt class="text-[13px] font-semibold text-[var(--color-plate-muted)]">
+                        {{ t.diary.eatenLabel }}
+                      </dt>
+                      <dd class="text-lg leading-6 font-bold">
+                        {{ d.totals.kcal | daNumber }} kcal
+                      </dd>
+                    </div>
+                    <div>
+                      <dt class="text-[13px] font-semibold text-[var(--color-plate-muted)]">
+                        {{ t.diary.goalLabel }}
+                      </dt>
+                      <dd class="text-lg leading-6 font-bold">
+                        {{ d.targets.kcal | daNumber }} kcal
+                      </dd>
+                    </div>
+                  </dl>
+                </div>
+              } @else {
+                <p data-testid="kcal-big">
+                  <span class="num text-[40px] leading-[44px] font-extrabold tracking-[-0.02em]">{{
+                    d.totals.kcal | daNumber
+                  }}</span>&nbsp;<span class="ml-1 font-semibold text-[var(--color-plate-muted)]">{{
+                    t.diary.eaten
+                  }}</span>
+                </p>
+                <a
+                  routerLink="/goals"
+                  class="mt-1 inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-[var(--color-plate-ring)]"
+                >
+                  <app-icon name="target" [size]="16" />{{ t.diary.setGoal }}
+                </a>
+              }
+
+              <div
+                class="mt-5 flex h-2 gap-0.5 overflow-hidden rounded-full bg-white/10"
+                aria-hidden="true"
+              >
+                @for (m of macroSplit(d); track m.key) {
+                  <div class="h-full" [style.width.%]="m.pct" [style.background]="m.colour"></div>
+                }
+              </div>
+              <dl class="num mt-3 grid grid-cols-3 gap-2 text-sm">
+                @for (m of macroSplit(d); track m.key) {
+                  <div class="min-w-0">
+                    <dt
+                      class="flex items-center gap-1.5 text-[13px] font-semibold text-[var(--color-plate-muted)]"
+                    >
+                      <span
+                        class="size-2 shrink-0 rounded-full"
+                        [style.background]="m.colour"
+                      ></span
+                      >{{ m.label }}
+                    </dt>
+                    <dd class="mt-0.5 font-bold">
+                      {{ m.grams | daNumber: 1
+                      }}{{ m.target !== null ? ' / ' + fmt(m.target) : '' }} g
+                    </dd>
+                  </div>
+                }
+              </dl>
+            </section>
+          } @else if (!error()) {
+            <div
+              class="h-[252px] animate-pulse rounded-[28px] bg-[var(--color-surface-sunken)]"
+              role="status"
+              aria-busy="true"
+              [attr.aria-label]="t.common.loading"
+            ></div>
+          }
+
+          <div class="grid grid-cols-[1fr_auto_auto] gap-2">
+            <a
+              class="btn-primary"
+              routerLink="/log"
+              [queryParams]="{ dato: date(), maaltid: defaultMeal() }"
+              ><app-icon name="mic" />{{ t.diary.logFood }}</a
+            >
+            <a
+              class="btn-secondary px-4"
+              routerLink="/barcode"
+              [queryParams]="{ dato: date(), maaltid: defaultMeal() }"
+              [attr.aria-label]="t.diary.barcodeLabel"
+              [attr.title]="t.diary.barcodeLabel"
+              data-testid="barcode-link"
+              ><app-icon name="barcode"
+            /></a>
+            <a
+              class="btn-secondary px-4"
+              routerLink="/search"
+              [queryParams]="{ dato: date(), maaltid: defaultMeal() }"
+              [attr.aria-label]="t.diary.searchLabel"
+              [attr.title]="t.diary.searchLabel"
+              data-testid="search-link"
+              ><app-icon name="search"
+            /></a>
+          </div>
+        </div>
+
+        <div class="mt-8 flex flex-col gap-7 lg:mt-0">
+          @if (day(); as d) {
+            @if (d.totals.kcal === 0 && isEmpty(d)) {
+              <div class="flex flex-col items-center gap-3 px-6 pt-2 text-center">
+                <span class="icon-well size-12 rounded-2xl"
+                  ><app-icon name="utensils" [size]="22"
+                /></span>
+                <p class="muted max-w-[32ch]">{{ t.diary.emptyDay }}</p>
+              </div>
+            }
+
+            @for (meal of meals; track meal) {
+              @let m = d.meals[meal];
+              <section [attr.aria-labelledby]="'meal-' + meal" [attr.data-testid]="'meal-' + meal">
+                <header class="mb-2 flex items-baseline justify-between px-1">
+                  <h2 [id]="'meal-' + meal" class="heading">{{ t.diary.meals[meal] }}</h2>
+                  <span class="muted num text-[15px] font-semibold"
+                    >{{ m.totals.kcal | daNumber }} kcal</span
+                  >
+                </header>
+                <div
+                  class="overflow-hidden rounded-[20px] border border-[var(--color-line)] bg-[var(--color-surface-raised)]"
+                >
+                  <ul>
+                    @for (e of m.entries; track e.id) {
+                      <li class="border-[var(--color-line)] [&+&]:border-t">
+                        <button
+                          type="button"
+                          class="flex min-h-14 w-full items-center justify-between gap-4 px-4 py-3 text-left transition hover:bg-[var(--color-surface-sunken)]"
+                          (click)="openEdit(e)"
+                        >
+                          <span class="min-w-0">
+                            <span class="line-clamp-2 block font-medium">{{ e.foodName }}</span>
+                            <span class="muted num block text-sm">{{ amountText(e) }}</span>
+                          </span>
+                          <span class="num shrink-0 font-semibold"
+                            >{{ e.nutrition.kcal | daNumber }}
+                            <span class="muted text-sm font-medium">kcal</span></span
+                          >
+                        </button>
+                      </li>
+                    } @empty {
+                      <li class="muted px-4 pt-3.5 text-[15px]">{{ t.diary.emptyMeal }}</li>
+                    }
+                  </ul>
+                  <div
+                    class="flex flex-wrap items-center gap-x-1 border-[var(--color-line)] px-2 py-1"
+                    [class.border-t]="m.entries.length > 0"
+                  >
+                    <a
+                      class="btn-quiet text-[15px]"
+                      routerLink="/search"
+                      [queryParams]="{ dato: date(), maaltid: meal }"
+                      [attr.aria-label]="t.diary.addTo(t.diary.meals[meal])"
+                      ><app-icon name="plus" [size]="18" />{{ t.diary.add }}</a
+                    >
+                    <span class="flex-1"></span>
+                    @if (m.entries.length === 0) {
+                      <button
+                        type="button"
+                        class="btn-quiet text-[15px] font-medium"
+                        (click)="copy(addDaysTo(-1), date(), meal)"
+                      >
+                        <app-icon name="copy" [size]="16" />{{ t.diary.copyFromYesterday }}
+                      </button>
+                    } @else {
+                      @if (date() !== today()) {
+                        <button
+                          type="button"
+                          class="btn-quiet text-[15px] font-medium"
+                          (click)="copy(date(), today(), meal)"
+                        >
+                          {{ t.diary.copyToToday }}
+                        </button>
+                      }
+                      <button
+                        type="button"
+                        class="btn-quiet text-[15px] font-medium"
+                        [attr.aria-label]="t.savedMeals.saveAsLabel(t.diary.meals[meal])"
+                        (click)="openSaveMeal(meal)"
+                        [attr.data-testid]="'save-meal-' + meal"
+                      >
+                        <app-icon name="bookmark" [size]="16" />{{ t.savedMeals.saveAs }}
+                      </button>
+                    }
+                  </div>
+                </div>
+              </section>
+            }
+          } @else if (!error()) {
+            @for (i of [1, 2, 3]; track i) {
+              <div class="h-32 animate-pulse rounded-[20px] bg-[var(--color-surface-sunken)]"></div>
+            }
+          } @else {
+            <button type="button" class="btn-secondary" (click)="load(date())">
+              <app-icon name="refresh" />{{ t.common.retry }}
+            </button>
+          }
         </div>
       </div>
     </main>
 
     <dialog
       #saveMealDialog
-      class="m-auto w-[min(440px,calc(100vw-2rem))] rounded-2xl bg-[var(--color-surface-raised)] p-0 text-[var(--color-ink)]"
+      class="m-auto w-[min(460px,calc(100vw-2rem))] rounded-[24px] max-sm:mb-0 max-sm:w-full max-sm:max-w-none max-sm:rounded-b-none max-sm:pb-[env(safe-area-inset-bottom)] border border-[var(--color-line)] bg-[var(--color-surface-raised)] p-0 text-[var(--color-ink)]"
       aria-labelledby="save-meal-title"
       (close)="savingMeal.set(null)"
     >
       @if (savingMeal(); as meal) {
-        <form class="flex flex-col gap-4 p-5" (submit)="$event.preventDefault(); saveMeal(meal)">
-          <h2 id="save-meal-title" class="text-lg font-semibold">
+        <form class="flex flex-col gap-4 p-6" (submit)="$event.preventDefault(); saveMeal(meal)">
+          <h2 id="save-meal-title" class="heading">
             {{ t.savedMeals.dialogTitle }}
           </h2>
           <p class="muted text-sm">{{ t.savedMeals.dialogText }}</p>
@@ -298,17 +366,17 @@ import { Logo } from '../../shared/ui/logo';
 
     <dialog
       #editDialog
-      class="m-auto w-[min(440px,calc(100vw-2rem))] rounded-2xl bg-[var(--color-surface-raised)] p-0 text-[var(--color-ink)]"
+      class="m-auto w-[min(460px,calc(100vw-2rem))] rounded-[24px] max-sm:mb-0 max-sm:w-full max-sm:max-w-none max-sm:rounded-b-none max-sm:pb-[env(safe-area-inset-bottom)] border border-[var(--color-line)] bg-[var(--color-surface-raised)] p-0 text-[var(--color-ink)]"
       aria-labelledby="edit-title"
       (close)="editing.set(null)"
     >
       @if (editing(); as e) {
         <form
-          class="flex flex-col gap-4 p-5"
+          class="flex flex-col gap-4 p-6"
           method="dialog"
           (submit)="$event.preventDefault(); saveEdit()"
         >
-          <h2 id="edit-title" class="text-lg font-semibold">{{ e.foodName }}</h2>
+          <h2 id="edit-title" class="heading">{{ e.foodName }}</h2>
           @if (editFood(); as f) {
             <app-amount-picker
               [per100g]="f.per100g"
@@ -328,8 +396,13 @@ import { Logo } from '../../shared/ui/logo';
             </select>
           </div>
           <div class="flex gap-3">
-            <button type="button" class="btn-secondary" (click)="deleteEntry(e)">
-              {{ t.diary.edit.delete }}
+            <button
+              type="button"
+              class="btn-danger px-4"
+              (click)="deleteEntry(e)"
+              [attr.aria-label]="t.diary.edit.delete"
+            >
+              <app-icon name="trash" [size]="18" />
             </button>
             <button type="button" class="btn-secondary ml-auto" (click)="closeEdit()">
               {{ t.diary.edit.cancel }}
@@ -390,6 +463,11 @@ export class Diary {
     return capitalize(formatDayDa(d));
   });
 
+  /** Full date under the title ("fredag 27. november"). */
+  protected readonly subtitle = computed(() => formatDayDa(this.date()));
+
+  protected readonly ring = { circumference: 2 * Math.PI * 57 };
+
   protected readonly defaultMeal = computed<Meal>(() =>
     this.date() === this.today() ? mealForTime(new Date()) : 'dinner',
   );
@@ -418,6 +496,15 @@ export class Diary {
 
   protected pct(value: number, target: number): number {
     return target > 0 ? Math.min(100, (value / target) * 100) : 0;
+  }
+
+  /** Stroke offset for the calorie ring: the ring closes at the goal and stays closed above it. */
+  protected ringOffset(kcal: number, target: number): number {
+    return this.ring.circumference * (1 - ringFraction(kcal, target));
+  }
+
+  protected macroSplit(d: DiaryDay) {
+    return macroSplit(d.totals, d.targets.protein);
   }
 
   protected isEmpty(d: DiaryDay): boolean {
@@ -554,6 +641,48 @@ export class Diary {
       this.busy.set(false);
     }
   }
+}
+
+/** How much of the calorie ring is filled (0–1). Never more than full: no "over" colour. */
+export function ringFraction(kcal: number, target: number): number {
+  if (!(target > 0) || !(kcal > 0)) return 0;
+  return Math.min(1, kcal / target);
+}
+
+/** Protein, carbs and fat with each one's share of the macro energy (4/4/9 kcal per gram). */
+export function macroSplit(
+  totals: { protein: number; carbs: number; fat: number },
+  proteinTarget: number | null,
+) {
+  const energy = { protein: totals.protein * 4, carbs: totals.carbs * 4, fat: totals.fat * 9 };
+  const sum = energy.protein + energy.carbs + energy.fat;
+  const pct = (e: number) => (sum > 0 ? (e / sum) * 100 : 0);
+  return [
+    {
+      key: 'protein',
+      label: da.diary.protein,
+      grams: totals.protein,
+      target: proteinTarget,
+      pct: pct(energy.protein),
+      colour: 'var(--color-protein-on-plate)',
+    },
+    {
+      key: 'carbs',
+      label: da.diary.carbs,
+      grams: totals.carbs,
+      target: null,
+      pct: pct(energy.carbs),
+      colour: 'var(--color-carbs-on-plate)',
+    },
+    {
+      key: 'fat',
+      label: da.diary.fat,
+      grams: totals.fat,
+      target: null,
+      pct: pct(energy.fat),
+      colour: 'var(--color-fat-on-plate)',
+    },
+  ] as const;
 }
 
 function capitalize(s: string): string {

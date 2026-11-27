@@ -30,6 +30,8 @@ import { DaNumberPipe } from '../../shared/format/number';
 import { da } from '../../shared/i18n/da';
 import { type Amount, AmountPicker } from '../../shared/ui/amount-picker';
 import { ReviewDraftService, parsePickTarget } from '../log/review-draft';
+import { BackButton } from '../../shared/ui/back-button';
+import { Icon } from '../../shared/ui/icon';
 
 export const SEARCH_DEBOUNCE_MS = 250;
 
@@ -41,31 +43,32 @@ export const SEARCH_DEBOUNCE_MS = 250;
  */
 @Component({
   selector: 'app-search',
-  imports: [FormsModule, RouterLink, DaNumberPipe, AmountPicker],
+  imports: [FormsModule, RouterLink, DaNumberPipe, AmountPicker, BackButton, Icon],
   template: `
     <main class="page">
       <header class="flex items-center gap-3">
         @if (selected()) {
-          <button type="button" class="link min-h-11" (click)="selected.set(null)">
-            ← {{ t.search.back }}
+          <button
+            type="button"
+            class="icon-btn"
+            (click)="selected.set(null)"
+            [attr.aria-label]="t.search.back"
+          >
+            <app-icon name="chevronLeft" />
           </button>
         } @else if (pickMode()) {
           <a
-            class="link inline-flex min-h-11 items-center"
+            class="icon-btn"
             routerLink="/log"
             [queryParams]="logParams()"
             (click)="cancelPick()"
-            >← {{ t.search.back }}</a
-          >
+            [attr.aria-label]="t.search.back"
+            ><app-icon name="chevronLeft"
+          /></a>
         } @else {
-          <a
-            class="link inline-flex min-h-11 items-center"
-            routerLink="/"
-            [queryParams]="backParams()"
-            >← {{ t.search.back }}</a
-          >
+          <app-back-button link="/" [queryParams]="backParams()" [label]="t.search.back" />
         }
-        <h1 class="text-xl font-bold tracking-tight">{{ t.search.title }}</h1>
+        <h1 class="title">{{ t.search.title }}</h1>
       </header>
 
       @if (error()) {
@@ -76,7 +79,7 @@ export const SEARCH_DEBOUNCE_MS = 250;
         <section class="card flex flex-col gap-4" aria-labelledby="food-name">
           <div class="flex items-start justify-between gap-3">
             <div>
-              <h2 id="food-name" class="text-lg font-semibold">{{ f.name }}</h2>
+              <h2 id="food-name" class="heading">{{ f.name }}</h2>
               <p class="muted text-sm">
                 {{ sourceLabel(f.source) }} · {{ f.per100g.kcal | daNumber }} kcal
                 {{ t.search.per100 }}
@@ -122,12 +125,17 @@ export const SEARCH_DEBOUNCE_MS = 250;
           }
         </section>
       } @else {
-        <div>
+        <div class="relative">
           <label class="sr-only" for="q">{{ t.search.label }}</label>
+          <app-icon
+            name="search"
+            [size]="20"
+            class="muted pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2"
+          />
           <input
             #q
             id="q"
-            class="input"
+            class="input pl-11"
             type="search"
             autocomplete="off"
             enterkeyhint="search"
@@ -141,7 +149,10 @@ export const SEARCH_DEBOUNCE_MS = 250;
         </p>
 
         @if (query().trim()) {
-          <ul class="card divide-y divide-[var(--color-line)] p-0" data-testid="results">
+          <ul
+            class="card divide-y divide-[var(--color-line)] overflow-hidden p-0"
+            data-testid="results"
+          >
             @for (item of results(); track item.id) {
               <li>
                 <button
@@ -174,8 +185,10 @@ export const SEARCH_DEBOUNCE_MS = 250;
           <!-- Open Food Facts only on a button press, never while typing (OFF rules, F6). -->
           @if (offResults(); as off) {
             <section aria-labelledby="off-title" data-testid="off-results">
-              <h2 id="off-title" class="label">{{ t.search.offResults }}</h2>
-              <ul class="card divide-y divide-[var(--color-line)] p-0">
+              <h2 id="off-title" class="muted mb-2 px-1 text-sm font-semibold">
+                {{ t.search.offResults }}
+              </h2>
+              <ul class="card divide-y divide-[var(--color-line)] overflow-hidden p-0">
                 @for (item of off; track item.id) {
                   <li>
                     <button
@@ -237,9 +250,11 @@ export const SEARCH_DEBOUNCE_MS = 250;
           }
           @if (!pickMode()) {
             <section aria-labelledby="saved-title" data-testid="saved-meals">
-              <h2 id="saved-title" class="label">{{ t.savedMeals.title }}</h2>
+              <h2 id="saved-title" class="muted mb-2 px-1 text-sm font-semibold">
+                {{ t.savedMeals.title }}
+              </h2>
               @if (savedMeals().length) {
-                <ul class="card divide-y divide-[var(--color-line)] p-0">
+                <ul class="card divide-y divide-[var(--color-line)] overflow-hidden p-0">
                   @for (m of savedMeals(); track m.id) {
                     <li class="flex items-center gap-2 px-4 py-2">
                       <span class="min-w-0 flex-1">
@@ -277,8 +292,10 @@ export const SEARCH_DEBOUNCE_MS = 250;
           }
           @if (favorites().length) {
             <section aria-labelledby="fav-title">
-              <h2 id="fav-title" class="label">{{ t.search.favorites }}</h2>
-              <ul class="card divide-y divide-[var(--color-line)] p-0">
+              <h2 id="fav-title" class="muted mb-2 px-1 text-sm font-semibold">
+                {{ t.search.favorites }}
+              </h2>
+              <ul class="card divide-y divide-[var(--color-line)] overflow-hidden p-0">
                 @for (item of favorites(); track item.id) {
                   <li>
                     <button
@@ -295,8 +312,10 @@ export const SEARCH_DEBOUNCE_MS = 250;
           }
           @if (recent().length) {
             <section aria-labelledby="recent-title">
-              <h2 id="recent-title" class="label">{{ t.search.recent }}</h2>
-              <ul class="card divide-y divide-[var(--color-line)] p-0">
+              <h2 id="recent-title" class="muted mb-2 px-1 text-sm font-semibold">
+                {{ t.search.recent }}
+              </h2>
+              <ul class="card divide-y divide-[var(--color-line)] overflow-hidden p-0">
                 @for (item of recent(); track item.id) {
                   <li>
                     <button

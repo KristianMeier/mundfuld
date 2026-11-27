@@ -1,6 +1,6 @@
 import { Component, computed, inject, input, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { Router, RouterLink } from '@angular/router';
+import { Router } from '@angular/router';
 import {
   KCAL_TARGET_MAX,
   KCAL_TARGET_MIN,
@@ -11,6 +11,7 @@ import { apiErrorMessage } from '../../core/api/diary.service';
 import { ProfileService } from '../../core/api/profile.service';
 import { parseDaNumber } from '../../shared/format/number';
 import { da } from '../../shared/i18n/da';
+import { BackButton } from '../../shared/ui/back-button';
 
 type KcalError = 'kcalLow' | 'kcalHigh' | 'kcalInvalid' | null;
 
@@ -18,18 +19,21 @@ type KcalError = 'kcalLow' | 'kcalHigh' | 'kcalInvalid' | null;
  * Optional daily targets. Used as onboarding (`/onboarding`, can be skipped) and to edit
  * targets later (`/goals`). Mundfuld never asks for weight, height or age.
  */
+import { Icon } from '../../shared/ui/icon';
 @Component({
   selector: 'app-goals',
-  imports: [FormsModule, RouterLink],
+  imports: [FormsModule, BackButton, Icon],
   template: `
     <main class="page">
       <header>
-        @if (editing()) {
-          <a class="link text-sm" routerLink="/indstillinger">← {{ t.search.back }}</a>
-        }
-        <h1 class="mt-2 text-2xl font-bold tracking-tight">
-          {{ editing() ? t.goals.editTitle : t.goals.title }}
-        </h1>
+        <div class="flex items-center gap-3">
+          @if (editing()) {
+            <app-back-button link="/indstillinger" [label]="t.search.back" />
+          }
+          <h1 class="title">
+            {{ editing() ? t.goals.editTitle : t.goals.title }}
+          </h1>
+        </div>
         @if (!editing()) {
           <p class="muted mt-2">{{ t.goals.intro }}</p>
         }
@@ -72,7 +76,7 @@ type KcalError = 'kcalLow' | 'kcalHigh' | 'kcalInvalid' | null;
           }
         </div>
         <button class="btn-primary" type="submit" [disabled]="busy()">
-          {{ busy() ? t.common.loading : t.goals.save }}
+          <app-icon name="check" />{{ busy() ? t.common.loading : t.goals.save }}
         </button>
         @if (!editing()) {
           <button class="btn-secondary w-full" type="button" [disabled]="busy()" (click)="skip()">

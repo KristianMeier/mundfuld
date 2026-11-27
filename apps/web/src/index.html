@@ -6,22 +6,23 @@
     <base href="/" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="description" content="Log din mad med billede, tale eller tekst." />
-    <meta name="theme-color" content="#fbf8f4" media="(prefers-color-scheme: light)" />
-    <meta name="theme-color" content="#171411" media="(prefers-color-scheme: dark)" />
+    <meta name="theme-color" content="#f3f5f3" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0e1412" media="(prefers-color-scheme: dark)" />
     <script>
       // Apply the stored theme before first paint (see ThemeService; keep key and colours in sync).
       try {
         var theme = localStorage.getItem('mundfuld.theme');
         if (theme === 'light' || theme === 'dark') {
           document.documentElement.setAttribute('data-theme', theme);
-          var color = theme === 'dark' ? '#171411' : '#fbf8f4';
+          var color = theme === 'dark' ? '#0e1412' : '#f3f5f3';
           document.querySelectorAll('meta[name="theme-color"]').forEach(function (m) {
             m.setAttribute('content', color);
           });
         }
       } catch (e) {}
     </script>
-    <link rel="icon" type="image/x-icon" href="favicon.ico" />
+    <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+    <link rel="icon" type="image/x-icon" href="favicon.ico" sizes="32x32" />
     <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png" />
     <link rel="apple-touch-icon" href="apple-touch-icon.png" />
     <link rel="manifest" href="manifest.webmanifest" />

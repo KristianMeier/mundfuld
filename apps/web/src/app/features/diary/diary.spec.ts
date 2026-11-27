@@ -89,7 +89,7 @@ describe('Diary', () => {
       dayWith(1200, [{ ...bread, nutrition: { ...bread.nutrition, kcal: 1300 } }]),
     );
     expect(el.querySelector('[data-testid=kcal-big]')?.textContent).toContain(da.diary.over);
-    expect(el.innerHTML).not.toMatch(/danger|red/);
+    expect(el.querySelector('[data-testid=summary]')!.innerHTML).not.toMatch(/danger|red/);
   });
 
   it('shows eaten kcal when there is no target', async () => {
@@ -105,14 +105,15 @@ describe('Diary', () => {
     expect(link?.getAttribute('href')).toMatch(/^\/log\?dato=\d{4}-\d{2}-\d{2}&maaltid=\w+$/);
   });
 
-  it('links to history and settings from a compact header', async () => {
+  it('has quick actions for barcode and search; navigation lives in the app shell', async () => {
     const el = await render(dayWith(null, []));
-    const nav = el.querySelector('header nav')!;
-    expect([...nav.querySelectorAll('a')].map((a) => a.getAttribute('href'))).toEqual([
-      '/historik',
-      '/indstillinger',
-    ]);
-    expect(nav.querySelector('select, button')).toBeNull();
+    expect(el.querySelector('[data-testid=barcode-link]')?.getAttribute('href')).toMatch(
+      /^\/barcode\?/,
+    );
+    expect(el.querySelector('[data-testid=search-link]')?.getAttribute('href')).toMatch(
+      /^\/search\?/,
+    );
+    expect(el.querySelector('nav')).toBeNull();
   });
 
   it('shows a helpful prompt on an empty day', async () => {

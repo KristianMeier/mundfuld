@@ -27,6 +27,8 @@ import { Review } from './review';
 import { PhotoLog } from './photo-log';
 import { type AiLogSource, ReviewDraftService } from './review-draft';
 import { VoiceLog, focusWhenReady } from './voice-log';
+import { BackButton } from '../../shared/ui/back-button';
+import { Icon } from '../../shared/ui/icon';
 
 export { STEP_DELAYS_MS } from './log-steps';
 
@@ -52,17 +54,12 @@ const MODE_FOR_SOURCE: Record<AiLogSource, Mode> = {
  */
 @Component({
   selector: 'app-log',
-  imports: [FormsModule, RouterLink, Review, VoiceLog, PhotoLog],
+  imports: [FormsModule, RouterLink, Review, VoiceLog, PhotoLog, BackButton, Icon],
   template: `
     <main class="page pb-10">
       <header class="flex items-center gap-3">
-        <a
-          class="link inline-flex min-h-11 items-center"
-          routerLink="/"
-          [queryParams]="backParams()"
-          >← {{ t.log.back }}</a
-        >
-        <h1 #heading class="text-xl font-bold tracking-tight" tabindex="-1">
+        <app-back-button link="/" [queryParams]="backParams()" [label]="t.log.back" />
+        <h1 #heading class="title outline-none" tabindex="-1">
           {{ result()?.items.length ? t.review.title : t.log.title }}
         </h1>
       </header>
@@ -76,25 +73,25 @@ const MODE_FOR_SOURCE: Record<AiLogSource, Mode> = {
           (retry)="tryAgain()"
         />
       } @else {
-        <div role="tablist" [attr.aria-label]="t.log.modes" class="grid grid-cols-4 gap-2">
+        <div role="tablist" [attr.aria-label]="t.log.modes" class="segmented">
           @for (m of modes; track m.id) {
             <button
               type="button"
               role="tab"
               [id]="'tab-' + m.id"
               [attr.tabindex]="mode() === m.id ? 0 : -1"
-              class="flex min-h-14 flex-col items-center justify-center rounded-xl border px-1 text-sm font-semibold"
-              [class]="
-                mode() === m.id
-                  ? 'border-[var(--color-accent)] ring-2 ring-[var(--color-accent)]/30'
-                  : 'border-[var(--color-line)] opacity-70'
-              "
+              class="segment min-h-16 text-[13px] leading-4"
               [attr.aria-selected]="mode() === m.id"
               [attr.aria-disabled]="!m.enabled"
               [attr.aria-controls]="m.id === mode() ? 'panel-' + m.id : null"
               (click)="m.enabled && selectMode(m.id)"
               (keydown)="onTabKey($event)"
             >
+              <span class="flex items-center gap-0.5" aria-hidden="true">
+                @for (icon of tabIcons[m.id]; track icon) {
+                  <app-icon [name]="icon" [size]="20" />
+                }
+              </span>
               <span>{{ t.log.tabs[m.id] }}</span>
               @if (!m.enabled) {
                 <span class="muted text-xs font-normal">{{ t.log.comingSoon }}</span>
@@ -157,7 +154,7 @@ const MODE_FOR_SOURCE: Record<AiLogSource, Mode> = {
               <p id="log-text-error" class="field-error">{{ inputError() }}</p>
             }
             <button type="submit" class="btn-primary" [disabled]="busy()">
-              {{ busy() ? t.common.loading : t.log.submit }}
+              <app-icon name="search" />{{ busy() ? t.common.loading : t.log.submit }}
             </button>
           </form>
 
@@ -197,6 +194,12 @@ const MODE_FOR_SOURCE: Record<AiLogSource, Mode> = {
 export class Log implements OnDestroy {
   private readonly log = inject(LogService);
   private readonly drafts = inject(ReviewDraftService);
+  protected readonly tabIcons = {
+    voice: ['mic'],
+    photo: ['camera'],
+    photoVoice: ['camera', 'mic'],
+    text: ['keyboard'],
+  } as const;
 
   /** Query params ?dato=YYYY-MM-DD&maaltid=lunch (bound by the router). */
   readonly dato = input<string | undefined>();

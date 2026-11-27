@@ -57,9 +57,10 @@ const MIC_TEXT: Record<Exclude<RecorderProblem, 'denied'>, string> = {
  * browser → [record a short comment] → ONE multipart POST /api/log/parse → review. The photo
  * and recording live only in memory (an object URL for the preview) and are dropped on destroy.
  */
+import { Icon } from '../../shared/ui/icon';
 @Component({
   selector: 'app-photo-log',
-  imports: [RouterLink],
+  imports: [RouterLink, Icon],
   providers: [Recorder],
   template: `
     <section
@@ -168,7 +169,7 @@ const MIC_TEXT: Record<Exclude<RecorderProblem, 'denied'>, string> = {
             [disabled]="busy()"
             (click)="send(false)"
           >
-            {{ busy() ? t.common.loading : t.log.photo.find }}
+            <app-icon name="search" />{{ busy() ? t.common.loading : t.log.photo.find }}
           </button>
         }
       } @else {
@@ -183,7 +184,7 @@ const MIC_TEXT: Record<Exclude<RecorderProblem, 'denied'>, string> = {
           [disabled]="preparing()"
           (click)="cameraInput.click()"
         >
-          {{ t.log.photo.takePhoto }}
+          <app-icon name="camera" />{{ t.log.photo.takePhoto }}
         </button>
         <button
           type="button"
@@ -192,7 +193,7 @@ const MIC_TEXT: Record<Exclude<RecorderProblem, 'denied'>, string> = {
           [disabled]="preparing()"
           (click)="galleryInput.click()"
         >
-          {{ t.log.photo.choosePhoto }}
+          <app-icon name="image" />{{ t.log.photo.choosePhoto }}
         </button>
       }
 

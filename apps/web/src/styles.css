@@ -1,19 +1,35 @@
 @import 'tailwindcss';
+@import '@fontsource-variable/figtree';
 
 /*
- * Design tokens. One warm accent colour, calm neutrals, light and dark mode.
- * Final palette is tuned in M9; components use these tokens, never raw colours.
+ * Design tokens (DESIGN.md). Cool paper surfaces, one brand green, a deep spruce "plate" for the
+ * day summary, and colour only where it means something (macros, danger). The mobile app has the
+ * same values in apps/mobile/src/theme/tokens.ts – change both together.
  */
 @theme {
-  --color-accent: #24786a;
+  --color-accent: #1f7363;
   --color-accent-ink: #ffffff;
-  --color-surface: #fbf8f4;
+  --color-accent-soft: #e2f0eb;
+  --color-surface: #f3f5f3;
   --color-surface-raised: #ffffff;
-  --color-ink: #1f1b16;
-  --color-ink-muted: #5c544b;
-  --color-line: #e7e0d6;
+  --color-surface-sunken: #e9eeeb;
+  --color-ink: #16201c;
+  --color-ink-muted: #5b6762;
+  --color-line: #dde4e0;
   --color-danger: #b42318;
-  --font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --color-plate: #163f36;
+  --color-plate-ink: #f2f8f5;
+  --color-plate-muted: #a8c6bc;
+  --color-plate-ring: #7fd8c0;
+  --color-protein: #3b6db3;
+  --color-carbs: #c4861c;
+  --color-fat: #8a5bb6;
+  /* Macro colours on the plate (always the light tints – the plate is dark in both themes). */
+  --color-protein-on-plate: #86aae8;
+  --color-carbs-on-plate: #e3b357;
+  --color-fat-on-plate: #bb99e3;
+  --shadow-float: 0 8px 24px rgb(22 32 28 / 0.08);
+  --font-sans: 'Figtree Variable', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
 }
 
 /*
@@ -23,25 +39,39 @@
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) {
     --color-accent: #5cc4ae;
-    --color-accent-ink: #1f1b16;
-    --color-surface: #171411;
-    --color-surface-raised: #221e1a;
-    --color-ink: #f4efe8;
-    --color-ink-muted: #b5aca1;
-    --color-line: #38322c;
+    --color-accent-ink: #0e1412;
+    --color-accent-soft: #1b3530;
+    --color-surface: #0e1412;
+    --color-surface-raised: #171f1c;
+    --color-surface-sunken: #1f2925;
+    --color-ink: #edf3f0;
+    --color-ink-muted: #a1afa9;
+    --color-line: #28332f;
     --color-danger: #f97066;
+    --color-plate: #173a32;
+    --color-protein: #86aae8;
+    --color-carbs: #e3b357;
+    --color-fat: #bb99e3;
+    --shadow-float: none;
   }
 }
 
 :root[data-theme='dark'] {
   --color-accent: #5cc4ae;
-  --color-accent-ink: #1f1b16;
-  --color-surface: #171411;
-  --color-surface-raised: #221e1a;
-  --color-ink: #f4efe8;
-  --color-ink-muted: #b5aca1;
-  --color-line: #38322c;
+  --color-accent-ink: #0e1412;
+  --color-accent-soft: #1b3530;
+  --color-surface: #0e1412;
+  --color-surface-raised: #171f1c;
+  --color-surface-sunken: #1f2925;
+  --color-ink: #edf3f0;
+  --color-ink-muted: #a1afa9;
+  --color-line: #28332f;
   --color-danger: #f97066;
+  --color-plate: #173a32;
+  --color-protein: #86aae8;
+  --color-carbs: #e3b357;
+  --color-fat: #bb99e3;
+  --shadow-float: none;
 }
 
 html {
@@ -59,7 +89,11 @@ body {
   background: var(--color-surface);
   color: var(--color-ink);
   font-family: var(--font-sans);
+  font-size: 16px;
+  line-height: 1.5;
   -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  -webkit-tap-highlight-color: transparent;
 }
 
 /* Keyboard focus is always visible (SPEC.md 13), in both themes. Mouse clicks don't show it. */
@@ -68,45 +102,123 @@ body {
   outline-offset: 2px;
 }
 
+dialog::backdrop {
+  background: rgb(10 18 15 / 0.45);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
 /* Shared building blocks. Touch targets are at least 44 px (SPEC.md 13). */
 @layer components {
+  /* One column on phones; sub-pages stay readable on desktop. */
   .page {
-    @apply mx-auto flex min-h-dvh w-full max-w-[480px] flex-col gap-6 px-5 py-8;
+    @apply mx-auto flex w-full max-w-[600px] flex-col gap-5 px-5 pt-6 pb-28 md:pb-12 lg:pt-10;
+  }
+  .page-wide {
+    @apply mx-auto flex w-full max-w-[1080px] flex-col gap-5 px-5 pt-6 pb-28 md:px-8 md:pb-12 lg:pt-10;
+  }
+  .title {
+    @apply text-[28px] leading-[34px] font-extrabold tracking-[-0.02em];
+  }
+  .heading {
+    @apply text-lg leading-6 font-bold tracking-[-0.01em];
   }
   .card {
-    @apply rounded-2xl border border-[var(--color-line)] bg-[var(--color-surface-raised)] p-5;
+    @apply rounded-[20px] border border-[var(--color-line)] bg-[var(--color-surface-raised)] p-5;
   }
   .label {
-    @apply mb-1 block text-sm font-semibold;
+    @apply mb-1.5 block text-sm font-semibold;
   }
   .input {
-    @apply min-h-11 w-full rounded-xl border border-[var(--color-line)] bg-[var(--color-surface-raised)] px-3 text-base text-[var(--color-ink)] outline-none focus:border-[var(--color-accent)] focus:ring-2 focus:ring-[var(--color-accent)]/30;
+    @apply min-h-12 w-full rounded-[14px] border border-[var(--color-line)] bg-[var(--color-surface-raised)] px-3.5 text-base text-[var(--color-ink)] transition-shadow outline-none placeholder:text-[var(--color-ink-muted)] focus:border-[var(--color-accent)] focus:ring-4 focus:ring-[var(--color-accent)]/15;
+  }
+  .input:focus-visible {
+    outline: none;
   }
   .input[aria-invalid='true'] {
     @apply border-[var(--color-danger)];
   }
   .field-error {
-    @apply mt-1 text-sm text-[var(--color-danger)];
+    @apply mt-1.5 text-sm font-medium text-[var(--color-danger)];
   }
   .btn-primary {
-    @apply min-h-12 w-full rounded-xl bg-[var(--color-accent)] px-4 font-semibold text-[var(--color-accent-ink)] transition hover:brightness-95 focus-visible:ring-2 focus-visible:ring-[var(--color-accent)] focus-visible:ring-offset-2 disabled:opacity-60;
+    @apply inline-flex min-h-[52px] items-center justify-center gap-2 rounded-[14px] px-5 text-base font-semibold transition select-none active:scale-[0.98] disabled:pointer-events-none disabled:opacity-55 w-full bg-[var(--color-accent)] text-[var(--color-accent-ink)] hover:brightness-110;
   }
   .btn-secondary {
-    @apply min-h-12 rounded-xl border border-[var(--color-line)] px-4 font-semibold text-[var(--color-ink)] hover:bg-[var(--color-line)]/40 focus-visible:ring-2 focus-visible:ring-[var(--color-accent)];
+    @apply inline-flex min-h-[52px] items-center justify-center gap-2 rounded-[14px] px-5 text-base font-semibold transition select-none active:scale-[0.98] disabled:pointer-events-none disabled:opacity-55 border border-[var(--color-line)] bg-[var(--color-surface-raised)] text-[var(--color-ink)] hover:border-[var(--color-ink-muted)]/40 hover:bg-[var(--color-surface-sunken)];
+  }
+  .btn-quiet {
+    @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-[14px] px-3 text-base font-semibold transition select-none active:scale-[0.98] disabled:pointer-events-none disabled:opacity-55 text-[var(--color-accent)] hover:bg-[var(--color-accent-soft)];
+  }
+  .btn-danger {
+    @apply inline-flex min-h-[52px] items-center justify-center gap-2 rounded-[14px] px-5 text-base font-semibold transition select-none active:scale-[0.98] disabled:pointer-events-none disabled:opacity-55 border border-[var(--color-danger)]/35 bg-transparent text-[var(--color-danger)] hover:bg-[var(--color-danger)]/8;
+  }
+  .btn-sm {
+    @apply min-h-11 rounded-xl px-3.5 text-[15px];
+  }
+  /* Round icon-only button (back, previous/next day). Needs an aria-label. */
+  .icon-btn {
+    @apply inline-flex size-11 shrink-0 items-center justify-center rounded-full border border-[var(--color-line)] bg-[var(--color-surface-raised)] text-[var(--color-ink)] transition hover:bg-[var(--color-surface-sunken)] active:scale-95 disabled:opacity-40;
   }
   .link {
     @apply font-semibold text-[var(--color-accent)] underline-offset-4 hover:underline;
   }
   .choice {
-    @apply flex min-h-12 cursor-pointer items-center gap-3 rounded-xl border border-[var(--color-line)] bg-[var(--color-surface-raised)] px-4 py-3 has-[:checked]:border-[var(--color-accent)] has-[:checked]:ring-2 has-[:checked]:ring-[var(--color-accent)]/30 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-[var(--color-accent)];
+    @apply flex min-h-12 cursor-pointer items-center gap-3 rounded-[14px] border border-[var(--color-line)] bg-[var(--color-surface-raised)] px-4 py-3 has-[:checked]:border-[var(--color-accent)] has-[:checked]:bg-[var(--color-accent-soft)] has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-[var(--color-accent)];
   }
   .choice input {
     @apply size-5 shrink-0 accent-[var(--color-accent)];
   }
+  /* Segmented control: sunken track, raised selected segment. */
+  .segmented {
+    @apply grid auto-cols-fr grid-flow-col gap-1 rounded-[16px] bg-[var(--color-surface-sunken)] p-1;
+  }
+  .segment {
+    @apply flex min-h-11 cursor-pointer flex-col items-center justify-center gap-1 rounded-[12px] px-2 py-2 text-center text-sm font-semibold text-[var(--color-ink-muted)] transition hover:text-[var(--color-ink)] aria-[selected=true]:bg-[var(--color-surface-raised)] aria-[selected=true]:text-[var(--color-ink)] aria-[selected=true]:shadow-[0_1px_3px_rgb(22_32_28/0.12)] has-[:checked]:bg-[var(--color-surface-raised)] has-[:checked]:text-[var(--color-ink)] has-[:checked]:shadow-[0_1px_3px_rgb(22_32_28/0.12)] has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-[var(--color-accent)];
+  }
+  /* Grouped list (settings): rows separated by inset hairlines. */
+  .group {
+    @apply overflow-hidden rounded-[20px] border border-[var(--color-line)] bg-[var(--color-surface-raised)];
+  }
+  .group-row {
+    @apply flex min-h-14 w-full items-center gap-3 px-4 py-3 text-left [&+&]:border-t [&+&]:border-[var(--color-line)];
+  }
+  a.group-row,
+  button.group-row {
+    @apply transition hover:bg-[var(--color-surface-sunken)];
+  }
+  .icon-well {
+    @apply inline-flex size-9 shrink-0 items-center justify-center rounded-[10px] bg-[var(--color-accent-soft)] text-[var(--color-accent)];
+  }
+  /* iOS-style switch on a native checkbox (keeps role=switch and keyboard behaviour). */
+  .switch {
+    @apply relative h-[31px] w-[51px] shrink-0 cursor-pointer appearance-none rounded-full bg-[var(--color-surface-sunken)] transition-colors outline-offset-2 checked:bg-[var(--color-accent)] disabled:opacity-50;
+    box-shadow: inset 0 0 0 1px var(--color-line);
+  }
+  .switch::after {
+    @apply absolute top-[2px] left-[2px] size-[27px] rounded-full bg-white transition-transform content-[''];
+    box-shadow: 0 2px 4px rgb(0 0 0 / 0.2);
+  }
+  .switch:checked::after {
+    transform: translateX(20px);
+  }
   .alert {
-    @apply rounded-xl border border-[var(--color-danger)]/40 bg-[var(--color-danger)]/10 px-4 py-3 text-sm;
+    @apply rounded-[14px] border border-[var(--color-danger)]/30 bg-[var(--color-danger)]/8 px-4 py-3 text-sm font-medium;
+  }
+  .notice {
+    @apply rounded-[14px] bg-[var(--color-accent-soft)] px-4 py-3 text-sm font-medium;
   }
   .muted {
     @apply text-[var(--color-ink-muted)];
+  }
+  .num {
+    font-variant-numeric: tabular-nums;
   }
 }

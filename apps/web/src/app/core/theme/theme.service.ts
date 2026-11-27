@@ -11,8 +11,8 @@ export const THEME_STORAGE_KEY = 'mundfuld.theme';
 
 /** Browser UI colour per theme = the page surface (--color-surface). Keep in sync with index.html. */
 export const THEME_COLORS: Record<EffectiveTheme, string> = {
-  light: '#fbf8f4',
-  dark: '#171411',
+  light: '#f3f5f3',
+  dark: '#0e1412',
 };
 
 const DARK_QUERY = '(prefers-color-scheme: dark)';

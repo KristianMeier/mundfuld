@@ -7,27 +7,31 @@ import { da } from '../i18n/da';
 export type Amount = { grams: number; unit: string | null; unitCount: number | null };
 
 /** Picks an amount in grams or in a household unit ("2 skiver ≈ 90 g") with a live preview. */
+import { Icon } from './icon';
 @Component({
   selector: 'app-amount-picker',
-  imports: [FormsModule, DaNumberPipe],
+  imports: [FormsModule, DaNumberPipe, Icon],
   template: `
     <fieldset class="flex flex-col gap-3">
       <legend class="label">{{ t.search.amount }}</legend>
       <div class="grid grid-cols-[1fr_1.4fr] gap-3">
         <div>
           <label class="sr-only" [for]="id + '-count'">{{ t.search.count }}</label>
-          <div class="flex items-center gap-1">
+          <div
+            class="flex h-12 items-center rounded-[14px] border border-[var(--color-line)] bg-[var(--color-surface-raised)] focus-within:border-[var(--color-accent)] focus-within:ring-4 focus-within:ring-[var(--color-accent)]/15"
+            [style.border-color]="valid() ? null : 'var(--color-danger)'"
+          >
             <button
               type="button"
-              class="btn-secondary min-h-11 w-11 shrink-0 px-0"
+              class="inline-flex h-full w-11 shrink-0 items-center justify-center text-[var(--color-accent)] transition hover:bg-[var(--color-surface-sunken)] active:scale-95"
               (click)="step(-1)"
               [attr.aria-label]="'Mindre'"
             >
-              −
+              <app-icon name="minus" [size]="18" />
             </button>
             <input
               [id]="id + '-count'"
-              class="input text-center"
+              class="num h-full w-full min-w-0 bg-transparent text-center text-base font-semibold text-[var(--color-ink)] outline-none"
               inputmode="decimal"
               [ngModel]="countText()"
               (ngModelChange)="countText.set($event)"
@@ -35,11 +39,11 @@ export type Amount = { grams: number; unit: string | null; unitCount: number | n
             />
             <button
               type="button"
-              class="btn-secondary min-h-11 w-11 shrink-0 px-0"
+              class="inline-flex h-full w-11 shrink-0 items-center justify-center text-[var(--color-accent)] transition hover:bg-[var(--color-surface-sunken)] active:scale-95"
               (click)="step(1)"
               [attr.aria-label]="'Mere'"
             >
-              +
+              <app-icon name="plus" [size]="18" />
             </button>
           </div>
         </div>
@@ -60,7 +64,7 @@ export type Amount = { grams: number; unit: string | null; unitCount: number | n
           </select>
         </div>
       </div>
-      <p class="muted text-sm" aria-live="polite" data-testid="amount-preview">
+      <p class="muted num text-sm" aria-live="polite" data-testid="amount-preview">
         @if (valid()) {
           @if (unit() !== 'g') {
             ≈ {{ grams() | daNumber: 1 }} g ·

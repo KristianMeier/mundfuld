@@ -25,6 +25,7 @@ import { localDateString } from '../../shared/format/date';
 import { DaNumberPipe, formatDa } from '../../shared/format/number';
 import { da } from '../../shared/i18n/da';
 import { type Amount, AmountPicker } from '../../shared/ui/amount-picker';
+import { Icon } from '../../shared/ui/icon';
 import {
   type AiLogSource,
   type PickTarget,
@@ -64,11 +65,12 @@ function fullPer100g(c: FoodCandidate): Per100g {
  */
 @Component({
   selector: 'app-review',
-  imports: [FormsModule, RouterLink, DaNumberPipe, AmountPicker],
+  imports: [FormsModule, RouterLink, DaNumberPipe, AmountPicker, Icon],
+  host: { class: 'flex flex-col gap-4' },
   template: `
     @if (result().items.length === 0) {
       <section class="card flex flex-col gap-4" aria-labelledby="no-items-title">
-        <h2 id="no-items-title" class="text-lg font-semibold">
+        <h2 id="no-items-title" class="heading">
           {{ result().skipped.length ? t.review.skippedTitle : t.review.noItemsTitle }}
         </h2>
         @if (result().skipped.length) {
@@ -82,21 +84,21 @@ function fullPer100g(c: FoodCandidate): Per100g {
         }
         <div class="flex flex-col gap-3">
           <button type="button" class="btn-primary" (click)="retry.emit()">
-            {{ t.review.tryAgain }}
+            <app-icon name="refresh" />{{ t.review.tryAgain }}
           </button>
-          <a
-            class="btn-secondary flex items-center justify-center"
-            routerLink="/search"
-            [queryParams]="searchParams()"
-            >{{ t.review.searchManually }}</a
+          <a class="btn-secondary" routerLink="/search" [queryParams]="searchParams()"
+            ><app-icon name="search" />{{ t.review.searchManually }}</a
           >
         </div>
       </section>
     } @else {
-      <p class="muted text-sm">{{ t.review.intro }}</p>
+      <p class="muted -mt-2 text-[15px]">{{ t.review.intro }}</p>
       @if (result().note) {
-        <p class="card text-sm" data-testid="ai-note">
-          <span class="font-semibold">{{ t.review.aiNote }}:</span> {{ result().note }}
+        <p class="notice flex gap-2.5" data-testid="ai-note">
+          <app-icon name="info" [size]="18" class="mt-0.5 text-[var(--color-accent)]" />
+          <span
+            ><span class="font-semibold">{{ t.review.aiNote }}:</span> {{ result().note }}</span
+          >
         </p>
       }
       @if (result().skipped.length) {
@@ -109,12 +111,7 @@ function fullPer100g(c: FoodCandidate): Per100g {
 
       @if (rows().length === 0) {
         <section class="card flex flex-col gap-3" aria-labelledby="all-removed-title">
-          <h2
-            id="all-removed-title"
-            class="text-lg font-semibold"
-            tabindex="-1"
-            data-testid="all-removed"
-          >
+          <h2 id="all-removed-title" class="heading" tabindex="-1" data-testid="all-removed">
             {{ t.review.allRemovedTitle }}
           </h2>
           <p>{{ t.review.allRemoved }}</p>
@@ -123,11 +120,16 @@ function fullPer100g(c: FoodCandidate): Per100g {
           </button>
         </section>
       } @else {
-        <ul class="flex flex-col gap-3" data-testid="review-items">
+        <ul
+          class="overflow-hidden rounded-[20px] border border-[var(--color-line)] bg-[var(--color-surface-raised)]"
+          data-testid="review-items"
+        >
           @for (row of rows(); track row.key) {
             <li
-              class="card flex flex-col gap-3 p-4"
-              [class.border-amber-500]="row.needsReview"
+              class="flex flex-col gap-1 border-[var(--color-line)] px-4 pt-3 pb-2 [&+&]:border-t"
+              [style.background]="
+                row.needsReview ? 'color-mix(in srgb, var(--color-carbs) 8%, transparent)' : null
+              "
               [attr.data-review]="row.needsReview"
               [attr.data-key]="row.key"
             >
@@ -136,41 +138,49 @@ function fullPer100g(c: FoodCandidate): Per100g {
                   @if (row.candidate; as c) {
                     <button
                       type="button"
-                      class="min-h-11 text-left font-semibold underline-offset-4 hover:underline"
+                      class="inline-flex min-h-11 items-center gap-1 text-left font-semibold"
                       data-role="swap"
                       [attr.aria-expanded]="row.open === 'alternatives'"
                       [attr.aria-label]="t.review.showAlternatives(c.name)"
                       (click)="toggle(row, 'alternatives')"
                     >
-                      {{ c.name }}
+                      <span>{{ c.name }}</span>
+                      <app-icon
+                        name="chevronDown"
+                        [size]="18"
+                        class="muted transition"
+                        [class.rotate-180]="row.open === 'alternatives'"
+                      />
                     </button>
                   } @else {
-                    <p class="min-h-11 font-semibold">{{ row.aiName }}</p>
+                    <p class="pt-2.5 font-semibold">{{ row.aiName }}</p>
                     <p class="muted text-sm">{{ t.review.noMatch }}</p>
                   }
                   @if (row.needsReview) {
                     <p
-                      class="mt-1 inline-block rounded-md bg-amber-100 px-2 py-0.5 text-sm font-semibold text-amber-900"
+                      class="mb-1 inline-flex items-center gap-1 rounded-full bg-[var(--color-carbs)]/15 px-2.5 py-0.5 text-[13px] font-semibold"
                     >
+                      <app-icon name="alert" [size]="14" />
                       {{ t.review.needsReview }}
                     </p>
                   }
                 </div>
                 <button
                   type="button"
-                  class="btn-secondary min-h-11 shrink-0 px-3 text-sm"
+                  class="icon-btn -mr-1 border-transparent bg-transparent text-[var(--color-ink-muted)] hover:text-[var(--color-danger)]"
                   data-role="delete"
                   [attr.aria-label]="t.review.deleteLabel(row.candidate?.name ?? row.aiName)"
+                  [attr.title]="t.review.delete"
                   (click)="remove(row)"
                 >
-                  {{ t.review.delete }}
+                  <app-icon name="trash" [size]="19" />
                 </button>
               </div>
 
-              <div class="flex items-center justify-between gap-3 text-sm">
-                <span data-testid="amount">{{ label(row.amount) }}</span>
+              <div class="num flex items-center justify-between gap-3 text-[15px]">
+                <span class="muted" data-testid="amount">{{ label(row.amount) }}</span>
                 @if (row.candidate; as c) {
-                  <span class="text-right">
+                  <span class="text-right font-semibold">
                     {{ nutrition(c, row.amount).kcal | daNumber }} kcal ·
                     {{ nutrition(c, row.amount).protein | daNumber: 1 }} g {{ t.review.protein }}
                   </span>
@@ -180,7 +190,7 @@ function fullPer100g(c: FoodCandidate): Per100g {
               @if (row.candidate; as c) {
                 <button
                   type="button"
-                  class="link min-h-11 self-start text-sm"
+                  class="btn-quiet -ml-3 self-start text-[15px]"
                   [attr.aria-expanded]="row.open === 'amount'"
                   [attr.aria-label]="
                     row.open === 'amount'
@@ -189,7 +199,9 @@ function fullPer100g(c: FoodCandidate): Per100g {
                   "
                   (click)="toggle(row, 'amount')"
                 >
-                  {{ row.open === 'amount' ? t.review.doneAmount : t.review.editAmount }}
+                  <app-icon [name]="row.open === 'amount' ? 'check' : 'pencil'" [size]="16" />{{
+                    row.open === 'amount' ? t.review.doneAmount : t.review.editAmount
+                  }}
                 </button>
               }
 
@@ -203,7 +215,9 @@ function fullPer100g(c: FoodCandidate): Per100g {
               }
 
               @if (row.open === 'alternatives' || !row.candidate) {
-                <div class="flex flex-col gap-1">
+                <div
+                  class="mb-1 flex flex-col gap-1 rounded-[14px] bg-[var(--color-surface-sunken)] px-3 py-2"
+                >
                   @if (row.alternatives.length) {
                     <p class="label">{{ t.review.alternatives }}</p>
                     <ul class="divide-y divide-[var(--color-line)]">
@@ -211,7 +225,7 @@ function fullPer100g(c: FoodCandidate): Per100g {
                         <li>
                           <button
                             type="button"
-                            class="flex min-h-11 w-full items-center justify-between gap-3 py-2 text-left text-sm hover:bg-[var(--color-line)]/30"
+                            class="flex min-h-11 w-full items-center justify-between gap-3 py-2 text-left text-sm hover:text-[var(--color-accent)]"
                             (click)="choose(row, alt)"
                           >
                             <span>{{ alt.name }}</span>
@@ -226,11 +240,11 @@ function fullPer100g(c: FoodCandidate): Per100g {
                     <p class="muted text-sm">{{ t.review.noMatchHint }}</p>
                   }
                   <a
-                    class="link inline-flex min-h-11 items-center text-sm"
+                    class="btn-quiet -ml-3 self-start text-[15px]"
                     routerLink="/search"
                     [queryParams]="pickParams(row.key)"
                     (click)="stash()"
-                    >{{ t.review.searchSelf }}</a
+                    ><app-icon name="search" [size]="16" />{{ t.review.searchSelf }}</a
                   >
                 </div>
               }
@@ -238,7 +252,18 @@ function fullPer100g(c: FoodCandidate): Per100g {
           }
         </ul>
 
-        <p class="flex justify-between px-1 font-semibold" data-testid="total">
+        <a
+          class="btn-quiet self-start text-[15px]"
+          routerLink="/search"
+          [queryParams]="pickParams('new')"
+          (click)="stash()"
+          ><app-icon name="plus" [size]="18" />{{ t.review.addManually }}</a
+        >
+
+        <p
+          class="num flex items-baseline justify-between px-1 text-lg font-bold"
+          data-testid="total"
+        >
           <span>{{ t.review.total }}</span>
           <span
             >{{ total().kcal | daNumber }} kcal · {{ total().protein | daNumber: 1 }} g
@@ -246,7 +271,7 @@ function fullPer100g(c: FoodCandidate): Per100g {
           >
         </p>
 
-        <div>
+        <div class="mt-1">
           <label class="label" for="review-meal">{{ t.review.meal }}</label>
           <select id="review-meal" class="input" [(ngModel)]="meal">
             @for (m of meals; track m) {
@@ -272,16 +297,18 @@ function fullPer100g(c: FoodCandidate): Per100g {
           [attr.aria-describedby]="unmatched() > 0 ? 'review-unmatched' : null"
           (click)="save()"
         >
-          {{ busy() ? t.review.saving : t.review.save }}
+          <app-icon name="check" />{{ busy() ? t.review.saving : t.review.save }}
         </button>
       }
-      <a
-        class="link inline-flex min-h-11 items-center justify-center"
-        routerLink="/search"
-        [queryParams]="pickParams('new')"
-        (click)="stash()"
-        >{{ t.review.addManually }}</a
-      >
+      @if (rows().length === 0) {
+        <a
+          class="btn-quiet self-center text-[15px]"
+          routerLink="/search"
+          [queryParams]="pickParams('new')"
+          (click)="stash()"
+          ><app-icon name="plus" [size]="18" />{{ t.review.addManually }}</a
+        >
+      }
     }
   `,
 })

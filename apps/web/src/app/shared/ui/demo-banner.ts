@@ -22,7 +22,7 @@ import { da } from '../i18n/da';
         data-testid="demo-banner"
       >
         <div
-          class="mx-auto flex max-w-[480px] flex-wrap items-center justify-between gap-x-3 gap-y-1 px-5 py-2 text-sm"
+          class="mx-auto flex max-w-[1080px] flex-wrap items-center justify-between gap-x-3 gap-y-1 px-5 py-1.5 text-sm md:px-8"
         >
           <p class="font-semibold">{{ t.banner }}</p>
           <button

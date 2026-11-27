@@ -6,6 +6,7 @@ import { apiErrorMessage } from '../../core/api/diary.service';
 import { isValidDateString, localDateString, parseLocalDate } from '../../shared/format/date';
 import { DaNumberPipe, formatDa } from '../../shared/format/number';
 import { da } from '../../shared/i18n/da';
+import { Icon } from '../../shared/ui/icon';
 
 const shortDate = new Intl.DateTimeFormat('da-DK', { day: 'numeric', month: 'short' });
 
@@ -16,39 +17,34 @@ const shortDate = new Intl.DateTimeFormat('da-DK', { day: 'numeric', month: 'sho
  */
 @Component({
   selector: 'app-history',
-  imports: [RouterLink, DaNumberPipe],
+  imports: [RouterLink, DaNumberPipe, Icon],
   template: `
     <main class="page">
-      <header class="flex flex-col gap-3">
-        <a class="link inline-flex min-h-11 items-center text-sm" routerLink="/">{{ t.back }}</a>
-        <h1 class="text-2xl font-bold tracking-tight">{{ t.title }}</h1>
-        <div class="flex items-center justify-between gap-2">
-          <button
-            type="button"
-            class="btn-secondary min-h-11 w-11 px-0"
-            (click)="go(-7)"
-            [attr.aria-label]="t.prevWeek"
-          >
-            ‹
-          </button>
-          <div class="text-center">
-            <p class="font-semibold" data-testid="week-label">{{ weekLabel() }}</p>
+      <header class="flex items-center gap-2">
+        <div class="min-w-0 flex-1">
+          <h1 class="title">{{ t.title }}</h1>
+          <p class="muted text-[15px] font-medium">
+            <span data-testid="week-label">{{ weekLabel() }}</span>
             @if (!isThisWeek()) {
-              <button type="button" class="link text-sm" (click)="goTo(thisMonday())">
+              ·
+              <button type="button" class="link" (click)="goTo(thisMonday())">
                 {{ t.thisWeek }}
               </button>
             }
-          </div>
-          <button
-            type="button"
-            class="btn-secondary min-h-11 w-11 px-0"
-            (click)="go(7)"
-            [disabled]="isThisWeek()"
-            [attr.aria-label]="t.nextWeek"
-          >
-            ›
-          </button>
+          </p>
         </div>
+        <button type="button" class="icon-btn" (click)="go(-7)" [attr.aria-label]="t.prevWeek">
+          <app-icon name="chevronLeft" />
+        </button>
+        <button
+          type="button"
+          class="icon-btn"
+          (click)="go(7)"
+          [disabled]="isThisWeek()"
+          [attr.aria-label]="t.nextWeek"
+        >
+          <app-icon name="chevronRight" />
+        </button>
       </header>
 
       @if (error()) {
@@ -155,7 +151,7 @@ const shortDate = new Intl.DateTimeFormat('da-DK', { day: 'numeric', month: 'sho
                     </td>
                     <td class="px-5 py-2 text-right">{{ d.totals.protein | daNumber: 1 }}</td>
                   } @else {
-                    <td class="muted px-2 py-2 text-right" colspan="2">{{ t.notLogged }}</td>
+                    <td class="muted py-2 pr-5 text-right" colspan="2">{{ t.notLogged }}</td>
                   }
                 </tr>
               }

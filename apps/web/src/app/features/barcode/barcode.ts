@@ -26,6 +26,8 @@ import { DaNumberPipe } from '../../shared/format/number';
 import { da } from '../../shared/i18n/da';
 import { type Amount, AmountPicker } from '../../shared/ui/amount-picker';
 import { BarcodeScanner, type CameraProblem } from './scanner';
+import { BackButton } from '../../shared/ui/back-button';
+import { Icon } from '../../shared/ui/icon';
 
 const PROBLEM_TEXT: Record<Exclude<CameraProblem, 'denied'>, string> = {
   unsupported: da.barcode.unsupported,
@@ -52,24 +54,24 @@ const NUTRIENTS: { key: keyof Per100g; unit: string }[] = [
  */
 @Component({
   selector: 'app-barcode',
-  imports: [FormsModule, RouterLink, DaNumberPipe, AmountPicker],
+  imports: [FormsModule, RouterLink, DaNumberPipe, AmountPicker, BackButton, Icon],
   providers: [BarcodeScanner],
   template: `
     <main class="page">
       <header class="flex items-center gap-3">
         @if (view() === 'scan') {
-          <a
-            class="link inline-flex min-h-11 items-center"
-            routerLink="/"
-            [queryParams]="backParams()"
-            >← {{ t.barcode.back }}</a
-          >
+          <app-back-button link="/" [queryParams]="backParams()" [label]="t.barcode.back" />
         } @else {
-          <button type="button" class="link min-h-11" (click)="scanAgain()">
-            ← {{ t.barcode.back }}
+          <button
+            type="button"
+            class="icon-btn"
+            (click)="scanAgain()"
+            [attr.aria-label]="t.barcode.back.replace('← ', '')"
+          >
+            <app-icon name="chevronLeft" />
           </button>
         }
-        <h1 class="text-xl font-bold tracking-tight">{{ t.barcode.title }}</h1>
+        <h1 class="title">{{ t.barcode.title }}</h1>
       </header>
 
       @if (error()) {
@@ -98,7 +100,9 @@ const NUTRIENTS: { key: keyof Per100g; unit: string }[] = [
               }
             </p>
             <button type="button" class="btn-primary" (click)="toggleCamera()">
-              {{ scanner.state() === 'idle' ? t.barcode.start : t.barcode.stop }}
+              <app-icon [name]="scanner.state() === 'idle' ? 'camera' : 'stop'" />{{
+                scanner.state() === 'idle' ? t.barcode.start : t.barcode.stop
+              }}
             </button>
             @if (scanner.problem(); as p) {
               <div class="alert flex flex-col gap-2" role="alert" data-testid="camera-problem">
@@ -134,7 +138,9 @@ const NUTRIENTS: { key: keyof Per100g; unit: string }[] = [
             @if (manualInvalid()) {
               <p id="ean-error" class="field-error">{{ t.barcode.invalid }}</p>
             }
-            <button type="submit" class="btn-secondary">{{ t.barcode.manualSubmit }}</button>
+            <button type="submit" class="btn-secondary">
+              <app-icon name="search" />{{ t.barcode.manualSubmit }}
+            </button>
           </form>
         }
         @case ('loading') {
@@ -262,7 +268,7 @@ const NUTRIENTS: { key: keyof Per100g; unit: string }[] = [
                   [disabled]="!amount() || busy()"
                   (click)="save(p)"
                 >
-                  {{ busy() ? t.common.loading : t.barcode.save }}
+                  <app-icon name="check" />{{ busy() ? t.common.loading : t.barcode.save }}
                 </button>
               }
             </section>

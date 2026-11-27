@@ -10,6 +10,7 @@ import { localDateString } from '../../shared/format/date';
 import { formatDa } from '../../shared/format/number';
 import { da } from '../../shared/i18n/da';
 import { ThemeSwitcher } from '../../shared/ui/theme-switcher';
+import { Icon } from '../../shared/ui/icon';
 import { ReviewDraftService } from '../log/review-draft';
 
 /**
@@ -18,7 +19,7 @@ import { ReviewDraftService } from '../log/review-draft';
  */
 @Component({
   selector: 'app-settings',
-  imports: [RouterLink, ThemeSwitcher],
+  imports: [RouterLink, ThemeSwitcher, Icon],
   styles: `
     dialog::backdrop {
       background: rgb(0 0 0 / 0.4);
@@ -27,8 +28,7 @@ import { ReviewDraftService } from '../log/review-draft';
   template: `
     <main class="page">
       <header>
-        <a class="link inline-flex min-h-11 items-center text-sm" routerLink="/">{{ t.back }}</a>
-        <h1 class="mt-2 text-2xl font-bold tracking-tight">{{ t.title }}</h1>
+        <h1 class="title">{{ t.title }}</h1>
       </header>
 
       <p class="sr-only" aria-live="polite">{{ status() }}</p>
@@ -36,68 +36,113 @@ import { ReviewDraftService } from '../log/review-draft';
         <p class="alert" role="alert">{{ error() }}</p>
       }
 
-      <section class="card flex flex-col gap-2" aria-labelledby="goals-h">
-        <h2 id="goals-h" class="font-semibold">{{ t.goalsTitle }}</h2>
-        <p class="muted text-sm" data-testid="goals-summary">{{ goalsSummary() }}</p>
-        <a class="link inline-flex min-h-11 items-center" routerLink="/goals">{{ t.goalsEdit }}</a>
+      <section aria-labelledby="goals-h">
+        <h2 id="goals-h" class="muted mb-2 px-1 text-sm font-semibold">{{ t.goalsTitle }}</h2>
+        <div class="group">
+          <a class="group-row" routerLink="/goals">
+            <span class="icon-well"><app-icon name="target" [size]="18" /></span>
+            <span class="min-w-0 flex-1">
+              <span class="block font-semibold">{{ t.goalsEdit }}</span>
+              <span class="muted num block text-sm" data-testid="goals-summary">{{
+                goalsSummary()
+              }}</span>
+            </span>
+            <app-icon name="chevronRight" [size]="18" class="muted" />
+          </a>
+        </div>
       </section>
 
-      <section class="card flex flex-col gap-2" aria-labelledby="voice-h">
-        <h2 id="voice-h" class="font-semibold">{{ t.voiceTitle }}</h2>
-        <label class="flex min-h-11 cursor-pointer items-center justify-between gap-4">
-          <span class="font-semibold">{{ t.autoSend }}</span>
-          <input
-            type="checkbox"
-            role="switch"
-            class="size-6 shrink-0 accent-[var(--color-accent)]"
-            [checked]="autoSend()"
-            [disabled]="savingAutoSend()"
-            (change)="toggleAutoSend($event)"
-            aria-describedby="auto-send-hint"
-            data-testid="auto-send"
-          />
-        </label>
-        <p id="auto-send-hint" class="muted text-sm">{{ t.autoSendHint }}</p>
+      <section aria-labelledby="voice-h">
+        <h2 id="voice-h" class="muted mb-2 px-1 text-sm font-semibold">{{ t.voiceTitle }}</h2>
+        <div class="group">
+          <label class="group-row cursor-pointer">
+            <span class="icon-well"><app-icon name="mic" [size]="18" /></span>
+            <span class="flex-1 font-semibold">{{ t.autoSend }}</span>
+            <input
+              type="checkbox"
+              role="switch"
+              class="switch"
+              [checked]="autoSend()"
+              [disabled]="savingAutoSend()"
+              (change)="toggleAutoSend($event)"
+              aria-describedby="auto-send-hint"
+              data-testid="auto-send"
+            />
+          </label>
+        </div>
+        <p id="auto-send-hint" class="muted mt-2 px-1 text-sm">{{ t.autoSendHint }}</p>
       </section>
 
-      <section class="card flex items-center justify-between gap-4" aria-labelledby="theme-h">
-        <h2 id="theme-h" class="font-semibold">{{ t.themeTitle }}</h2>
-        <app-theme-switcher />
+      <section aria-labelledby="theme-h">
+        <h2 id="theme-h" class="sr-only">{{ t.themeTitle }}</h2>
+        <div class="group">
+          <div class="group-row">
+            <span class="icon-well"><app-icon name="moon" [size]="18" /></span>
+            <span class="flex-1 font-semibold" aria-hidden="true">{{ t.themeTitle }}</span>
+            <app-theme-switcher />
+          </div>
+        </div>
       </section>
 
-      <section class="card flex flex-col gap-4" aria-labelledby="data-h">
-        <h2 id="data-h" class="font-semibold">{{ t.dataTitle }}</h2>
-        <div>
+      <section aria-labelledby="data-h">
+        <h2 id="data-h" class="muted mb-2 px-1 text-sm font-semibold">{{ t.dataTitle }}</h2>
+        <div class="group">
           <button
             type="button"
-            class="btn-secondary w-full"
+            class="group-row"
             [disabled]="exporting()"
             (click)="exportData()"
             data-testid="export"
           >
-            {{ exporting() ? t.exporting : t.export }}
+            <span class="icon-well"><app-icon name="download" [size]="18" /></span>
+            <span class="min-w-0 flex-1">
+              <span class="block font-semibold">{{ exporting() ? t.exporting : t.export }}</span>
+              <span class="muted block text-sm">{{ t.exportHint }}</span>
+            </span>
           </button>
-          <p class="muted mt-1 text-sm">{{ t.exportHint }}</p>
-        </div>
-        <div>
+          <button type="button" class="group-row" (click)="logout()">
+            <span class="icon-well"><app-icon name="logOut" [size]="18" /></span>
+            <span class="flex-1 font-semibold">{{ t.logout }}</span>
+          </button>
           <button
             type="button"
-            class="btn-secondary w-full"
+            class="group-row text-[var(--color-danger)]"
             (click)="openDelete()"
             data-testid="delete-open"
           >
-            {{ t.deleteAccount }}
+            <span
+              class="inline-flex size-9 shrink-0 items-center justify-center rounded-[10px] bg-[var(--color-danger)]/10"
+              ><app-icon name="trash" [size]="18"
+            /></span>
+            <span class="min-w-0 flex-1">
+              <span class="block font-semibold">{{ t.deleteAccount }}</span>
+              <span class="muted block text-sm">{{ t.deleteHint }}</span>
+            </span>
           </button>
-          <p class="muted mt-1 text-sm">{{ t.deleteHint }}</p>
         </div>
-        <button type="button" class="btn-secondary w-full" (click)="logout()">
-          {{ t.logout }}
-        </button>
       </section>
 
-      <section class="card flex flex-col gap-3 text-sm" aria-labelledby="sources-h">
-        <h2 id="sources-h" class="text-base font-semibold">{{ t.sourcesTitle }}</h2>
-        <p lang="en" data-testid="fcdb-attribution">
+      <section aria-labelledby="about-h">
+        <h2 id="about-h" class="muted mb-2 px-1 text-sm font-semibold">{{ t.aboutTitle }}</h2>
+        <div class="group">
+          <a class="group-row" routerLink="/privatliv">
+            <span class="icon-well"><app-icon name="shield" [size]="18" /></span>
+            <span class="flex-1 font-semibold">{{ t.privacy }}</span>
+            <app-icon name="chevronRight" [size]="18" class="muted" />
+          </a>
+          <div class="group-row items-start text-sm">
+            <span class="icon-well"><app-icon name="info" [size]="18" /></span>
+            <p class="muted flex-1 pt-1.5">{{ t.disclaimer }}</p>
+          </div>
+        </div>
+      </section>
+
+      <section
+        class="flex flex-col gap-2 px-1 text-[13px] leading-[19px]"
+        aria-labelledby="sources-h"
+      >
+        <h2 id="sources-h" class="muted text-sm font-semibold">{{ t.sourcesTitle }}</h2>
+        <p lang="en" class="muted" data-testid="fcdb-attribution">
           {{ t.fcdbCitation }}
           <a class="link break-all" [href]="t.fcdbDoi" target="_blank" rel="noopener">{{
             t.fcdbDoi
@@ -107,7 +152,7 @@ import { ReviewDraftService } from '../log/review-draft';
             t.fcdbLicense
           }}</a>.
         </p>
-        <p data-testid="off-attribution">
+        <p class="muted" data-testid="off-attribution">
           <a class="link" [href]="t.offUrl" target="_blank" rel="noopener">{{ t.offText }}</a>
           (<a class="link" [href]="t.offLicenseUrl" target="_blank" rel="noopener">{{
             t.offLicense
@@ -120,24 +165,17 @@ import { ReviewDraftService } from '../log/review-draft';
           </p>
         }
       </section>
-
-      <footer class="flex flex-col gap-2 pb-4 text-sm">
-        <p class="muted">{{ t.disclaimer }}</p>
-        <a class="link inline-flex min-h-11 items-center" routerLink="/privatliv">{{
-          t.privacy
-        }}</a>
-      </footer>
     </main>
 
     <dialog
       #deleteDialog
-      class="m-auto w-[min(440px,calc(100vw-2rem))] rounded-2xl bg-[var(--color-surface-raised)] p-0 text-[var(--color-ink)]"
+      class="m-auto w-[min(460px,calc(100vw-2rem))] rounded-[24px] max-sm:mb-0 max-sm:w-full max-sm:max-w-none max-sm:rounded-b-none max-sm:pb-[env(safe-area-inset-bottom)] border border-[var(--color-line)] bg-[var(--color-surface-raised)] p-0 text-[var(--color-ink)]"
       aria-labelledby="delete-title"
       aria-describedby="delete-text"
       (close)="confirmText.set('')"
     >
-      <form class="flex flex-col gap-4 p-5" (submit)="$event.preventDefault(); deleteAccount()">
-        <h2 id="delete-title" class="text-lg font-semibold">{{ t.deleteDialogTitle }}</h2>
+      <form class="flex flex-col gap-4 p-6" (submit)="$event.preventDefault(); deleteAccount()">
+        <h2 id="delete-title" class="heading">{{ t.deleteDialogTitle }}</h2>
         <p id="delete-text" class="text-sm">{{ t.deleteDialogText }}</p>
         @if (deleteError()) {
           <p class="alert" role="alert">{{ deleteError() }}</p>
@@ -161,7 +199,7 @@ import { ReviewDraftService } from '../log/review-draft';
           </button>
           <button
             type="submit"
-            class="btn-primary w-auto px-6"
+            class="btn-primary w-auto bg-[var(--color-danger)] px-6 text-white"
             [disabled]="!canDelete() || deleting()"
             data-testid="delete-confirm"
           >

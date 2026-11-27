@@ -45,9 +45,10 @@ const PROBLEM_TEXT: Record<Exclude<RecorderProblem, 'denied'>, string> = {
 };
 
 /** "Tal" (SPEC.md F4): record → transcribe (Scribe) → edit the transcript → parse → review. */
+import { Icon } from '../../shared/ui/icon';
 @Component({
   selector: 'app-voice-log',
-  imports: [FormsModule, RouterLink],
+  imports: [FormsModule, RouterLink, Icon],
   providers: [Recorder],
   template: `
     <section
@@ -125,7 +126,9 @@ const PROBLEM_TEXT: Record<Exclude<RecorderProblem, 'denied'>, string> = {
             <p id="voice-transcript-error" class="field-error">{{ inputError() }}</p>
           }
           <button type="submit" class="btn-primary" [disabled]="busy() !== null">
-            {{ busy() === 'parsing' ? t.common.loading : t.log.voice.find }}
+            <app-icon name="search" />{{
+              busy() === 'parsing' ? t.common.loading : t.log.voice.find
+            }}
           </button>
           <button
             type="button"
@@ -133,7 +136,7 @@ const PROBLEM_TEXT: Record<Exclude<RecorderProblem, 'denied'>, string> = {
             [disabled]="busy() !== null"
             (click)="recordAgain()"
           >
-            {{ t.log.voice.recordAgain }}
+            <app-icon name="refresh" />{{ t.log.voice.recordAgain }}
           </button>
         </form>
       }

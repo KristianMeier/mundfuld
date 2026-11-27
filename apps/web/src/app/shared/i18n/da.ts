@@ -38,6 +38,13 @@ export const da = {
       'Demoen viser 14 dages eksempeldata og slettes efter 24 timer. Ved at starte den bekræfter du, at du er mindst 18 år, og at det, du selv logger, må behandles som beskrevet i privatlivspolitikken.',
     demoFailed: 'Demoen kunne ikke starte. Prøv igen om lidt.',
     logout: 'Log ud',
+    brand: {
+      headline: 'Sig, hvad du spiste. Mundfuld finder kalorierne.',
+      voice: 'Tal, skriv eller tag et billede',
+      photo: 'Scan stregkoden på varer fra butikken',
+      data: 'Næringsværdier fra Fødevaredatabanken (DTU)',
+      footer: 'Lavet i Danmark',
+    },
     errors: {
       required: 'Udfyld feltet.',
       email: 'Skriv en gyldig email.',
@@ -101,6 +108,12 @@ export const da = {
     copied: 'Kopieret ✓',
     nothingToCopy: 'Der var ikke noget at kopiere.',
     goals: 'Mål',
+    summaryLabel: 'Dagens overblik',
+    eatenLabel: 'Spist',
+    goalLabel: 'Mål',
+    setGoal: 'Sæt et dagligt mål',
+    search: 'Søg',
+    searchLabel: 'Søg efter mad',
     edit: {
       title: 'Ret',
       amount: 'Mængde',
@@ -150,7 +163,7 @@ export const da = {
     title: 'Log mad',
     back: 'Tilbage',
     modes: 'Hvordan vil du logge?',
-    tabs: { voice: 'Tal', photo: 'Billede', photoVoice: 'Billede + tale', text: 'Skriv' },
+    tabs: { voice: 'Tal', photo: 'Foto', photoVoice: 'Foto + tale', text: 'Skriv' },
     comingSoon: 'Kommer snart',
     textLabel: 'Hvad har du spist?',
     textPlaceholder: 'fx 2 rugbrød med leverpostej og en kop kaffe med mælk',
@@ -255,7 +268,7 @@ export const da = {
       `${n} ${n === 1 ? 'vare' : 'varer'} uden match bliver ikke gemt og tæller ikke med i “I alt”.`,
     tryAgain: 'Prøv igen',
     searchManually: 'Søg manuelt',
-    addManually: '+ Tilføj vare manuelt',
+    addManually: 'Tilføj vare manuelt',
     aiNote: 'Bemærkning',
     source: 'FCDB (DTU)',
   },
@@ -366,6 +379,9 @@ export const da = {
   },
   /** Diary header links (M8). */
   nav: {
+    label: 'Hovedmenu',
+    diary: 'Dagbog',
+    log: 'Log mad',
     history: 'Historik',
     settings: 'Indstillinger',
   },
@@ -398,6 +414,7 @@ export const da = {
   settings: {
     title: 'Indstillinger',
     back: '← Dagbog',
+    aboutTitle: 'Om Mundfuld',
     goalsTitle: 'Mål',
     goalsNone: 'Intet mål sat',
     goalsKcal: (kcal: string) => `${kcal} kcal pr. dag`,

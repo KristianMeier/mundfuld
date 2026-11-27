@@ -3,22 +3,17 @@ import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angula
 import { Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../core/auth/auth.service';
 import { da } from '../../shared/i18n/da';
-import { Logo } from '../../shared/ui/logo';
+import { AuthShell } from './auth-shell';
 
 export const MIN_PASSWORD_LENGTH = 10;
 
 @Component({
   selector: 'app-signup',
-  imports: [ReactiveFormsModule, RouterLink, Logo],
+  imports: [ReactiveFormsModule, RouterLink, AuthShell],
   template: `
-    <main class="page justify-center">
-      <header>
-        <h1><app-logo [height]="48" /></h1>
-        <p class="muted mt-1">{{ t.tagline }}</p>
-      </header>
-
+    <app-auth-shell>
       <form class="card flex flex-col gap-4" [formGroup]="form" (ngSubmit)="submit()" novalidate>
-        <h2 class="text-xl font-semibold">{{ t.auth.signupTitle }}</h2>
+        <h2 class="heading text-xl">{{ t.auth.signupTitle }}</h2>
 
         @if (error()) {
           <p class="alert" role="alert">{{ error() }}</p>
@@ -101,7 +96,7 @@ export const MIN_PASSWORD_LENGTH = 10;
           t.auth.toLogin
         }}</a>
       </p>
-    </main>
+    </app-auth-shell>
   `,
 })
 export class Signup {
