@@ -120,3 +120,18 @@ Hver milepæl har en fil med alle detaljer (hvad, hvorfor, sådan ændres den): 
 | Login med `@better-auth/expo`; serveren stoler kun på `mundfuld://` | Sikkert; Expo Go's `exp://` kun i udvikling                                         | `apps/api/src/auth.ts`       |
 | Danske tekster kopieret til appen for nu                            | Undgik konflikt med M9; flyttes til `packages/shared` senere                        | `apps/mobile/src/i18n/da.ts` |
 | Intet med Apple, Google, betaling eller indsendelse                 | Kristians instruks                                                                  | SPEC 14.1                    |
+
+### M11 – Mobilappens skærme (11.2–11.4, til Android og iPhone)
+
+Detaljer: [M11-2.md](decisions/M11-2.md), [M11-3.md](decisions/M11-3.md), [M11-4.md](decisions/M11-4.md).
+
+| Hvad                                                                           | Hvorfor                                                                   | Sådan ændres den              |
+| ------------------------------------------------------------------------------ | ------------------------------------------------------------------------- | ----------------------------- |
+| Samme skærme og flows som web; tre agenter byggede dem samtidig                | Kristian bad om appen til Android                                         | `apps/mobile/src/app/*`       |
+| Fanerne på log-skærmen starter på "Skriv"                                      | Som på web                                                                | `apps/mobile/src/app/log.tsx` |
+| Billeder skaleres til ≤ 1568 px JPEG 0,8 på telefonen (EXIF/GPS fjernes)       | Samme som web; under Vercels 4,5 MB                                       | `src/log/media.ts`            |
+| Mikrofontekst sat på `expo-image-picker` og `expo-camera` i stedet for `false` | `false` fjernede `RECORD_AUDIO` på Android, så tale ikke virkede i en APK | `apps/mobile/app.json`        |
+| Temavalg gemmes på telefonen (SecureStore)                                     | Ingen serverændring                                                       | `src/theme/use-theme.ts`      |
+| Eksport deles via systemets del-menu (`expo-sharing` + `expo-file-system`)     | Virker ens på Android og iOS                                              | `src/lib/export-data.ts`      |
+| "Søg selv" går via søgeskærmen i pick-tilstand (kun i hukommelsen)             | Samme mønster som web                                                     | `src/lib/pick-store.ts`       |
+| Ingen EAS-build endnu                                                          | `eas init` opretter et projekt på expo.dev – kræver Kristians accept      | `eas.json` profil `preview`   |

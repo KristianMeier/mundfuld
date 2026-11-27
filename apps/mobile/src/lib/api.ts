@@ -1,5 +1,6 @@
 import {
   ApiErrorBody,
+  TranscribeResponse,
   BarcodeProduct,
   DataSourcesResponse,
   DELETE_ACCOUNT_CONFIRMATION,
@@ -41,6 +42,12 @@ export class ApiError extends Error {
   }
 }
 
+/**
+ * A local file for a multipart upload. React Native's FormData sends `{ uri, name, type }`
+ * parts as files (the native networking layer reads the file); no Blob is needed.
+ */
+export type UploadFile = { uri: string; name: string; type: string };
+
 export type ApiClientDeps = {
   baseUrl: string;
   /** The Better Auth session cookie header (from @better-auth/expo, stored in SecureStore). */
@@ -68,7 +75,9 @@ export function createApiClient(deps: ApiClientDeps) {
     const headers: Record<string, string> = { Accept: 'application/json' };
     const cookie = deps.getCookie();
     if (cookie) headers['Cookie'] = cookie;
-    if (body !== undefined) headers['Content-Type'] = 'application/json';
+    const isForm = typeof FormData !== 'undefined' && body instanceof FormData;
+    // Multipart: let fetch set Content-Type with the boundary.
+    if (body !== undefined && !isForm) headers['Content-Type'] = 'application/json';
 
     let res: Response;
     try {
@@ -77,7 +86,7 @@ export function createApiClient(deps: ApiClientDeps) {
         headers,
         // The cookie is set by hand above; 'include' would interfere (Better Auth Expo docs).
         credentials: 'omit',
-        ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
+        ...(body !== undefined ? { body: isForm ? body : JSON.stringify(body) } : {}),
       });
     } catch {
       throw new ApiError(0, 'NETWORK', da.common.networkError);
@@ -215,5 +224,42 @@ export function createApiClient(deps: ApiClientDeps) {
       await request('DELETE', '/api/me', { confirm: DELETE_ACCOUNT_CONFIRMATION });
     },
     // --- end of M11 step 4 ---
+    // --- M11 step 3: AI logging (voice, photo, photo + voice) -----------------------------
+    /** GET /api/foods/:id – the food's household units for "Ret mængde". */
+    async getFoodDetail(id: string): Promise<FoodDetail> {
+      return FoodDetail.parse(await request('GET', `/api/foods/${encodeURIComponent(id)}`));
+    },
+    /**
+     * POST /api/log/transcribe, multipart field `audio` (M5). The returned aiRequestId goes
+     * into parseText so one voice logging counts as one AI request.
+     */
+    async transcribe(audio: UploadFile): Promise<TranscribeResponse> {
+      const form = new FormData();
+      appendFile(form, 'audio', audio);
+      return TranscribeResponse.parse(await request('POST', '/api/log/transcribe', form));
+    },
+    /**
+     * Photo (M6): multipart POST /api/log/parse with `image` (+ `audio` for "Billede + tale")
+     * in ONE call; the server transcribes and parses in one ai_requests row.
+     */
+    async parseMedia(input: {
+      image: UploadFile;
+      audio?: UploadFile;
+      meal?: Meal;
+      localTime: string;
+    }): Promise<ParseResult> {
+      const form = new FormData();
+      form.append('localTime', input.localTime);
+      if (input.meal) form.append('meal', input.meal);
+      appendFile(form, 'image', input.image);
+      if (input.audio) appendFile(form, 'audio', input.audio);
+      return ParseResult.parse(await request('POST', '/api/log/parse', form));
+    },
+    // --- end of M11 step 3 ---
   };
+}
+
+/** React Native's FormData takes `{ uri, name, type }` as a file part (not in the DOM types). */
+function appendFile(form: FormData, field: string, file: UploadFile): void {
+  form.append(field, { uri: file.uri, name: file.name, type: file.type } as unknown as Blob);
 }

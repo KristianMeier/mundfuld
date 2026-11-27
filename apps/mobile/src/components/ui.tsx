@@ -23,7 +23,13 @@ export function Screen({ children }: { children: ReactNode }) {
       style={[styles.flex, { backgroundColor: colors.surface }]}
       edges={['top', 'bottom']}
     >
-      <ScrollView contentContainerStyle={styles.page} keyboardShouldPersistTaps="handled">
+      {/* iOS: scroll the focused field above the keyboard. Android resizes the window itself
+          (softwareKeyboardLayoutMode "resize", Expo's default). */}
+      <ScrollView
+        contentContainerStyle={styles.page}
+        keyboardShouldPersistTaps="handled"
+        automaticallyAdjustKeyboardInsets
+      >
         {children}
       </ScrollView>
     </SafeAreaView>

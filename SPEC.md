@@ -624,7 +624,7 @@ Hver milepæl afsluttes med: tests grønne, kort status til brugeren, commit (`f
 | M8 | Historik, indstillinger | F10, F11 (eksport + slet) | Alle funktioner virker; slet konto fjerner alt | ✅ 26. nov. 2026 |
 | M9 | Demo + polish | F12, seed-data, tomme tilstande, mørk tilstand, PWA, tilgængelighedstjek | Demo-knap virker på 10 sek. | ✅ 27. nov. 2026 |
 | M10 | Deploy + README | Vercel-projekt (`fra1`), Neon via Marketplace, env vars, cron-jobs, README med skærmbilleder og eval-resultater | Live URL virker; README er færdig | ✅ 27. nov. 2026 (`docs/decisions/M10.md`) |
-| M11 | Apps til iOS og Android | Expo/React Native-app i `apps/mobile` mod samme API, EAS-builds, TestFlight + Google Play-test, butikstekster (afsnit 14.1) | Tekst, tale, billede og stregkode virker i en TestFlight-build og en Google Play-testbuild mod produktions-API'et; klar til at indsende til review | I gang: trin 1 (skelet) bygget 27. nov. 2026 – se 14.1 "Status" |
+| M11 | Apps til iOS og Android | Expo/React Native-app i `apps/mobile` mod samme API, EAS-builds, TestFlight + Google Play-test, butikstekster (afsnit 14.1) | Tekst, tale, billede og stregkode virker i en TestFlight-build og en Google Play-testbuild mod produktions-API'et; klar til at indsende til review | I gang: trin 11.1–11.4 bygget 27. nov. 2026 (alle skærme); mangler EAS-builds og butikker – se 14.1 "Status" |
 
 ---
 
@@ -672,7 +672,9 @@ Bygges efter M10, når web-appen er live og gennemtestet. Erstatter punkt 5 i af
 - Tests: jest-expo (API-klient, session, review, skærme); `expo export` for Android og iOS bygger.
 - Ikke gjort (bevidst): `eas init`/`eas build`/`eas submit`, App Store Connect, Play Console, flytning af danske tekster (venter på M9).
 
-**Næste trin, i rækkefølge:**
+**Trin 11.2–11.4 er bygget** (27. nov., Kristian bad om Android): se `docs/decisions/M11-2.md`, `M11-3.md`, `M11-4.md`. Dagbog med datoskift, ret/flyt/slet, kopiér og gem måltid; søgning, favoritter, seneste, gemte måltider, OFF-søgning; mål; Tal, Billede, Billede + tale og review med "Søg selv"/"Tilføj vare manuelt"; stregkode; historik; indstillinger (tema, Send automatisk, eksport, slet konto, kilder). Danske tekster ligger stadig i `apps/mobile/src/i18n/da.ts` (flytning til shared udskudt). Intet er kørt på en rigtig enhed endnu; næste skridt er `eas init` + en Android-APK (profil `preview`) – kræver Kristians accept.
+
+**Oprindelig rækkefølge:**
 1. Kristian prøver skelettet i Expo Go og godkender bundle id `app.mundfuld`.
 2. Flyt `apps/web/src/app/shared/i18n/da.ts` til `packages/shared/src/i18n/da.ts` (efter M9 er merget); web og app importerer den; slet `apps/mobile/src/i18n/da.ts`.
 3. 11.2: mål/onboarding, datonavigation, ret/flyt/slet, kopiér måltid, søgning, favoritter, seneste.
