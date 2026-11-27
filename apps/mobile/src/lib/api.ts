@@ -1,10 +1,23 @@
 import {
   ApiErrorBody,
+  type CopyMealInput,
   DiaryDay,
+  DiaryEntry,
   EntriesResponse,
+  FoodDetail,
+  FoodSearchResponse,
+  type FoodSummary,
+  type GoalsInput,
+  type Meal,
   type NewEntriesInput,
+  type NewSavedMealInput,
   type ParseRequest,
   ParseResult,
+  type PatchEntryInput,
+  type Profile,
+  ProfileResponse,
+  SavedMeal,
+  SavedMealsResponse,
 } from '@mundfuld/shared';
 import { da } from '@/i18n/da';
 
@@ -42,7 +55,11 @@ export type ApiClient = ReturnType<typeof createApiClient>;
 export function createApiClient(deps: ApiClientDeps) {
   const doFetch = deps.fetch ?? fetch;
 
-  async function request(method: 'GET' | 'POST', path: string, body?: unknown): Promise<unknown> {
+  async function request(
+    method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE',
+    path: string,
+    body?: unknown,
+  ): Promise<unknown> {
     const headers: Record<string, string> = { Accept: 'application/json' };
     const cookie = deps.getCookie();
     if (cookie) headers['Cookie'] = cookie;
@@ -87,6 +104,74 @@ export function createApiClient(deps: ApiClientDeps) {
     /** POST /api/diary/entries – nutrition is always computed on the server. */
     async saveEntries(input: NewEntriesInput): Promise<EntriesResponse> {
       return EntriesResponse.parse(await request('POST', '/api/diary/entries', input));
+    },
+
+    // --- M11 step 2: diary, search, favorites, saved meals, goals (keep grouped) ---
+
+    /** PATCH /api/diary/entries/:id – amount and/or meal; the server recomputes nutrition. */
+    async patchEntry(id: string, patch: PatchEntryInput): Promise<DiaryEntry> {
+      return DiaryEntry.parse(
+        await request('PATCH', `/api/diary/entries/${encodeURIComponent(id)}`, patch),
+      );
+    },
+    /** DELETE /api/diary/entries/:id (204). */
+    async deleteEntry(id: string): Promise<void> {
+      await request('DELETE', `/api/diary/entries/${encodeURIComponent(id)}`);
+    },
+    /** POST /api/diary/copy – copies one meal; returns the new entries (empty = nothing to copy). */
+    async copyMeal(input: CopyMealInput): Promise<DiaryEntry[]> {
+      return EntriesResponse.parse(await request('POST', '/api/diary/copy', input)).entries;
+    },
+    /** GET /api/foods/search?q= (our own database only: FCDB + cached OFF). */
+    async searchFoods(q: string): Promise<FoodSummary[]> {
+      return FoodSearchResponse.parse(
+        await request('GET', `/api/foods/search?q=${encodeURIComponent(q)}`),
+      ).items;
+    },
+    /** GET /api/foods/search/off?q= – only on a button press (OFF rate limits). */
+    async searchOff(q: string): Promise<FoodSummary[]> {
+      return FoodSearchResponse.parse(
+        await request('GET', `/api/foods/search/off?q=${encodeURIComponent(q)}`),
+      ).items;
+    },
+    async recentFoods(): Promise<FoodSummary[]> {
+      return FoodSearchResponse.parse(await request('GET', '/api/foods/recent')).items;
+    },
+    /** GET /api/foods/:id – with portion units and isFavorite. */
+    async foodDetail(id: string): Promise<FoodDetail> {
+      return FoodDetail.parse(await request('GET', `/api/foods/${encodeURIComponent(id)}`));
+    },
+    async favorites(): Promise<FoodSummary[]> {
+      return FoodSearchResponse.parse(await request('GET', '/api/favorites')).items;
+    },
+    /** POST /api/favorites { foodId } or DELETE /api/favorites/:foodId (both 204). */
+    async setFavorite(foodId: string, favorite: boolean): Promise<void> {
+      if (favorite) await request('POST', '/api/favorites', { foodId });
+      else await request('DELETE', `/api/favorites/${encodeURIComponent(foodId)}`);
+    },
+    async savedMeals(): Promise<SavedMeal[]> {
+      return SavedMealsResponse.parse(await request('GET', '/api/saved-meals')).meals;
+    },
+    /** "Gem som måltid": the server copies the diary meal's foods and amounts. */
+    async createSavedMeal(input: NewSavedMealInput): Promise<SavedMeal> {
+      return SavedMeal.parse(await request('POST', '/api/saved-meals', input));
+    },
+    /** One tap: logs a saved meal (logSource 'repeat', nutrition from the current foods). */
+    async logSavedMeal(id: string, date: string, meal: Meal): Promise<void> {
+      EntriesResponse.parse(
+        await request('POST', `/api/saved-meals/${encodeURIComponent(id)}/log`, { date, meal }),
+      );
+    },
+    async deleteSavedMeal(id: string): Promise<void> {
+      await request('DELETE', `/api/saved-meals/${encodeURIComponent(id)}`);
+    },
+    /** GET /api/profile – null until onboarding is finished or skipped. */
+    async getProfile(): Promise<Profile | null> {
+      return ProfileResponse.parse(await request('GET', '/api/profile')).profile;
+    },
+    /** PUT /api/profile – the optional targets (PATCH only takes autoSendTranscript). */
+    async saveGoals(goals: GoalsInput): Promise<Profile | null> {
+      return ProfileResponse.parse(await request('PUT', '/api/profile', goals)).profile;
     },
   };
 }

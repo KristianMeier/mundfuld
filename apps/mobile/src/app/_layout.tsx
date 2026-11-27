@@ -41,6 +41,8 @@ function RootNavigator() {
         <Stack.Protected guard={!!user}>
           <Stack.Screen name="index" />
           <Stack.Screen name="log" />
+          <Stack.Screen name="search" />
+          <Stack.Screen name="goals" />
         </Stack.Protected>
         <Stack.Protected guard={!user}>
           <Stack.Screen name="login" />

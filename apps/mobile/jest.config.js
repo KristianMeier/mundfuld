@@ -2,6 +2,8 @@
 module.exports = {
   preset: 'jest-expo',
   roots: ['<rootDir>/src'],
+  // Screen tests load expo-router and React Native on first use; 5 s is too tight on a busy PC.
+  testTimeout: 30000,
   resolver: '<rootDir>/jest/resolver.js',
   moduleNameMapper: {
     '^@/(.*)$': '<rootDir>/src/$1',

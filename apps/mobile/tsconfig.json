@@ -9,7 +9,8 @@
     "types": ["jest"],
     "paths": {
       "@/*": ["./src/*"],
-      "@mundfuld/shared": ["../../packages/shared/src/index.ts"]
+      "@mundfuld/shared": ["../../packages/shared/src/index.ts"],
+      "zod/mini": ["./node_modules/zod/mini/index.d.ts"]
     }
   },
   "include": ["**/*.ts", "**/*.tsx", ".expo/types/**/*.ts", "expo-env.d.ts"],
