@@ -58,3 +58,65 @@ Fra M6 og frem har Kristian bedt om, at beslutninger træffes uden at spørge (s
 | Lyd gemmes aldrig; filtype tjekkes med magic bytes                                              | Privatliv og sikkerhed (SPEC 11)                                            | `services/audio.ts`                            |
 | Klip 15–18 var optaget i omvendt rækkefølge; manuskriptet er rettet, lydfilerne er urørte       | Filerne er Kristians originaler                                             | `pictures-and-voice/voice-notes/MANUSKRIPT.md` |
 | Logo efter tema med `<picture>` + System/Lys/Mørk (husket i localStorage)                       | Logoet skal skifte sammen med farverne, også når telefonen skifter tilstand | `shared/ui/logo.ts`, `core/theme/`             |
+
+## M6–M11 (truffet uden at spørge, efter Kristians instruks 26. nov.)
+
+Hver milepæl har en fil med alle detaljer (hvad, hvorfor, sådan ændres den): [M6](decisions/M6.md) · [M7](decisions/M7.md) · [M8](decisions/M8.md) · [M9](decisions/M9.md) · [M10](decisions/M10.md) · [M11](decisions/M11.md). De vigtigste:
+
+### M6 – Billede og billede + tale
+
+| Hvad                                                                                 | Hvorfor                                                           | Sådan ændres den                                  |
+| ------------------------------------------------------------------------------------ | ----------------------------------------------------------------- | ------------------------------------------------- |
+| Billeder gemmes aldrig (kun i hukommelsen under AI-kaldet), heller ikke en miniature | Privatliv (SPEC 11), billigst                                     | Kræver lagring + samtykke + sletning              |
+| EXIF/GPS fjernes i browseren (canvas → JPEG 0,8), maks 1568 px                       | Placering er persondata; 1568 px halverer billedprisen hos Claude | `IMAGE_MAX_EDGE` i `packages/shared/src/parse.ts` |
+| Billede + lyd sammen maks 4,3 MB                                                     | Vercels grænse er 4,5 MB pr. request                              | `LOG_UPLOAD_MAX_BYTES`                            |
+| Billede + tale sendes i ét kald uden redigering af transskriptionen                  | Ét AI-kald i dagsgrænsen                                          | `features/log/photo-log.ts`                       |
+| Kun JPEG/PNG/WebP (magic bytes); HEIC konverteres i browseren                        | Sikkerhed                                                         | `services/image.ts`                               |
+
+### M7 – Stregkode og Open Food Facts
+
+| Hvad                                                                                             | Hvorfor                                                        | Sådan ændres den                    |
+| ------------------------------------------------------------------------------------------------ | -------------------------------------------------------------- | ----------------------------------- |
+| Produktopslag med OFF v2; tekstsøgning med Search-a-licious (kun danske varer, kun ved knaptryk) | v2 har ingen fritekstsøgning; OFF fraråder søg-mens-du-skriver | `services/off.ts`, `OFF_SEARCH_URL` |
+| Token bucket i hukommelsen pr. serverinstans (ingen migration)                                   | Billigst; cache i `foods` fanger de fleste opslag              | SQL til en DB-tæller står i M7.md   |
+| OFF-varer caches i `foods` i 30 dage; gammel cache vises, hvis OFF er nede                       | Respekterer OFF's grænser                                      | `services/off-cache.ts`             |
+| Varer uden kcal/protein/kulhydrat/fedt kan ikke logges                                           | Ingen opfundne tal                                             | `complete`-feltet                   |
+| OFF-portion og -pakke bliver enheder (kun gram, ingen ml-gæt)                                    | Ingen gæt på massefylde                                        | `off-cache.ts`                      |
+
+### M8 – Historik og indstillinger
+
+| Hvad                                                                                              | Hvorfor                                       | Sådan ændres den             |
+| ------------------------------------------------------------------------------------------------- | --------------------------------------------- | ---------------------------- |
+| Uge-historik med gennemsnit kun over dage med registreringer; ingen rød farve                     | Ansvarlig app, ingen "skam"                   | `features/history/`          |
+| Eksport med en eksplicit liste over kolonner (aldrig kodeord, tokens eller andres data)           | Kan ikke lække hemmeligheder ved en fejl      | `services/account.ts`        |
+| Egen `DELETE /api/me` med "SLET"-bekræftelse; alle brugertabeller sletter med cascade (testet)    | Better Auths egen sletning kræver frisk login | `routes/me.ts`, `me.test.ts` |
+| Dagbogens top: logo + "Historik" + "Indstillinger"; tema, mål og log ud flyttet til Indstillinger | Plads på 375 px                               | `features/diary/diary.ts`    |
+
+### M9 – Demo, privatliv og polish
+
+| Hvad                                                                                                                   | Hvorfor                                           | Sådan ændres den                   |
+| ---------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------- | ---------------------------------- |
+| Demo: ny bruger pr. besøg via Better Auth, 14 dages måltider med 47 rigtige FCDB-varer, 10 AI-kald, slettes efter 24 t | SPEC F12; ingen opfundne tal                      | `services/demo.ts`, `demo-plan.ts` |
+| Misbrugsgrænse: 5 demoer pr. IP pr. time og højst 200 pr. time i alt                                                   | Beskytter AI-budgettet                            | `routes/demo.ts`                   |
+| Cron-jobs dagligt kl. 03 og 03:30 UTC: slet udløbne demoer og transskriptioner over 30 dage                            | SPEC 11; Vercel Hobby tillader én kørsel om dagen | `vercel.json`, `CRON_SECRET`       |
+| Gemte måltider gemmer kun varer og mængder; næring beregnes ved logning                                                | Altid aktuelle FCDB-tal                           | migration `0008_saved_meals`       |
+| Privatlivsside `/privatliv` nævner Anthropic, ElevenLabs, OFF, Vercel og Neon; ingen kontakt-email endnu               | Krav fra GDPR og App Store                        | `features/privacy/`                |
+| PWA-manifest uden service worker                                                                                       | Offline er ikke et krav (SPEC 13)                 | `manifest.webmanifest`             |
+
+### M10 – Deploy og README
+
+| Hvad                                                                                                        | Hvorfor                                                               | Sådan ændres den            |
+| ----------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- | --------------------------- |
+| Skærmbilleder i stedet for GIF                                                                              | Kamera og mikrofon kan ikke styres automatisk; en GIF fylder flere MB | Optag en video på telefonen |
+| Sikkerhedsheaders også på de statiske sider (nosniff, X-Frame-Options, Permissions-Policy); ingen CSP endnu | Inline-scripts ville gå i stykker med en streng CSP                   | `vercel.json`               |
+| Hashede filer caches i et år                                                                                | Hurtigere app                                                         | `vercel.json`               |
+
+### M11 – Mobilapp (skelet)
+
+| Hvad                                                                | Hvorfor                                                                             | Sådan ændres den             |
+| ------------------------------------------------------------------- | ----------------------------------------------------------------------------------- | ---------------------------- |
+| Expo SDK 58 + Expo Router i `apps/mobile`, uden for npm-workspaces  | React Native og Angular i samme `node_modules` giver versionskonflikter             | `package.json` `workspaces`  |
+| Bundle id / package `app.mundfuld` (kun iPhone, ikke iPad)          | Omvendt af domænet; **permanent efter første butiksbuild – Kristian skal godkende** | `apps/mobile/app.json`       |
+| Login med `@better-auth/expo`; serveren stoler kun på `mundfuld://` | Sikkert; Expo Go's `exp://` kun i udvikling                                         | `apps/api/src/auth.ts`       |
+| Danske tekster kopieret til appen for nu                            | Undgik konflikt med M9; flyttes til `packages/shared` senere                        | `apps/mobile/src/i18n/da.ts` |
+| Intet med Apple, Google, betaling eller indsendelse                 | Kristians instruks                                                                  | SPEC 14.1                    |
