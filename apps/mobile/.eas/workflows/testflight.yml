@@ -1,0 +1,21 @@
+# Build the iPhone app on Expo's servers and send it to TestFlight – no Mac needed.
+# Needs one interactive iOS build first (Apple login + 2FA) so EAS holds the certificates, and
+# `submit.production.ios.ascAppId` in eas.json.
+# Run: expo.dev → mundfuld → Workflows → "TestFlight" → Run, or in apps/mobile:
+#   npx.cmd eas-cli@latest workflow:run .eas/workflows/testflight.yml
+name: TestFlight
+
+jobs:
+  build_ios:
+    name: Build the iPhone app
+    type: build
+    params:
+      platform: ios
+      profile: production
+
+  submit_ios:
+    name: Send it to TestFlight
+    needs: [build_ios]
+    type: submit
+    params:
+      build_id: ${{ needs.build_ios.outputs.build_id }}
