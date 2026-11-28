@@ -119,7 +119,7 @@ Angular 22 (apps/web) · Express 5 + TypeScript (apps/api) · Neon Postgres (Fra
 - Web: "Prøv uden at oprette konto" på login; `DemoBanner` i `App` ("Opret rigtig konto" = `DELETE /api/me` + `/signup`). `SessionUser.isDemo` kommer fra get-session.
 - **Cron:** `GET /api/cron/demo-cleanup` (03 UTC) og `/api/cron/transcript-cleanup` (03:30 UTC) i `vercel.json`; `Authorization: Bearer $CRON_SECRET` (uden secret: altid 401). Hobby = én gang i døgnet. `CRON_SECRET` er i Vercel (production + preview, Sensitive).
 - **Gemte måltider:** `GET/POST /api/saved-meals` (POST `{ name, date, meal }` kopierer dagbogens måltid), `POST /api/saved-meals/:id/log` `{ date, meal }` (via `addEntries`, `logSource 'repeat'`, næring fra de aktuelle fødevarer), `DELETE /api/saved-meals/:id`. Ingen næring gemmes i tabellerne. Maks 50 pr. bruger. Med i eksporten (`savedMeals`).
-- `/privatliv` er en rigtig side (tekst i `da.privacy`); samtykketeksten nævner Anthropic og ElevenLabs og linker dertil. Ingen kontakt-email i repoet.
+- `/privatliv` er en rigtig side (tekst i `da.privacy`); samtykketeksten nævner Anthropic og ElevenLabs og linker dertil. Kontakt-email på privatlivssiden (`da.privacy`, afsnit "Kontakt") er Kristians, efter hans ønske 28. nov.
 - PWA-manifest `apps/web/public/manifest.webmanifest` (ingen service worker). Global `:focus-visible`. `src/app/a11y.spec.ts` kører axe-core på hovedskærmene (fejler på serious/critical).
 - `addEntries`/`copyMeal` spreder `created_at` med 1 ms pr. række, så rækkefølgen bevares.
 

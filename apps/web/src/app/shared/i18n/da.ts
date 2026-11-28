@@ -727,7 +727,7 @@ export const da = {
         id: 'kontakt',
         title: 'Kontakt',
         items: [
-          'Mundfuld.app er et porteføljeprojekt udviklet af én person. Har du spørgsmål om dine data, så skriv via supportlinket, når det er klar. Indtil da kan du altid se og slette dine data selv under Indstillinger.',
+          'Mundfuld.app er et porteføljeprojekt udviklet af én person. Har du spørgsmål om dine data, så skriv til kristiankassoemeier@gmail.com. Du kan også altid se, eksportere og slette dine data selv under Indstillinger.',
         ],
       },
     ],
