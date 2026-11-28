@@ -131,7 +131,7 @@ Other commands: `npm test`, `npm run lint`, `npm run format:check`, `npm run typ
 
 - **FCDB** – Marija Langwagen, Jette Jakobsen and Anders Poulsen: The Danish Food Composition Database, version 6.1, May 2026, National Food Institute, Technical University of Denmark. https://doi.org/10.11583/DTU.32312844 – licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Nutrition values come from it unchanged; see [data/README.md](data/README.md).
 - **Open Food Facts** – barcode products, data under the [Open Database License (ODbL)](https://opendatacommons.org/licenses/odbl/1-0/). Shown as "Data fra Open Food Facts" in the app.
-- **Garmin FIT JavaScript SDK** (`@garmin/fitsdk`) – decodes .FIT activity files on the device (beta), under Garmin's FIT Protocol License ([github.com/garmin/fit-javascript-sdk](https://github.com/garmin/fit-javascript-sdk)).
+- **FIT protocol** (Garmin) – .FIT activity files are decoded on the device (beta) by a small decoder of our own; Garmin's FIT SDK is used only in development to generate test files and cross-check the decoder (its licence does not allow redistributing it).
 
 ## How this was built
 
