@@ -1,4 +1,5 @@
-import { fireEvent, renderRouter, screen, waitFor } from 'expo-router/testing-library';
+import { router } from 'expo-router';
+import { act, fireEvent, renderRouter, screen, waitFor } from 'expo-router/testing-library';
 import GoalsScreen from '@/app/goals';
 import { da } from '@/i18n/da';
 import { type Routes, fakeFetch, layoutWith } from '@/test-utils/fake-api';
@@ -70,6 +71,43 @@ describe('goals screen', () => {
       kcalTarget: null,
       proteinGTarget: null,
     });
+  });
+
+  it('onboarding: the question is the title, no "Annuller", closing the sheet = skip (once)', async () => {
+    const calls = await renderGoals(
+      {
+        'GET /api/profile': { profile: null },
+        'PUT /api/profile': {
+          profile: { kcalTarget: null, proteinGTarget: null, autoSendTranscript: false, betaFeatures: [] },
+        },
+      },
+      '/goals?onboarding=1',
+    );
+    expect(await screen.findByTestId('screen-title')).toHaveTextContent(da.goals.title);
+    expect(screen.queryByRole('button', { name: da.goals.cancel })).toBeNull();
+    expect(calls.some((c) => c.method === 'PUT')).toBe(false);
+    // Swipe-down dismissal unmounts the sheet.
+    await act(() => router.replace('/'));
+    await waitFor(() => expect(calls.filter((c) => c.method === 'PUT')).toHaveLength(1));
+    expect(calls.find((c) => c.method === 'PUT')?.body).toEqual({
+      kcalTarget: null,
+      proteinGTarget: null,
+    });
+  });
+
+  it('onboarding: "Spring over" saves once – no second save when the sheet closes', async () => {
+    const calls = await renderGoals(
+      {
+        'GET /api/profile': { profile: null },
+        'PUT /api/profile': {
+          profile: { kcalTarget: null, proteinGTarget: null, autoSendTranscript: false, betaFeatures: [] },
+        },
+      },
+      '/goals?onboarding=1',
+    );
+    await fireEvent.press(await screen.findByRole('button', { name: da.goals.skip }));
+    await waitFor(() => expect(screen).toHavePathname('/'));
+    expect(calls.filter((c) => c.method === 'PUT')).toHaveLength(1);
   });
 
   it('shows the server error', async () => {
