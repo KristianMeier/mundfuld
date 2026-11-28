@@ -266,7 +266,13 @@ export class Settings {
 
   protected readonly beta = da.beta;
   protected readonly betaFeatures = BETA_FEATURES;
-  protected readonly betaIcons: Record<BetaFeature, IconName> = { garmin: 'activity' };
+  protected readonly betaIcons: Record<BetaFeature, IconName> = {
+    garmin: 'activity',
+    sources: 'info',
+    refine: 'mic',
+    multiMeal: 'clock',
+    whatsMissing: 'target',
+  };
   protected readonly savingBeta = signal(false);
 
   protected readonly exporting = signal(false);

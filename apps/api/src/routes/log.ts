@@ -7,6 +7,7 @@ import {
   LOG_UPLOAD_MAX_BYTES,
   ParseFormFields,
   ParseRequest,
+  RefineRequest,
   type TranscribeResponse,
   apiError,
 } from '@mundfuld/shared';
@@ -25,12 +26,21 @@ import {
   transcribeLog,
 } from '../services/log-parse.js';
 import type { AudioInput, Transcriber } from '../services/scribe.js';
+import { userHasBeta } from '../services/beta.js';
+import { REFINE_FORBIDDEN, refineLog } from '../services/log-refine.js';
 
 /** Burst limit on /api/log per user (SPEC.md 11); the daily limit is counted in the database. */
 export const DEFAULT_LOG_PER_MINUTE = 10;
 
 const FIELD_MESSAGES: Record<string, string> = {
   text: 'Skriv hvad du har spist (højst 1.000 tegn).',
+  localTime: 'Ugyldigt tidspunkt.',
+  meal: 'Ugyldigt måltid.',
+  aiRequestId: 'Ugyldig optagelse. Optag igen.',
+};
+const REFINE_FIELD_MESSAGES: Record<string, string> = {
+  correction: 'Skriv, hvad der skal rettes (højst 500 tegn).',
+  items: 'Listen kunne ikke sendes. Prøv igen.',
   localTime: 'Ugyldigt tidspunkt.',
   meal: 'Ugyldigt måltid.',
   aiRequestId: 'Ugyldig optagelse. Optag igen.',
@@ -266,7 +276,38 @@ export function logRouter(
       input = parsed.data;
     }
     try {
-      res.json(await parseLog(deps(res), userIdOf(res.locals), input));
+      const d = deps(res);
+      const userId = userIdOf(res.locals);
+      // Beta "multiMeal": time words move items to other days/meals only with the switch on.
+      if (await userHasBeta(d.db, userId, 'multiMeal')) input = { ...input, multiMeal: true };
+      res.json(await parseLog(d, userId, input));
+    } catch (err) {
+      sendLogError(res, err);
+    }
+  });
+
+  /**
+   * Beta "refine" (TODO 8.2): JSON `{ items, correction, localTime, meal?, aiRequestId? }` →
+   * RefineResult (an edit list). Counts as one AI request; a spoken correction reuses its
+   * /transcribe row. 403 when the beta switch is off.
+   */
+  router.post('/refine', async (req, res) => {
+    const parsed = RefineRequest.safeParse(req.body);
+    if (!parsed.success) {
+      const field = parsed.error.issues[0]?.path[0];
+      const message =
+        (typeof field === 'string' && REFINE_FIELD_MESSAGES[field]) || GENERIC_INVALID;
+      res.status(400).json(apiError('VALIDATION_FAILED', message));
+      return;
+    }
+    const d = deps(res);
+    const userId = userIdOf(res.locals);
+    if (!(await userHasBeta(d.db, userId, 'refine'))) {
+      res.status(403).json(apiError('FORBIDDEN', REFINE_FORBIDDEN));
+      return;
+    }
+    try {
+      res.json(await refineLog(d, userId, parsed.data));
     } catch (err) {
       sendLogError(res, err);
     }

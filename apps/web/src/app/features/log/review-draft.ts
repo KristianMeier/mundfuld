@@ -15,6 +15,10 @@ export type ReviewRow = {
   needsReview: boolean;
   open: 'none' | 'alternatives' | 'amount';
   units: PortionUnit[] | null;
+  /** Beta "multiMeal": days back from today ("i går aftes" → -1). Missing = the chosen date. */
+  dateOffset?: number;
+  /** Beta "multiMeal": the item's own meal. Missing = the chosen meal. */
+  meal?: Meal;
 };
 
 /** Which row a food picked on /search replaces, or 'new' for "Tilføj vare manuelt". */

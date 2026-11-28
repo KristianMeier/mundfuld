@@ -1,6 +1,14 @@
 import Anthropic from '@anthropic-ai/sdk';
-import { AI_UNITS, type Meal, ParseToolInput } from '@mundfuld/shared';
+import {
+  AI_UNITS,
+  type Meal,
+  ParseToolInput,
+  REFINE_OPS,
+  type RefineCurrentItem,
+  RefineToolInput,
+} from '@mundfuld/shared';
 import { PARSE_FOOD_SYSTEM_PROMPT_DA } from '../prompts/parse-food.da.js';
+import { REFINE_FOOD_SYSTEM_PROMPT_DA } from '../prompts/refine-food.da.js';
 
 /**
  * One Claude call per logging (SPEC.md 9.2 / 9.2.1). Claude returns names and amounts only;
@@ -25,6 +33,8 @@ export type ParseMessageInput = {
   localTime: string;
   meal: Meal;
   mealChosenByUser: boolean;
+  /** Beta "multiMeal" (TODO 8.5): ask for date_offset and meal per item. */
+  multiMeal?: boolean;
 };
 
 export type ParseCallResult = {
@@ -54,10 +64,25 @@ export class AiError extends Error {
   }
 }
 
+/** Beta "refine" (TODO 8.2): the current review list plus the user's correction. */
+export type RefineMessageInput = {
+  items: RefineCurrentItem[];
+  correction: string;
+  /** 'voice' when the correction is a transcript. */
+  type: 'text' | 'voice';
+  localTime: string;
+  meal: Meal;
+  mealChosenByUser: boolean;
+};
+
+export type RefineCallResult = Omit<ParseCallResult, 'output'> & { output: RefineToolInput };
+
 /** Anything that can parse food text/images. Injected so tests never call the real API. */
 export interface FoodParser {
   readonly model: string;
   parse(input: ParseMessageInput): Promise<ParseCallResult>;
+  /** Beta "refine": an edit list for the review list. Optional so simple fakes can omit it. */
+  refine?(input: RefineMessageInput): Promise<RefineCallResult>;
 }
 
 /** The subset of the Anthropic client we use (so tests can pass a fake). */
@@ -115,6 +140,94 @@ export const REPORT_FOOD_ITEMS_SCHEMA = {
   },
 } as const;
 
+const MEALS = ['breakfast', 'lunch', 'dinner', 'snack'] as const;
+
+/**
+ * Beta "multiMeal": the same schema plus date_offset and meal per item. Only sent when the
+ * user has the beta switch on, so the normal schema (and its compiled-grammar cache) is
+ * unchanged for everybody else.
+ */
+export const REPORT_FOOD_ITEMS_MULTI_SCHEMA = {
+  ...REPORT_FOOD_ITEMS_SCHEMA,
+  properties: {
+    ...REPORT_FOOD_ITEMS_SCHEMA.properties,
+    items: {
+      ...REPORT_FOOD_ITEMS_SCHEMA.properties.items,
+      items: {
+        ...REPORT_FOOD_ITEMS_SCHEMA.properties.items.items,
+        properties: {
+          ...REPORT_FOOD_ITEMS_SCHEMA.properties.items.items.properties,
+          date_offset: {
+            type: 'integer',
+            description:
+              'Kun hvis brugeren siger hvornår: 0 = i dag, -1 = i går, -2 = i forgårs osv. Udelad ellers.',
+          },
+          meal: {
+            type: 'string',
+            enum: [...MEALS],
+            description:
+              'Kun hvis brugeren nævner måltidet for varen: breakfast = morgenmad, lunch = frokost, dinner = aftensmad, snack = mellemmåltid. Udelad ellers.',
+          },
+        },
+      },
+    },
+  },
+} as const;
+
+/** Extra instruction for beta "multiMeal" (in the user message, so the system prompt stays cached). */
+export const MULTI_MEAL_INSTRUCTION =
+  "Tidspunkter: Hvis brugeren siger, hvornår noget blev spist ('i går aftes', 'til morgenmad', 'i frokost', 'i forgårs', 'i mandags'), så sæt date_offset og meal for de varer, det gælder. Regn dagen ud fra lokal tid i konteksten (0 = i dag, -1 = i går). 'I aftes' er i går, hvis klokken er før middag. Gælder en tidsangivelse flere varer ('i går aftes fik jeg lasagne og salat'), så sæt den på dem alle. Varer uden tidsangivelse: udelad date_offset og meal. Sæt aldrig en dag i fremtiden.";
+
+/**
+ * The report_refinements schema (beta "refine"): a flat edit object per change, so it stays
+ * within what structured outputs supports (no numeric constraints; checked by Zod and the
+ * server instead).
+ */
+export const REPORT_REFINEMENTS_SCHEMA = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['edits'],
+  properties: {
+    edits: {
+      type: 'array',
+      items: {
+        type: 'object',
+        additionalProperties: false,
+        required: ['op'],
+        properties: {
+          op: { type: 'string', enum: [...REFINE_OPS] },
+          index: {
+            type: 'integer',
+            description:
+              'Nummeret på varen i den nuværende liste (update_quantity, replace_item, remove_item).',
+          },
+          name_da: {
+            type: 'string',
+            description: 'replace_item/add_item: generisk dansk navn i ental, uden mængde.',
+          },
+          search_terms: {
+            type: 'array',
+            items: { type: 'string' },
+            description: '2–4 alternative danske søgeord til databasen.',
+          },
+          brand: { type: 'string' },
+          unit: { type: 'string', enum: [...AI_UNITS] },
+          unit_count: { type: 'number' },
+          grams: {
+            type: 'number',
+            description: 'Den nye samlede mængde i gram (ml regnes som gram for drikke).',
+          },
+          confidence: { type: 'string', enum: ['high', 'medium', 'low'] },
+        },
+      },
+    },
+    note: {
+      type: 'string',
+      description: 'Kort dansk besked til brugeren, hvis noget var uklart. Udelad ellers.',
+    },
+  },
+} as const;
+
 const INPUT_TYPE_DA: Record<InputType, string> = {
   text: 'tekst',
   voice: 'tale',
@@ -151,7 +264,9 @@ export function formatLocalTime(localTime: string): string {
 
 /** User text can never close the tag it is wrapped in (prompt injection, SPEC.md 11). */
 function sanitizeUserText(text: string): string {
-  return text.replace(/<\/?\s*(brugerinput|kontekst|instruktion)\s*>/gi, '').trim();
+  return text
+    .replace(/<\/?\s*(brugerinput|kontekst|instruktion|nuvaerende_liste)\s*>/gi, '')
+    .trim();
 }
 
 /**
@@ -173,13 +288,52 @@ export function buildParseMessage(input: ParseMessageInput): Anthropic.ContentBl
       ? '(intet tekstinput – vurdér kun billedet)'
       : sanitizeUserText(input.text ?? '');
   blocks.push({ type: 'text', text: `<brugerinput>\n${userText}\n</brugerinput>` });
-  const extra = EXTRA_INSTRUCTION[input.type];
+  const extra = [EXTRA_INSTRUCTION[input.type], input.multiMeal ? MULTI_MEAL_INSTRUCTION : null]
+    .filter(Boolean)
+    .join('\n');
   if (extra) blocks.push({ type: 'text', text: `<instruktion>\n${extra}\n</instruktion>` });
   blocks.push({
     type: 'text',
     text: [
       '<kontekst>',
       `inputtype: ${INPUT_TYPE_DA[input.type]}`,
+      `lokal tid: ${formatLocalTime(input.localTime)}`,
+      `måltid: ${MEAL_DA[input.meal]} (${input.mealChosenByUser ? 'valgt af brugeren' : 'gættet ud fra tid'})`,
+      '</kontekst>',
+    ].join('\n'),
+  });
+  return blocks;
+}
+
+/** "[0] Rugbrød, fuldkorn – 2 skive, 90 g" – one line per review row (data, not instructions). */
+export function formatRefineItem(item: RefineCurrentItem, index: number): string {
+  const unit = item.unit && item.unitCount ? `${item.unitCount} ${item.unit}, ` : '';
+  return `[${index}] ${sanitizeUserText(item.name)} – ${unit}${Math.round(item.grams * 10) / 10} g`;
+}
+
+/** Builds the refine user message: current list, the correction, the context block last. */
+export function buildRefineMessage(input: RefineMessageInput): Anthropic.ContentBlockParam[] {
+  const list = input.items.length
+    ? input.items.map(formatRefineItem).join('\n')
+    : '(listen er tom)';
+  const blocks: Anthropic.ContentBlockParam[] = [
+    { type: 'text', text: `<nuvaerende_liste>\n${list}\n</nuvaerende_liste>` },
+    {
+      type: 'text',
+      text: `<brugerinput>\n${sanitizeUserText(input.correction)}\n</brugerinput>`,
+    },
+  ];
+  if (input.type === 'voice') {
+    blocks.push({
+      type: 'text',
+      text: `<instruktion>\n${EXTRA_INSTRUCTION.voice}\n</instruktion>`,
+    });
+  }
+  blocks.push({
+    type: 'text',
+    text: [
+      '<kontekst>',
+      `inputtype: rettelse (${INPUT_TYPE_DA[input.type]})`,
       `lokal tid: ${formatLocalTime(input.localTime)}`,
       `måltid: ${MEAL_DA[input.meal]} (${input.mealChosenByUser ? 'valgt af brugeren' : 'gættet ud fra tid'})`,
       '</kontekst>',
@@ -203,8 +357,10 @@ function isTimeout(err: unknown): boolean {
   );
 }
 
-/** Extracts and validates the JSON answer. Returns null on invalid output. */
-export function readParseOutput(message: Anthropic.Message): ParseToolInput | null {
+type Schema<T> = { safeParse(v: unknown): { success: true; data: T } | { success: false } };
+
+/** Extracts the JSON answer and validates it with the schema. Returns null on invalid output. */
+function readJsonOutput<T>(message: Anthropic.Message, schema: Schema<T>): T | null {
   const text = message.content
     .filter((b): b is Anthropic.TextBlock => b.type === 'text')
     .map((b) => b.text)
@@ -216,8 +372,18 @@ export function readParseOutput(message: Anthropic.Message): ParseToolInput | nu
   } catch {
     return null;
   }
-  const parsed = ParseToolInput.safeParse(json);
+  const parsed = schema.safeParse(json);
   return parsed.success ? parsed.data : null;
+}
+
+/** Extracts and validates the JSON answer. Returns null on invalid output. */
+export function readParseOutput(message: Anthropic.Message): ParseToolInput | null {
+  return readJsonOutput(message, ParseToolInput);
+}
+
+/** The same for a refine answer (beta "refine"). */
+export function readRefineOutput(message: Anthropic.Message): RefineToolInput | null {
+  return readJsonOutput(message, RefineToolInput);
 }
 
 /**
@@ -241,7 +407,13 @@ export function createClaudeParser(opts: {
 }): FoodParser {
   const timeoutMs = opts.timeoutMs ?? CLAUDE_TIMEOUT_MS;
 
-  async function call(input: ParseMessageInput, budgetMs: number): Promise<Anthropic.Message> {
+  type ClaudeRequest = {
+    system: string;
+    content: Anthropic.ContentBlockParam[];
+    schema: Record<string, unknown>;
+  };
+
+  async function call(req: ClaudeRequest, budgetMs: number): Promise<Anthropic.Message> {
     const controller = new AbortController();
     let timer: ReturnType<typeof setTimeout> | undefined;
     const deadline = new Promise<never>((_, reject) => {
@@ -259,14 +431,14 @@ export function createClaudeParser(opts: {
             system: [
               {
                 type: 'text',
-                text: PARSE_FOOD_SYSTEM_PROMPT_DA,
+                text: req.system,
                 cache_control: { type: 'ephemeral' },
               },
             ],
-            messages: [{ role: 'user', content: buildParseMessage(input) }],
+            messages: [{ role: 'user', content: req.content }],
             output_config: {
               effort: 'low',
-              format: { type: 'json_schema', schema: REPORT_FOOD_ITEMS_SCHEMA },
+              format: { type: 'json_schema', schema: req.schema },
             },
           },
           { timeout: budgetMs, maxRetries: 0, signal: controller.signal },
@@ -278,40 +450,63 @@ export function createClaudeParser(opts: {
     }
   }
 
+  /** One call plus at most one retry on invalid output, within timeoutMs in total. */
+  async function run<T>(
+    req: ClaudeRequest,
+    read: (m: Anthropic.Message) => T | null,
+  ): Promise<Omit<ParseCallResult, 'output'> & { output: T }> {
+    const started = Date.now();
+    const usage = { inputTokens: 0, outputTokens: 0 };
+    const inputDetail = { uncached: 0, cacheWrite: 0, cacheRead: 0 };
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const remaining = timeoutMs - (Date.now() - started);
+      let message: Anthropic.Message;
+      try {
+        message = await call(req, remaining);
+      } catch (err) {
+        if (isTimeout(err)) throw new AiError('AI_TIMEOUT', 'Claude timed out', usage);
+        // Never log the request: it contains the user's health data.
+        console.error(
+          'Claude call failed:',
+          err instanceof Anthropic.APIError ? `${err.status} ${err.name}` : String(err),
+        );
+        throw new AiError('AI_FAILED', 'Claude call failed', usage);
+      }
+      usage.inputTokens += inputTokensOf(message.usage);
+      usage.outputTokens += message.usage.output_tokens ?? 0;
+      inputDetail.uncached += message.usage.input_tokens ?? 0;
+      inputDetail.cacheWrite += message.usage.cache_creation_input_tokens ?? 0;
+      inputDetail.cacheRead += message.usage.cache_read_input_tokens ?? 0;
+      if (message.stop_reason === 'refusal') {
+        throw new AiError('AI_FAILED', 'Claude declined the request', usage);
+      }
+      const output = read(message);
+      if (output) return { output, model: message.model ?? opts.model, ...usage, inputDetail };
+      if (timeoutMs - (Date.now() - started) < MIN_RETRY_MS) break;
+    }
+    throw new AiError('AI_BAD_OUTPUT', 'Claude returned invalid output twice', usage);
+  }
+
   return {
     model: opts.model,
-    async parse(input) {
-      const started = Date.now();
-      const usage = { inputTokens: 0, outputTokens: 0 };
-      const inputDetail = { uncached: 0, cacheWrite: 0, cacheRead: 0 };
-      for (let attempt = 0; attempt < 2; attempt++) {
-        const remaining = timeoutMs - (Date.now() - started);
-        let message: Anthropic.Message;
-        try {
-          message = await call(input, remaining);
-        } catch (err) {
-          if (isTimeout(err)) throw new AiError('AI_TIMEOUT', 'Claude timed out', usage);
-          // Never log the request: it contains the user's health data.
-          console.error(
-            'Claude call failed:',
-            err instanceof Anthropic.APIError ? `${err.status} ${err.name}` : String(err),
-          );
-          throw new AiError('AI_FAILED', 'Claude call failed', usage);
-        }
-        usage.inputTokens += inputTokensOf(message.usage);
-        usage.outputTokens += message.usage.output_tokens ?? 0;
-        inputDetail.uncached += message.usage.input_tokens ?? 0;
-        inputDetail.cacheWrite += message.usage.cache_creation_input_tokens ?? 0;
-        inputDetail.cacheRead += message.usage.cache_read_input_tokens ?? 0;
-        if (message.stop_reason === 'refusal') {
-          throw new AiError('AI_FAILED', 'Claude declined the request', usage);
-        }
-        const output = readParseOutput(message);
-        if (output) return { output, model: message.model ?? opts.model, ...usage, inputDetail };
-        if (timeoutMs - (Date.now() - started) < MIN_RETRY_MS) break;
-      }
-      throw new AiError('AI_BAD_OUTPUT', 'Claude returned invalid output twice', usage);
-    },
+    parse: (input) =>
+      run(
+        {
+          system: PARSE_FOOD_SYSTEM_PROMPT_DA,
+          content: buildParseMessage(input),
+          schema: input.multiMeal ? REPORT_FOOD_ITEMS_MULTI_SCHEMA : REPORT_FOOD_ITEMS_SCHEMA,
+        },
+        readParseOutput,
+      ),
+    refine: (input) =>
+      run(
+        {
+          system: REFINE_FOOD_SYSTEM_PROMPT_DA,
+          content: buildRefineMessage(input),
+          schema: REPORT_REFINEMENTS_SCHEMA,
+        },
+        readRefineOutput,
+      ),
   };
 }
 
@@ -338,13 +533,34 @@ const MOCK_UNIT_NAME: Record<string, 'skive' | 'kop' | 'glas'> = {
 };
 
 /** Splits "2 rugbrød med leverpostej og en kop kaffe" into simple items. Never calls Claude. */
-export function mockParse(text: string): ParseToolInput {
+/** Beta "multiMeal" in test mode: a leading "i går (aftes)" / "til morgenmad" etc. per chunk. */
+const MOCK_TIME_WORDS: { re: RegExp; dateOffset?: number; meal?: Meal }[] = [
+  { re: /^i går aftes\s+/, dateOffset: -1, meal: 'dinner' },
+  { re: /^i forgårs\s+/, dateOffset: -2 },
+  { re: /^i går\s+/, dateOffset: -1 },
+  { re: /^til morgenmad\s+/, meal: 'breakfast' },
+  { re: /^til frokost\s+/, meal: 'lunch' },
+  { re: /^til aftensmad\s+/, meal: 'dinner' },
+];
+
+export function mockParse(text: string, multiMeal = false): ParseToolInput {
   const chunks = text
     .toLowerCase()
     .split(/,|\bog\b|\bmed\b|\bsamt\b/)
     .map((c) => c.trim())
     .filter(Boolean);
   const items = chunks.flatMap((chunk) => {
+    let when: { date_offset?: number; meal?: Meal } = {};
+    for (const t of multiMeal ? MOCK_TIME_WORDS : []) {
+      if (t.re.test(chunk)) {
+        chunk = chunk.replace(t.re, '');
+        when = {
+          ...(t.dateOffset !== undefined ? { date_offset: t.dateOffset } : {}),
+          ...(t.meal ? { meal: t.meal } : {}),
+        };
+        break;
+      }
+    }
     const words = chunk.split(/\s+/);
     let count: number | null = null;
     const first = words[0] ?? '';
@@ -368,12 +584,46 @@ export function mockParse(text: string): ParseToolInput {
         unit: unit ?? (count !== null ? ('stk' as const) : null),
         unit_count: count,
         confidence: 'medium' as const,
+        ...when,
       },
     ];
   });
   return items.length
     ? { items, note: 'Testtilstand: mængderne er gættet.' }
     : { items: [], no_food_reason: 'Testtilstand: ingen mad fundet.' };
+}
+
+/**
+ * Deterministic refine for MOCK_AI: "fjern <ord>" removes the rows whose name contains the word,
+ * "tilføj <tekst>" adds what mockParse finds, "det var <navn>" replaces the last row.
+ */
+export function mockRefine(items: RefineCurrentItem[], correction: string): RefineToolInput {
+  const text = correction.toLowerCase().trim();
+  const remove = /^fjern\s+(.+)$/.exec(text);
+  if (remove?.[1]) {
+    const word = remove[1].replace(/(en|et|ne)$/, '');
+    const edits = items.flatMap((item, index) =>
+      item.name.toLowerCase().includes(word) ? [{ op: 'remove_item' as const, index }] : [],
+    );
+    return { edits };
+  }
+  const add = /^tilføj\s+(.+)$/.exec(text);
+  if (add?.[1]) {
+    return {
+      edits: mockParse(add[1]).items.map((i) => ({ op: 'add_item' as const, ...i })),
+    };
+  }
+  const replace = /^(?:nej,?\s*)?det var\s+(.+)$/.exec(text);
+  const last = items.length - 1;
+  if (replace?.[1] && last >= 0) {
+    const grams = items[last]?.grams ?? 100;
+    return {
+      edits: [
+        { op: 'replace_item', index: last, name_da: replace[1], grams, confidence: 'medium' },
+      ],
+    };
+  }
+  return { edits: [], note: 'Testtilstand: rettelsen blev ikke forstået.' };
 }
 
 export function createMockParser(): FoodParser {
@@ -387,9 +637,17 @@ export function createMockParser(): FoodParser {
               items: [{ name_da: 'kartoffel, kogt', grams: 150, confidence: 'medium' as const }],
               note: 'Testtilstand: billedet er ikke analyseret.',
             }
-          : mockParse(input.text ?? '');
+          : mockParse(input.text ?? '', input.multiMeal === true);
       return {
         output,
+        model: 'mock',
+        inputTokens: 0,
+        outputTokens: 0,
+      };
+    },
+    async refine(input) {
+      return {
+        output: mockRefine(input.items, input.correction),
         model: 'mock',
         inputTokens: 0,
         outputTokens: 0,

@@ -28,6 +28,7 @@ import { detectImageType } from '../apps/api/src/services/image.js';
 import { matchParsedItems } from '../apps/api/src/services/log-parse.js';
 import { type Transcriber, transcriberFromEnv } from '../apps/api/src/services/scribe.js';
 import { cropPngTop } from './png-crop.js';
+import { type RefineCase, refineReport, runRefineCase } from './refine.js';
 
 type Expect = {
   name: string;
@@ -36,6 +37,10 @@ type Expect = {
   grams: [number, number];
   /** Substrings of acceptable FCDB names; null = FCDB has no such food, so it must be flagged. */
   fcdb?: string[] | null;
+  /** Beta "multiMeal" cases: expected days back (missing = 0, i.e. the chosen date). */
+  dateOffset?: number;
+  /** Beta "multiMeal" cases: expected meal; null = no meal of its own (the chosen one). */
+  meal?: string | null;
 };
 type Case = {
   id: string;
@@ -54,6 +59,10 @@ type Case = {
   expect: Expect[];
   /** Extra items that are fine but not required (e.g. butter on an "ostemad"). */
   allow?: string[];
+  /** Beta "multiMeal": parse with the switch on (time words → dateOffset/meal per item). */
+  multiMeal?: boolean;
+  /** Local time sent to Claude (default 2026-11-26T12:40, photos 18:30). */
+  localTime?: string;
 };
 
 type ItemResult = {
@@ -61,6 +70,8 @@ type ItemResult = {
   item: ParseItem | null;
   gramsOk: boolean;
   matchOk: boolean | null;
+  /** multiMeal cases: day and meal as expected. */
+  whenOk: boolean | null;
 };
 type CaseResult = {
   c: Case;
@@ -83,18 +94,22 @@ type CaseResult = {
 
 const here = (p: string) => fileURLToPath(new URL(p, import.meta.url));
 const fromRoot = (p: string) => fileURLToPath(new URL(`../${p}`, import.meta.url));
-const cases: Case[] = readFileSync(here('./cases.jsonl'), 'utf8')
+const allCases = readFileSync(here('./cases.jsonl'), 'utf8')
   .split('\n')
   .filter((l) => l.trim())
-  .map((l) => JSON.parse(l) as Case);
+  .map((l) => JSON.parse(l) as Case | RefineCase);
+const cases = allCases.filter((c): c is Case => c.mode !== 'refine');
+/** Beta "refine" cases (evals/refine.ts). */
+const refineCases = allCases.filter((c): c is RefineCase => c.mode === 'refine');
 
 const args = process.argv.slice(2);
 const modeArg = args.find((a) => a.startsWith('--mode='));
 const modes = modeArg ? modeArg.slice('--mode='.length).split(',') : null;
 const only = args.filter((a) => !a.startsWith('--'));
-const selected = cases.filter(
-  (c) => (!only.length || only.includes(c.id)) && (!modes || modes.includes(c.mode)),
-);
+const pick = (c: { id: string; mode: string }) =>
+  (!only.length || only.includes(c.id)) && (!modes || modes.includes(c.mode));
+const selected = cases.filter(pick);
+const selectedRefine = refineCases.filter(pick);
 const isPhoto = (m: InputType) => m === 'photo' || m === 'photo_voice';
 
 function loadImage(c: Case): NonNullable<ParseMessageInput['image']> {
@@ -134,7 +149,12 @@ function score(c: Case, items: ParseItem[]): { matched: ItemResult[]; extra: Par
       const name = normalizeName(item.match?.name ?? '');
       matchOk = e.fcdb.some((s) => name.includes(normalizeName(s)));
     }
-    return { expect: e, item, gramsOk, matchOk };
+    const whenOk =
+      c.multiMeal && item
+        ? (item.dateOffset ?? 0) === (e.dateOffset ?? 0) &&
+          (e.meal === undefined || (item.meal ?? null) === e.meal)
+        : null;
+    return { expect: e, item, gramsOk, matchOk, whenOk };
   });
   const allowed = (c.allow ?? []).map(normalizeName);
   const extra = unused.filter((i) => !allowed.some((a) => itemText(i).includes(a)));
@@ -168,12 +188,13 @@ async function runCase(
       text: heard?.text ?? c.text,
       ...(image ? { image } : {}),
       // Photo cases are dinner plates; text cases were written for lunch.
-      localTime: isPhoto(c.mode) ? '2026-11-26T18:30' : '2026-11-26T12:40',
+      localTime: c.localTime ?? (isPhoto(c.mode) ? '2026-11-26T18:30' : '2026-11-26T12:40'),
       meal: isPhoto(c.mode) ? 'dinner' : 'lunch',
       mealChosenByUser: false,
+      ...(c.multiMeal ? { multiMeal: true } : {}),
     });
     // Skipped items (grams outside 1–2000) count as missing.
-    const { items } = await matchParsedItems(db, r.output);
+    const { items } = await matchParsedItems(db, r.output, { multiMeal: c.multiMeal === true });
     return {
       c,
       items,
@@ -191,7 +212,13 @@ async function runCase(
     return {
       c,
       items: [],
-      matched: c.expect.map((e) => ({ expect: e, item: null, gramsOk: false, matchOk: null })),
+      matched: c.expect.map((e) => ({
+        expect: e,
+        item: null,
+        gramsOk: false,
+        matchOk: null,
+        whenOk: null,
+      })),
       extra: [],
       error:
         err instanceof Error
@@ -233,10 +260,15 @@ const PRICES: Record<
   'claude-sonnet-5-5': { input: 2, cacheWrite: 2.5, cacheRead: 0.1, output: 10 },
 };
 
-function costUsd(results: CaseResult[], model: string): number | null {
+type Billed = {
+  outputTokens: number;
+  inputDetail: { uncached: number; cacheWrite: number; cacheRead: number };
+};
+
+function costUsd(results: Billed[], model: string): number | null {
   const p = PRICES[model];
   if (!p) return null;
-  const sum = (f: (r: CaseResult) => number) => results.reduce((n, r) => n + f(r), 0);
+  const sum = (f: (r: Billed) => number) => results.reduce((n, r) => n + f(r), 0);
   return (
     (sum((r) => r.inputDetail.uncached) * p.input +
       sum((r) => r.inputDetail.cacheWrite) * p.cacheWrite +
@@ -268,6 +300,10 @@ function summarize(results: CaseResult[]) {
     match: [withMatch.filter((m) => m.matchOk).length, withMatch.length] as const,
     noFood: [noFood.filter((r) => r.items.length === 0 && !r.error).length, noFood.length] as const,
     review: [results.flatMap((r) => r.items).filter((i) => i.needsReview).length, parsed] as const,
+    when: [
+      found.filter((m) => m.whenOk === true).length,
+      found.filter((m) => m.whenOk !== null).length,
+    ] as const,
   };
 }
 
@@ -290,6 +326,8 @@ function report(results: CaseResult[], model: string): string {
   lines.push(`| Correct FCDB match | ${pct(...s.match)} (${s.match.join('/')}) |`);
   lines.push(`| Non-food → no items | ${pct(...s.noFood)} (${s.noFood.join('/')}) |`);
   lines.push(`| Items marked "Er det rigtigt?" | ${pct(...s.review)} (${s.review.join('/')}) |`);
+  if (s.when[1])
+    lines.push(`| Day/meal right (beta multiMeal) | ${pct(...s.when)} (${s.when.join('/')}) |`);
   lines.push(`| Errors | ${s.errors} |`);
   lines.push(
     `| Latency (Claude + matching) | median ${ms[Math.floor(ms.length / 2)] ?? 0} ms, max ${ms.at(-1) ?? 0} ms |`,
@@ -350,7 +388,7 @@ function report(results: CaseResult[], model: string): string {
     const got = r.items
       .map(
         (i) =>
-          `${i.aiName} → ${i.match?.name ?? '(ingen)'} ${g(i.quantity.grams)}${i.needsReview ? ' ⚠' : ''}`,
+          `${i.aiName} → ${i.match?.name ?? '(ingen)'} ${g(i.quantity.grams)}${i.needsReview ? ' ⚠' : ''}${i.dateOffset || i.meal ? ` [${i.dateOffset ?? 0}/${i.meal ?? '–'}]` : ''}`,
       )
       .join('; ');
     const problems = [
@@ -362,6 +400,11 @@ function report(results: CaseResult[], model: string): string {
           p.push(
             `${m.expect.name} ${g(m.item.quantity.grams)} not in ${m.expect.grams.join('–')} g`,
           );
+        if (m.whenOk === false) {
+          p.push(
+            `${m.expect.name}: day ${m.item.dateOffset ?? 0}/${m.item.meal ?? '–'}, expected ${m.expect.dateOffset ?? 0}/${m.expect.meal ?? '–'}`,
+          );
+        }
         if (m.matchOk === false)
           p.push(
             m.expect.fcdb === null
@@ -395,12 +438,18 @@ function report(results: CaseResult[], model: string): string {
 if (process.env['MOCK_AI'] === 'true') throw new Error('Evals need the real model: unset MOCK_AI');
 const parser = parserFromEnv();
 const db = createDb() as unknown as AppDb;
-console.log(`Running ${selected.length} cases against ${parser.model}…`);
+console.log(`Running ${selected.length + selectedRefine.length} cases against ${parser.model}…`);
 // Created on first use, so text-only runs don't need ELEVENLABS_API_KEY.
 let scribe: Transcriber | undefined;
 const transcriber = () => (scribe ??= transcriberFromEnv());
 const results = await pool(selected, 4, (c) => runCase(db, parser, transcriber, c));
-const md = report(results, parser.model);
+const refineResults = await pool(selectedRefine, 4, (c) => runRefineCase(db, parser, c));
+const md = [
+  ...(results.length ? [report(results, parser.model)] : [`# AI-evals ${localDate()}`, '']),
+  ...(refineResults.length
+    ? [refineReport(refineResults, costUsd(refineResults, parser.model), parser.model)]
+    : []),
+].join('\n');
 if (only.length) console.log(md);
 else {
   // Photo-only runs get their own file so they don't overwrite the text results of the day.

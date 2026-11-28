@@ -1,6 +1,13 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { type Meal, type ParseRequest, ParseResult, TranscribeResponse } from '@mundfuld/shared';
+import {
+  type Meal,
+  type ParseRequest,
+  ParseResult,
+  type RefineRequest,
+  RefineResult,
+  TranscribeResponse,
+} from '@mundfuld/shared';
 import { firstValueFrom } from 'rxjs';
 
 /** AI logging (SPEC.md F4). Text as JSON; voice is transcribed first, then parsed as text (M5). */
@@ -29,6 +36,11 @@ export class LogService {
     form.append('image', input.image, 'billede.jpg');
     if (input.audio) form.append('audio', input.audio.blob, input.audio.filename);
     return ParseResult.parse(await firstValueFrom(this.http.post('/api/log/parse', form)));
+  }
+
+  /** Beta "refine": an edit list for the review list (`aiRequestId` = a spoken correction). */
+  async refine(input: RefineRequest): Promise<RefineResult> {
+    return RefineResult.parse(await firstValueFrom(this.http.post('/api/log/refine', input)));
   }
 
   /** Sends the recording as multipart field `audio`; the server never stores the audio. */

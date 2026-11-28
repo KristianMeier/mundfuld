@@ -16,6 +16,7 @@ import {
   type Meal,
   Meal as MealSchema,
   type Per100g,
+  hasBetaFeature,
   mealForTime,
   normalizeBarcode,
 } from '@mundfuld/shared';
@@ -28,6 +29,8 @@ import { type Amount, AmountPicker } from '../../shared/ui/amount-picker';
 import { BarcodeScanner, type CameraProblem } from './scanner';
 import { BackButton } from '../../shared/ui/back-button';
 import { Icon } from '../../shared/ui/icon';
+import { SourceInfo } from '../../shared/ui/source-info';
+import { ProfileService } from '../../core/api/profile.service';
 
 const PROBLEM_TEXT: Record<Exclude<CameraProblem, 'denied'>, string> = {
   unsupported: da.barcode.unsupported,
@@ -54,7 +57,7 @@ const NUTRIENTS: { key: keyof Per100g; unit: string }[] = [
  */
 @Component({
   selector: 'app-barcode',
-  imports: [FormsModule, RouterLink, DaNumberPipe, AmountPicker, BackButton, Icon],
+  imports: [FormsModule, RouterLink, DaNumberPipe, AmountPicker, BackButton, Icon, SourceInfo],
   providers: [BarcodeScanner],
   template: `
     <main class="page">
@@ -173,11 +176,16 @@ const NUTRIENTS: { key: keyof Per100g; unit: string }[] = [
               aria-labelledby="product-name"
               data-testid="product"
             >
-              <div>
+              <div class="flex flex-wrap items-center gap-x-1">
                 <span
                   class="inline-block rounded-full border border-[var(--color-line)] px-2 py-0.5 text-xs font-semibold"
                   >{{ t.barcode.source }}</span
                 >
+                @if (sourcesOn()) {
+                  <app-source-info [foodId]="p.food.id" [name]="p.food.name" />
+                }
+              </div>
+              <div>
                 <h2 id="product-name" class="mt-2 text-lg font-semibold">{{ p.food.name }}</h2>
                 <p class="muted text-sm">
                   @if (p.food.brand) {
@@ -283,6 +291,9 @@ export class Barcode {
   private readonly barcodes = inject(BarcodeService);
   private readonly diary = inject(DiaryService);
   private readonly router = inject(Router);
+  private readonly profiles = inject(ProfileService);
+  /** Beta "sources": ⓘ next to the product's source. */
+  protected readonly sourcesOn = computed(() => hasBetaFeature(this.profiles.profile(), 'sources'));
 
   readonly dato = input<string | undefined>();
   readonly maaltid = input<string | undefined>();

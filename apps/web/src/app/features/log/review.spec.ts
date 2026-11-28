@@ -1,10 +1,13 @@
+import { signal } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { type FoodCandidate, type ParseResult, nutritionForGrams } from '@mundfuld/shared';
+import { ProfileService } from '../../core/api/profile.service';
 import { DiaryService, FoodService } from '../../core/api/diary.service';
+import { LogService } from '../../core/api/log.service';
 import { da } from '../../shared/i18n/da';
-import { Review, amountLabel, skippedLabel } from './review';
+import { Review, amountLabel, applyRefine, rowFromItem, skippedLabel } from './review';
 import { ReviewDraftService } from './review-draft';
 
 // Real FCDB values from apps/api/test/fixtures/fcdb-sample.json.
@@ -62,6 +65,9 @@ const result: ParseResult = {
   skipped: [],
 };
 
+/** Beta features are off unless a test switches them on. */
+const profile = signal<{ betaFeatures: string[] } | null>(null);
+
 describe('amountLabel', () => {
   it('shows units with the gram amount in Danish', () => {
     expect(amountLabel({ grams: 90, unit: 'skive', unitCount: 2 })).toBe('2 skiver ≈ 90 g');
@@ -82,10 +88,13 @@ describe('amountLabel', () => {
 describe('Review', () => {
   const add = vi.fn();
   const detail = vi.fn();
+  const refine = vi.fn();
   let navigate: ReturnType<typeof vi.spyOn>;
 
   beforeEach(async () => {
+    profile.set(null);
     add.mockReset().mockResolvedValue([]);
+    refine.mockReset();
     detail.mockReset().mockResolvedValue({
       id: ID.rugbrod,
       name: 'Rugbrød, fuldkorn, industrifremstillet',
@@ -99,9 +108,11 @@ describe('Review', () => {
     await TestBed.configureTestingModule({
       imports: [Review],
       providers: [
+        { provide: ProfileService, useValue: { profile } },
         provideRouter([]),
         { provide: DiaryService, useValue: { add } },
         { provide: FoodService, useValue: { detail } },
+        { provide: LogService, useValue: { refine } },
       ],
     }).compileComponents();
     navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
@@ -145,6 +156,19 @@ describe('Review', () => {
     expect(unknown?.textContent).toContain(da.review.searchSelf);
     // Nothing is saved before the user presses "Gem i dagbogen".
     expect(add).not.toHaveBeenCalled();
+  });
+
+  it('shows the source ⓘ only with the beta feature "sources"', async () => {
+    const off = await render();
+    expect(off.el.querySelector('[data-role=source-info]')).toBeNull();
+    off.fixture.destroy();
+    profile.set({ betaFeatures: ['sources'] });
+    const { el } = await render();
+    // One per matched row (the row without a match has no numbers to explain).
+    expect(el.querySelectorAll('[data-role=source-info]')).toHaveLength(2);
+    expect(el.querySelector('[data-role=source-info]')?.getAttribute('aria-label')).toBe(
+      da.sources.open('Rugbrød, fuldkorn, industrifremstillet'),
+    );
   });
 
   it('tapping the name shows alternatives; choosing one replaces the food', async () => {
@@ -389,5 +413,171 @@ describe('Review', () => {
     const back = await render();
     expect(items(back.el)).toHaveLength(4);
     expect(items(back.el)[3]?.textContent).toContain('Rugbrød, lyst');
+  });
+  it('"Ret listen" (beta "refine") applies the edit list, highlights changes and can be undone', async () => {
+    const none = await render();
+    expect(none.el.querySelector('[data-testid=refine-panel]')).toBeNull();
+    none.fixture.destroy();
+    profile.set({ betaFeatures: ['refine'] });
+    refine.mockResolvedValue({
+      aiRequestId: ID.ai,
+      changes: [
+        { op: 'update_quantity', index: 0, quantity: { grams: 45, unit: 'skive', unitCount: 1 } },
+        { op: 'remove_item', index: 2 },
+      ],
+      skipped: [],
+    });
+    const { el, settle } = await render();
+    const textarea = el.querySelector('#refine-text') as HTMLTextAreaElement;
+    textarea.value = 'kun én skive og fjern frikadellen';
+    textarea.dispatchEvent(new Event('input'));
+    (el.querySelector('[data-role=refine-submit]') as HTMLButtonElement).click();
+    await settle();
+    await settle();
+    expect(refine).toHaveBeenCalledWith(
+      expect.objectContaining({
+        correction: 'kun én skive og fjern frikadellen',
+        meal: 'lunch',
+        items: [
+          expect.objectContaining({
+            name: 'Rugbrød, fuldkorn, industrifremstillet',
+            grams: 90,
+            foodId: ID.rugbrod,
+          }),
+          expect.objectContaining({ name: 'Leverpostej', grams: 40 }),
+          expect.objectContaining({ name: 'frikadelle', foodId: null }),
+        ],
+      }),
+    );
+    expect(items(el)).toHaveLength(2);
+    expect(items(el)[0]?.textContent).toContain('1 skive ≈ 45 g');
+    expect(items(el)[0]?.getAttribute('data-changed')).toBe('updated');
+    expect(items(el)[0]?.textContent).toContain(da.refine.updated);
+    const status = el.querySelector('[data-testid=refine-status]')?.textContent ?? '';
+    expect(status).toContain(da.refine.changed(2));
+    expect(status).toContain(da.refine.removed('frikadelle'));
+    expect(textarea.value).toBe('');
+
+    (el.querySelector('[data-role=refine-undo]') as HTMLButtonElement).click();
+    await settle();
+    expect(items(el)).toHaveLength(3);
+    expect(items(el)[0]?.textContent).toContain('2 skiver ≈ 90 g');
+    expect(items(el)[0]?.getAttribute('data-changed')).toBeNull();
+    expect(el.querySelector('[data-testid=refine-status]')?.textContent).toContain(
+      da.refine.undone,
+    );
+  });
+
+  it('"Ret listen" asks for text and shows server errors', async () => {
+    profile.set({ betaFeatures: ['refine'] });
+    const { el, settle } = await render();
+    (el.querySelector('[data-role=refine-submit]') as HTMLButtonElement).click();
+    await settle();
+    expect(el.querySelector('#refine-error')?.textContent).toContain(da.refine.empty);
+    expect(refine).not.toHaveBeenCalled();
+    refine.mockRejectedValue(
+      new HttpErrorResponse({
+        status: 429,
+        error: { error: { code: 'RATE_LIMITED', message: 'Du har brugt dine AI-logninger.' } },
+      }),
+    );
+    const textarea = el.querySelector('#refine-text') as HTMLTextAreaElement;
+    textarea.value = 'fjern kaffen';
+    textarea.dispatchEvent(new Event('input'));
+    (el.querySelector('[data-role=refine-submit]') as HTMLButtonElement).click();
+    await settle();
+    await settle();
+    expect(el.querySelector('[data-testid=refine-status]')?.textContent).toContain(
+      'Du har brugt dine AI-logninger.',
+    );
+    expect(items(el)).toHaveLength(3);
+  });
+
+  it('groups items by day and meal with beta "multiMeal" and saves each on its own date', async () => {
+    profile.set({ betaFeatures: ['multiMeal'] });
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 10, 26, 9, 30));
+    try {
+      const timed: ParseResult = {
+        ...result,
+        items: [
+          { ...result.items[0]!, meal: 'breakfast' },
+          { ...result.items[1]!, dateOffset: -1, meal: 'dinner', needsReview: false },
+        ],
+      };
+      const { el, settle } = await render(timed);
+      const groups = [...el.querySelectorAll('[data-testid=review-group]')];
+      expect(groups.map((g) => g.querySelector('h3')?.textContent?.trim())).toEqual([
+        'I går · Aftensmad',
+        'I dag · Morgenmad',
+      ]);
+      expect(el.querySelector('#review-meal')).toBeNull();
+
+      // Move yesterday's dinner to two days back.
+      const day = groups[0]?.querySelector('[data-role=group-day]') as HTMLSelectElement;
+      day.value = '-2';
+      day.dispatchEvent(new Event('change'));
+      await settle();
+      expect(el.querySelector('[data-testid=review-group] h3')?.textContent?.trim()).toBe(
+        'For 2 dage siden · Aftensmad',
+      );
+
+      (el.querySelector('button[data-role=save]') as HTMLButtonElement).click();
+      await settle();
+      expect(add).toHaveBeenCalledWith(
+        expect.objectContaining({
+          date: '2026-11-26',
+          items: [
+            expect.objectContaining({ foodId: ID.rugbrod, date: '2026-11-26', meal: 'breakfast' }),
+            expect.objectContaining({ foodId: ID.lever, date: '2026-11-24', meal: 'dinner' }),
+          ],
+        }),
+      );
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('without the switch, time fields are ignored and nothing is grouped', async () => {
+    const timed: ParseResult = {
+      ...result,
+      items: [{ ...result.items[1]!, dateOffset: -1, meal: 'dinner' }],
+    };
+    const { el, settle } = await render(timed);
+    expect(el.querySelector('[data-testid=review-group]')).toBeNull();
+    (el.querySelector('button[data-role=save]') as HTMLButtonElement).click();
+    await settle();
+    const sent = add.mock.calls[0]?.[0] as { items: Record<string, unknown>[] };
+    expect(sent.items[0]).not.toHaveProperty('date');
+    expect(sent.items[0]).not.toHaveProperty('meal');
+  });
+});
+
+describe('applyRefine', () => {
+  const rows = result.items.map((item, key) => rowFromItem(item, key));
+  it('replaces and adds rows with new keys; indexes refer to the rows as sent', () => {
+    const replacement = { ...result.items[0]!, aiName: 'rugbrød, lyst' };
+    const out = applyRefine(
+      rows,
+      {
+        aiRequestId: ID.ai,
+        changes: [
+          { op: 'replace_item', index: 0, item: replacement },
+          { op: 'remove_item', index: 1 },
+          { op: 'add_item', item: result.items[1]! },
+          { op: 'remove_item', index: 9 },
+        ],
+        skipped: [],
+      },
+      3,
+    );
+    expect(out.rows.map((r) => r.key)).toEqual([0, 2, 3]);
+    expect(out.rows[0]?.aiName).toBe('rugbrød, lyst');
+    expect(out.nextKey).toBe(4);
+    expect([...out.changed.entries()]).toEqual([
+      [0, 'replaced'],
+      [3, 'added'],
+    ]);
+    expect(out.removed).toEqual(['Leverpostej']);
   });
 });

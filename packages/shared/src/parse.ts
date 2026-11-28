@@ -26,6 +26,9 @@ export type AiUnit = z.infer<typeof AiUnit>;
 export const AiConfidence = z.enum(['high', 'medium', 'low']);
 export type AiConfidence = z.infer<typeof AiConfidence>;
 
+/** Beta "multiMeal": how many days back a time word may move an item (TODO 8.5). */
+export const MULTI_MEAL_MAX_DAYS_BACK = 7;
+
 /** Items with grams outside this range are not matched; they come back as `skipped` (SPEC.md 9.2.1). */
 export const AI_GRAMS_MIN = 1;
 export const AI_GRAMS_MAX = 2000;
@@ -99,6 +102,10 @@ export const ParseToolItem = z.object({
   unit_count: z.optional(z.nullable(z.number())),
   grams: z.number(),
   confidence: AiConfidence,
+  /** Beta "multiMeal" only: 0 = today, -1 = yesterday … (sanitised by the server). */
+  date_offset: z.optional(z.nullable(z.number())),
+  /** Beta "multiMeal" only: the meal the user named for this item. */
+  meal: z.optional(z.nullable(Meal)),
 });
 export type ParseToolItem = z.infer<typeof ParseToolItem>;
 
@@ -139,6 +146,15 @@ export const ParseItem = z.object({
   match: z.nullable(FoodCandidate),
   alternatives: z.array(FoodCandidate),
   needsReview: z.boolean(),
+  /**
+   * Beta "multiMeal" (TODO 8.5): days back from today (-7..-1) when the user said so
+   * ("i går aftes"). Missing = the chosen date.
+   */
+  dateOffset: z.optional(
+    z.number().check(z.int(), z.minimum(-MULTI_MEAL_MAX_DAYS_BACK), z.maximum(0)),
+  ),
+  /** Beta "multiMeal": the meal the user named for this item. Missing = the chosen meal. */
+  meal: z.optional(Meal),
 });
 export type ParseItem = z.infer<typeof ParseItem>;
 

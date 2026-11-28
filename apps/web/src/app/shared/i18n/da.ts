@@ -84,8 +84,7 @@ export const da = {
       invalidLogin: 'Forkert email eller kodeord.',
       tooMany: 'For mange forsøg. Vent lidt og prøv igen.',
       socialFailed: 'Det lykkedes ikke at logge ind med Google eller Apple. Prøv igen.',
-      accountNotLinked:
-        'Der findes allerede en konto med den email. Log ind med email og kodeord.',
+      accountNotLinked: 'Der findes allerede en konto med den email. Log ind med email og kodeord.',
     },
   },
   goals: {
@@ -499,8 +498,106 @@ export const da = {
         title: 'Garmin-aktivitet',
         description: 'Læg træning fra en .FIT-fil til dagens kaloriebudget.',
       },
+      sources: {
+        title: 'Hvor kommer tallet fra?',
+        description: 'Vis kilden (FCDB eller Open Food Facts) bag næringsværdierne med ⓘ.',
+      },
+      refine: {
+        title: 'Ret med stemme eller tekst',
+        description: 'Ret listen efter AI-logning, fx “nej, det var sødmælk” eller “fjern kaffen”.',
+      },
+      multiMeal: {
+        title: 'Flere måltider i én besked',
+        description: 'Forstå tidsord som “i går aftes” og “til morgenmad” og fordel varerne.',
+      },
+      whatsMissing: {
+        title: 'Hvad mangler jeg i dag?',
+        description: 'Forslag med meget protein, når proteinmålet ikke er nået.',
+      },
     },
     saved: 'Gemt ✓',
+  },
+  /** Beta "sources" (TODO 8.1): the source card behind ⓘ. */
+  sources: {
+    open: (name: string) => `Hvor kommer tallet fra? ${name}`,
+    close: 'Luk kilde',
+    title: 'Hvor kommer tallet fra?',
+    loading: 'Henter kilden…',
+    fcdbName: (version: string) => `Den Danske Fødevaredatabase v${version} (DTU)`,
+    fcdbFoodId: 'FoodID',
+    fcdbGroup: 'Fødevaregruppe',
+    doi: 'Se datasættet (DOI)',
+    offName: 'Open Food Facts',
+    offBarcode: 'Stregkode',
+    offProduct: 'Se produktet på openfoodfacts.org',
+    offFetched: 'Senest hentet',
+    offVolunteers: 'Data er indtastet af frivillige – tjek gerne pakken.',
+    customName: 'Egen vare',
+    per100: 'Pr. 100 g ifølge kilden',
+    missing: 'Ikke oplyst i kilden',
+    nutrients: {
+      kcal: 'Energi',
+      protein: 'Protein',
+      carbs: 'Kulhydrat',
+      fat: 'Fedt',
+      fiber: 'Kostfibre',
+      sugar: 'Sukkerarter',
+      salt: 'Salt',
+    },
+    aiFound: 'AI’en fandt varen og mængden – tallene kommer fra kilden ovenfor.',
+  },
+  /** Beta "refine" (TODO 8.2): correct the review list with voice or text. */
+  refine: {
+    title: 'Ret listen',
+    label: 'Hvad skal rettes?',
+    placeholder: 'fx “nej, det var sødmælk”, “kun én skive” eller “tilføj en banan”',
+    submit: 'Ret listen',
+    voice: 'Ret med stemme',
+    stopVoice: 'Stop og ret',
+    working: 'Retter listen…',
+    undo: 'Fortryd',
+    undone: 'Rettelsen er fortrudt.',
+    changed: (n: number) =>
+      n === 0
+        ? 'Vi kunne ikke se, hvad der skulle rettes. Prøv at sige det på en anden måde.'
+        : n === 1
+          ? '1 ændring – den er markeret.'
+          : `${n} ændringer – de er markeret.`,
+    added: 'Tilføjet',
+    updated: 'Rettet',
+    replaced: 'Skiftet',
+    removed: (name: string) => `Fjernet: ${name}`,
+    tooLong: 'Skriv højst 500 tegn.',
+    empty: 'Skriv, hvad der skal rettes.',
+  },
+  /** Beta "multiMeal" (TODO 8.5): items on several days/meals in one message. */
+  multiMeal: {
+    groupTitle: (day: string, meal: string) => `${day} · ${meal}`,
+    day: 'Dag',
+    moveLabel: (group: string) => `Flyt ${group}`,
+    today: 'I dag',
+    yesterday: 'I går',
+    daysAgo: (n: number) => `For ${n} dage siden`,
+  },
+  /** Beta "whatsMissing" (TODO 8.10): protein suggestions in the diary. */
+  whatsMissing: {
+    title: 'Hvad mangler jeg i dag?',
+    show: 'Vis forslag',
+    hide: 'Skjul forslag',
+    loading: 'Finder forslag…',
+    intro: (protein: string, kcal: string | null) =>
+      kcal === null
+        ? `Du mangler ${protein} g protein for at nå dit mål. Her er forslag med meget protein:`
+        : `Du mangler ${protein} g protein, og der er ${kcal} kcal tilbage. Her er forslag med meget protein, der passer:`,
+    reached: 'Du har nået dit proteinmål i dag.',
+    noTarget: 'Sæt et proteinmål under Mål for at få forslag.',
+    noRoom: 'Der er ingen kalorier tilbage i dag, så vi har ingen forslag.',
+    none: 'Vi fandt ingen forslag, der passer til det, der er tilbage.',
+    favorite: 'Favorit',
+    item: (grams: string, kcal: string, protein: string) =>
+      `${grams} g · ${kcal} kcal · ${protein} g protein`,
+    add: (name: string) => `Tilføj ${name}`,
+    source: 'Tallene kommer fra FCDB (DTU) og dine favoritter. Forslagene er kun idéer.',
   },
   /** Activities in the diary (beta "garmin", SPEC.md 15.1). Shared wording with the app. */
   activity: {

@@ -30,11 +30,13 @@ import { DaNumberPipe } from '../../shared/format/number';
 import { da } from '../../shared/i18n/da';
 import { type Amount, AmountPicker } from '../../shared/ui/amount-picker';
 import { Icon } from '../../shared/ui/icon';
+import { SourceInfo } from '../../shared/ui/source-info';
+import { WhatsMissing } from './whats-missing';
 
 /** The diary (SPEC.md F3): one day, four meals, totals against optional targets. */
 @Component({
   selector: 'app-diary',
-  imports: [FormsModule, RouterLink, DaNumberPipe, AmountPicker, Icon],
+  imports: [FormsModule, RouterLink, DaNumberPipe, AmountPicker, Icon, SourceInfo, WhatsMissing],
   template: `
     <main class="page-wide">
       <div class="lg:grid lg:grid-cols-[360px_minmax(0,1fr)] lg:items-start lg:gap-10">
@@ -247,6 +249,10 @@ import { Icon } from '../../shared/ui/icon';
                 /></span>
                 <p class="muted max-w-[32ch]">{{ t.diary.emptyDay }}</p>
               </div>
+            }
+
+            @if (whatsMissingOn() && d.targets.protein !== null) {
+              <app-whats-missing [date]="date()" [day]="d" (added)="refresh(date())" />
             }
 
             @if (garminOn()) {
@@ -471,7 +477,12 @@ import { Icon } from '../../shared/ui/icon';
           method="dialog"
           (submit)="$event.preventDefault(); saveEdit()"
         >
-          <h2 id="edit-title" class="heading">{{ e.foodName }}</h2>
+          <div class="flex flex-wrap items-center justify-between gap-x-2">
+            <h2 id="edit-title" class="heading min-w-0 flex-1">{{ e.foodName }}</h2>
+            @if (sourcesOn()) {
+              <app-source-info [foodId]="e.foodId" [name]="e.foodName" />
+            }
+          </div>
           @if (editFood(); as f) {
             <app-amount-picker
               [per100g]="f.per100g"
@@ -571,6 +582,12 @@ export class Diary {
   private readonly activityApi = inject(ActivityService);
   /** Beta "garmin": the activity section and target + burned only appear when it is on. */
   protected readonly garminOn = computed(() => hasBetaFeature(this.profiles.profile(), 'garmin'));
+  /** Beta "whatsMissing": protein suggestions under the plate. */
+  protected readonly whatsMissingOn = computed(() =>
+    hasBetaFeature(this.profiles.profile(), 'whatsMissing'),
+  );
+  /** Beta "sources": ⓘ in the entry dialog. */
+  protected readonly sourcesOn = computed(() => hasBetaFeature(this.profiles.profile(), 'sources'));
   protected readonly activities = signal<ActivitiesDay | null>(null);
   protected readonly activityList = computed(() => this.activities()?.activities ?? []);
   protected readonly burned = computed(() =>
@@ -653,6 +670,16 @@ export class Diary {
       this.error.set(apiErrorMessage(err));
     } finally {
       this.busy.set(false);
+    }
+  }
+
+  /** Reloads the day without the loading state (keeps open panels such as "Hvad mangler jeg i dag?"). */
+  protected async refresh(date: string): Promise<void> {
+    try {
+      const day = await this.diary.day(date);
+      if (date === this.date()) this.day.set(day);
+    } catch (err) {
+      this.error.set(apiErrorMessage(err));
     }
   }
 

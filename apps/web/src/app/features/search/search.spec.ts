@@ -1,3 +1,4 @@
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import {
@@ -7,6 +8,7 @@ import {
   nutritionForGrams,
 } from '@mundfuld/shared';
 import { BarcodeService } from '../../core/api/barcode.service';
+import { ProfileService } from '../../core/api/profile.service';
 import { DiaryService, FoodService } from '../../core/api/diary.service';
 import { SavedMealsService } from '../../core/api/saved-meals.service';
 import { localDateString } from '../../shared/format/date';
@@ -39,6 +41,9 @@ const detail: FoodDetail = {
   isFavorite: false,
 };
 
+/** Beta features are off unless a test switches them on. */
+const profile = signal<{ betaFeatures: string[] } | null>(null);
+
 describe('Search', () => {
   const foods = {
     search: vi.fn(),
@@ -65,6 +70,7 @@ describe('Search', () => {
     await TestBed.configureTestingModule({
       imports: [Search],
       providers: [
+        { provide: ProfileService, useValue: { profile } },
         provideRouter([]),
         { provide: FoodService, useValue: foods },
         { provide: DiaryService, useValue: { add } },
