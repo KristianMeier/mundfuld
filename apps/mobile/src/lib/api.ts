@@ -46,6 +46,7 @@ import {
   RefineResult,
 } from '@mundfuld/shared';
 import { da } from '@/i18n/da';
+import { betaFeaturesToSave, profileForApp } from '@/lib/build-features';
 
 /** Error codes from the API (ErrorCode in shared) plus the two the client adds itself. */
 export type ClientErrorCode = string;
@@ -86,6 +87,13 @@ export type ApiClient = ReturnType<typeof createApiClient>;
  */
 export function createApiClient(deps: ApiClientDeps) {
   const doFetch = deps.fetch ?? fetch;
+  // The user's feature switches as stored on the server; the app only sees the ones its build
+  // ships (src/config/features.json), but a PATCH must not drop the others.
+  let storedBeta: readonly string[] = [];
+  function seen<P extends Profile | null>(profile: P): P {
+    if (profile) storedBeta = profile.betaFeatures;
+    return profileForApp(profile);
+  }
 
   async function request(
     method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE',
@@ -201,11 +209,11 @@ export function createApiClient(deps: ApiClientDeps) {
     },
     /** GET /api/profile – null until onboarding is finished or skipped. */
     async getProfile(): Promise<Profile | null> {
-      return ProfileResponse.parse(await request('GET', '/api/profile')).profile;
+      return seen(ProfileResponse.parse(await request('GET', '/api/profile')).profile);
     },
     /** PUT /api/profile – the optional targets (PATCH takes autoSendTranscript and betaFeatures). */
     async saveGoals(goals: GoalsInput): Promise<Profile | null> {
-      return ProfileResponse.parse(await request('PUT', '/api/profile', goals)).profile;
+      return seen(ProfileResponse.parse(await request('PUT', '/api/profile', goals)).profile);
     },
 
     // --- M11 step 4: barcode, history, settings ---
@@ -222,7 +230,11 @@ export function createApiClient(deps: ApiClientDeps) {
     },
     /** PATCH /api/profile – single settings such as "Send automatisk". */
     async patchProfile(input: ProfilePatchInput): Promise<ProfileResponse> {
-      return ProfileResponse.parse(await request('PATCH', '/api/profile', input));
+      const body = input.betaFeatures
+        ? { ...input, betaFeatures: betaFeaturesToSave(input.betaFeatures, storedBeta) }
+        : input;
+      const res = ProfileResponse.parse(await request('PATCH', '/api/profile', body));
+      return { ...res, profile: seen(res.profile) };
     },
     /** GET /api/me/sources – imported dataset versions. */
     async getSources(): Promise<DataSourcesResponse> {

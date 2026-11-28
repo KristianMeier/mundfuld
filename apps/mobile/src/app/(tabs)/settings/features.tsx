@@ -5,7 +5,7 @@ import { Switch } from 'react-native';
 import { Alert, Header, ListGroup, ListRow, Screen } from '@/components/ui';
 import { da } from '@/i18n/da';
 import { ApiError } from '@/lib/api';
-import { APP_EXTRA_FEATURES, EXTRA_FEATURE_ICONS } from '@/lib/extra-features';
+import { EXTRA_FEATURE_ICONS, switchableExtraFeatures } from '@/lib/extra-features';
 import { useSession } from '@/lib/session';
 import { SPACE } from '@/theme/tokens';
 import { useTheme } from '@/theme/use-theme';
@@ -65,7 +65,7 @@ export default function ExtraFeaturesScreen() {
       <Screen gap={SPACE.xxl}>
         {error ? <Alert>{error}</Alert> : null}
         <ListGroup footer={da.beta.hint}>
-          {APP_EXTRA_FEATURES.map((f) => {
+          {switchableExtraFeatures().map((f) => {
             const on = hasBetaFeature(profile, f);
             const disabled = saving || profile === null;
             return (

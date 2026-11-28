@@ -219,3 +219,7 @@ Angular 22 (apps/web) · Express 5 + TypeScript (apps/api) · Neon Postgres (Fra
 3. `cd apps/mobile` og `npx.cmd expo start`. Scan QR-koden med Kamera-appen.
 4. Opret en konto (eller log ind med din web-konto) → dagbogen → "Log mad" → skriv fx "to rugbrød med leverpostej" → "Find maden" → "Gem i dagbogen". Det er produktionsdata (samme konto som på www.mundfuld.app) og tæller med i AI-grænsen.
 5. Siger Expo Go "incompatible SDK version", har butikken endnu ikke Expo Go til SDK 58 – vent på opdateringen. En dev build kræver Apple-kontoen (trin 11.5).
+
+## App Store-build: features.json (28. nov.)
+- `apps/mobile/src/config/features.json` styrer, hvilke ekstra funktioner iOS-buildet har: `"off"` (ingen kontakt, ingen UI – også selvom brugeren har slået den til på web), `"optional"` (kontakt under Indstillinger → Ekstra funktioner), `"always"` (altid til, ingen kontakt). App Store v1: kun `sources` = `"always"`, resten `"off"`. Rækken "Ekstra funktioner" skjules, når intet er `"optional"`.
+- Filtreringen sker i API-klienten (`src/lib/build-features.ts`, `profileForApp`); PATCH bevarer de web-valgte, skjulte funktioner (`betaFeaturesToSave`). Jest mocker filen med alt `"optional"` (`jest/native-mocks.js`); `build-features.test.ts` tjekker den rigtige fil. Ændr en værdi → nyt EAS-build.

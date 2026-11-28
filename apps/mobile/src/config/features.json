@@ -1,0 +1,13 @@
+{
+  "_comment": "Which optional features the iOS build ships with. \"off\" = not in the app at all (no switch, no UI, even if switched on via the web). \"optional\" = a switch under Indstillinger → Ekstra funktioner. \"always\" = on for everyone, no switch. App Store v1 (28 Nov 2026): only sources is on; the rest stay off until tested on a phone. Change a value, then make a new EAS build.",
+  "sources": "always",
+  "refine": "off",
+  "multiMeal": "off",
+  "whatsMissing": "off",
+  "recipes": "off",
+  "dietGuidelines": "off",
+  "household": "off",
+  "garmin": "off",
+  "offline": "off",
+  "canteen": "off"
+}

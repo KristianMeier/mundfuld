@@ -272,7 +272,11 @@ jest.mock('@/components/menu-picker', () => {
               key: o.value,
               accessibilityRole: 'radio',
               accessibilityLabel: o.a11y ?? o.label,
-              accessibilityState: { selected: o.value === value, checked: o.value === value, disabled: !!disabled },
+              accessibilityState: {
+                selected: o.value === value,
+                checked: o.value === value,
+                disabled: !!disabled,
+              },
               disabled,
               onPress: () => onChange(o.value),
             },
@@ -305,3 +309,18 @@ jest.mock('@/components/meal-menu', () => {
         : null,
   };
 });
+
+// Build-time feature config (src/config/features.json): tests exercise every optional feature,
+// so they all get a switch here. The shipped values are checked in src/lib/build-features.test.ts.
+jest.mock('../src/config/features.json', () => ({
+  sources: 'optional',
+  refine: 'optional',
+  multiMeal: 'optional',
+  whatsMissing: 'optional',
+  recipes: 'optional',
+  dietGuidelines: 'optional',
+  household: 'optional',
+  garmin: 'optional',
+  offline: 'optional',
+  canteen: 'optional',
+}));

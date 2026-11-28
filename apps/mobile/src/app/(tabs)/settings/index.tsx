@@ -10,7 +10,7 @@ import { Alert, Header, ListGroup, ListRow, Screen } from '@/components/ui';
 import { da } from '@/i18n/da';
 import { ApiError } from '@/lib/api';
 import { shareExportFile } from '@/lib/export-data';
-import { enabledExtraFeatures } from '@/lib/extra-features';
+import { enabledExtraFeatures, switchableExtraFeatures } from '@/lib/extra-features';
 import { formatDa, localDateString } from '@/lib/format';
 import { confirmEndDemo } from '@/lib/demo';
 import { haptic } from '@/lib/haptics';
@@ -227,26 +227,30 @@ export default function SettingsScreen() {
           <ThemeMenuRow value={preference} onChange={setPreference} />
         </ListGroup>
 
-        <ListGroup>
-          <ListRow
-            icon="sparkles"
-            label={t.betaRow}
-            {...(profile ? { value: t.betaRowValue(extraOn) } : {})}
-            accessibilityLabel={profile ? t.betaRowLabel(extraOn) : t.betaRow}
-            onPress={() => router.push('/settings/features' as Href)}
-            testID="extra-features-row"
-          />
-          {hasBetaFeature(profile, 'household') ? (
-            <ListRow
-              icon="users"
-              label={da.household.title}
-              sublabel={da.beta.features.household.title}
-              accessibilityLabel={`${da.household.title}, ${da.beta.features.household.title}`}
-              onPress={() => router.push('/settings/household' as Href)}
-              testID="household-row"
-            />
-          ) : null}
-        </ListGroup>
+        {switchableExtraFeatures().length > 0 || hasBetaFeature(profile, 'household') ? (
+          <ListGroup>
+            {switchableExtraFeatures().length > 0 ? (
+              <ListRow
+                icon="sparkles"
+                label={t.betaRow}
+                {...(profile ? { value: t.betaRowValue(extraOn) } : {})}
+                accessibilityLabel={profile ? t.betaRowLabel(extraOn) : t.betaRow}
+                onPress={() => router.push('/settings/features' as Href)}
+                testID="extra-features-row"
+              />
+            ) : null}
+            {hasBetaFeature(profile, 'household') ? (
+              <ListRow
+                icon="users"
+                label={da.household.title}
+                sublabel={da.beta.features.household.title}
+                accessibilityLabel={`${da.household.title}, ${da.beta.features.household.title}`}
+                onPress={() => router.push('/settings/household' as Href)}
+                testID="household-row"
+              />
+            ) : null}
+          </ListGroup>
+        ) : null}
 
         {/* A demo has no account to delete: "Log ud" ends it (and deletes it). */}
         <ListGroup title={t.dataTitle} {...(isDemo ? {} : { footer: t.deleteHint })}>

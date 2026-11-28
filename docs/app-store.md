@@ -19,14 +19,17 @@ app. The listing text is Danish (the app is Danish only); the rest of this file 
 | `ITSAppUsesNonExemptEncryption = false`                          | `app.json` → `ios.config.usesNonExemptEncryption`                                                                       |
 | Native-only features (guideline 4.2)                             | App icon quick actions (`expo-quick-actions`), Home Screen + Lock Screen widget "I dag" (`expo-widgets`)                |
 
+## Build config for review
+
+The App Store build ships only the core app: `apps/mobile/src/config/features.json` has every optional feature "off" except "Hvor kommer tallet fra?" ("always"). So the "Ekstra funktioner" row is not in the build. Review notes must not mention optional features. Turn features on one at a time in later versions, after testing them on a phone.
+
 ## Kristian has to do (accounts and store forms)
 
-1. **Review accounts (the only review login).** App Review must be able to sign in with a real,
-   permanent account. Create **two** normal accounts on www.mundfuld.app with addresses you
-   control (e.g. `appreview1@…` and `appreview2@…`), log a few meals in both so the diary is not
-   empty, turn on "Fælles aftensmad" (Indstillinger → Ekstra funktioner) in both and put them in **one household** (invite
-   from account 1, accept from account 2), so the reviewer can try sharing a meal. Put account 1's
-   email + password in App Store Connect → App Review Information, and account 2's in the notes.
+1. **Review account (the only review login).** App Review must be able to sign in with a real,
+   permanent account. Create **one** normal account on www.mundfuld.app with an address you
+   control (e.g. `appreview@…`), log a few days of meals so the diary and history are not empty,
+   and put the email + password in App Store Connect → App Review Information. (Household sharing
+   is not in the v1 build, so a second account is not needed.)
    - **demo / demo is only a backup**, mentioned in the notes – never the main login. It creates a
      throw-away demo user that is deleted after 24 h, and Apple's guideline 2.1 says a demo mode
      instead of a real account needs prior approval from Apple. Demo users cannot join a
@@ -86,8 +89,7 @@ app. The listing text is Danish (the app is Danish only); the rest of this file 
 8. **App Review notes** (App Review Information → Notes, English). Fill in the two accounts:
 
    ```text
-   Mundfuld is a Danish food diary. Sign in with the review account above
-   (a second account in the same household: <appreview2 email> / <password>).
+   Mundfuld is a Danish food diary. Sign in with the review account above.
 
    How to test the main flow: tap "Log mad" (bottom of the screen) → "Skriv" →
    type "to rugbrød med leverpostej og en kop kaffe" → "Find maden". The app
@@ -105,9 +107,7 @@ app. The listing text is Danish (the app is Danish only); the rest of this file 
    processing of health data at sign-up (Google/Apple users see the same
    consent screen before the app opens).
 
-   Optional features (Indstillinger → Ekstra funktioner) can be switched on and
-   off; "Fælles aftensmad" (household meal sharing) is already set up between
-   the two review accounts. Widgets: long-press the Home Screen → add the
+   Widgets: long-press the Home Screen → add the
    "I dag" widget. App icon: long-press for quick actions.
 
    Backup only: "Prøv uden at oprette konto" on the login screen (or "demo" /
