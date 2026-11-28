@@ -75,6 +75,7 @@ const MODE_FOR_SOURCE: Record<AiLogSource, Mode> = {
           [date]="date()"
           [initialMeal]="meal()"
           [logSource]="source()"
+          [placeId]="placeId()"
           (retry)="tryAgain()"
         />
       } @else {
@@ -120,7 +121,7 @@ const MODE_FOR_SOURCE: Record<AiLogSource, Mode> = {
             [meal]="chosenMeal()"
             [date]="date()"
             [searchMeal]="meal()"
-            (parsed)="showResult($event.result, $event.source)"
+            (parsed)="showResult($event.result, $event.source, $event.placeId)"
           />
         } @else if (mode() === 'photoVoice') {
           <app-photo-log
@@ -128,7 +129,7 @@ const MODE_FOR_SOURCE: Record<AiLogSource, Mode> = {
             [meal]="chosenMeal()"
             [date]="date()"
             [searchMeal]="meal()"
-            (parsed)="showResult($event.result, $event.source)"
+            (parsed)="showResult($event.result, $event.source, $event.placeId)"
           />
         } @else {
           <form
@@ -238,6 +239,8 @@ export class Log implements OnInit, OnDestroy {
   protected readonly offline = computed(() => this.offlineOn() && !this.network.online());
   /** How the shown review was logged (saved as log_source). */
   protected readonly source = signal<AiLogSource>('text');
+  /** Beta "canteen": the place the shown review is saved with. */
+  protected readonly placeId = signal<string | null>(null);
 
   protected readonly date = computed(() => {
     const d = this.dato();
@@ -264,6 +267,7 @@ export class Log implements OnInit, OnDestroy {
     if (draft) {
       this.result.set(draft.result);
       this.source.set(draft.logSource ?? 'text');
+      this.placeId.set(draft.placeId ?? null);
       this.mode.set(MODE_FOR_SOURCE[draft.logSource ?? 'text']);
     } else afterNextRender(() => this.textarea()?.nativeElement.focus());
   }
@@ -298,9 +302,10 @@ export class Log implements OnInit, OnDestroy {
     focusWhenReady(() => this.textarea()?.nativeElement);
   }
 
-  protected showResult(result: ParseResult, source: AiLogSource): void {
+  protected showResult(result: ParseResult, source: AiLogSource, placeId?: string): void {
     this.drafts.clear();
     this.source.set(source);
+    this.placeId.set(placeId ?? null);
     this.result.set(result);
     // Screen readers and keyboard users start at the review heading.
     focusWhenReady(() => this.heading()?.nativeElement);

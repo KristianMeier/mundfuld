@@ -32,6 +32,7 @@ import {
 } from '../../core/api/diary.service';
 import { OfflineQueueService } from '../../core/offline/offline-queue.service';
 import { LogService, localTimeString } from '../../core/api/log.service';
+import { PlaceService } from '../../core/api/places.service';
 import { addDays, formatDayDa, localDateString } from '../../shared/format/date';
 import { DaNumberPipe, formatDa } from '../../shared/format/number';
 import { unitCountText } from '../../shared/format/units';
@@ -527,12 +528,15 @@ export class Review implements OnInit {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly profiles = inject(ProfileService);
   private readonly log = inject(LogService);
+  private readonly places = inject(PlaceService);
 
   readonly result = input.required<ParseResult>();
   readonly date = input.required<string>();
   readonly initialMeal = input.required<Meal>();
   /** 'voice' when the items came from a recording (M5). */
   readonly logSource = input<AiLogSource>('text');
+  /** Beta "canteen": the saved place the entries are logged at. */
+  readonly placeId = input<string | null>(null);
   readonly retry = output<void>();
 
   protected readonly t = da;
@@ -720,6 +724,7 @@ export class Review implements OnInit {
     this.drafts.stash({
       result: this.result(),
       logSource: this.logSource(),
+      ...(this.placeId() ? { placeId: this.placeId() as string } : {}),
       date: this.date(),
       meal: this.meal,
       rows: this.rows().map((r) => ({ ...r, open: 'none' })),
@@ -798,6 +803,7 @@ export class Review implements OnInit {
         date: this.date(),
         meal: this.meal,
         aiRequestId: this.result().aiRequestId,
+        ...(this.placeId() ? { placeId: this.placeId() as string } : {}),
         items: items.map((r) => ({
           foodId: r.candidate.foodId,
           grams: r.amount.grams,
@@ -810,6 +816,8 @@ export class Review implements OnInit {
       this.drafts.clear();
       // Beta "offline": a review that came from the queue is done now.
       void this.offlineQueue.removeByAiRequestId(this.result().aiRequestId).catch(() => undefined);
+      const placeId = this.placeId();
+      if (placeId) this.places.markUsed(placeId);
       await this.router.navigate(['/'], {
         queryParams: this.date() === localDateString() ? {} : { dato: this.date() },
       });

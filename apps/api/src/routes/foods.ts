@@ -4,6 +4,8 @@ import {
   FoodSearchQuery,
   type FoodSourceInfo,
   OffSearchQuery,
+  RecentFoodsQuery,
+  type RecentFoodsResponse,
   apiError,
   normalizeBarcode,
 } from '@mundfuld/shared';
@@ -87,8 +89,13 @@ export function foodsRouter(getDb: () => AppDb, getOff: () => OffClient): Router
     res.json(body);
   });
 
-  router.get('/recent', async (_req, res) => {
-    const body: FoodSearchResponse = { items: await recentFoods(getDb(), userIdOf(res.locals)) };
+  /** Beta "canteen": ?placeId= puts the foods logged at that place first. */
+  router.get('/recent', async (req, res) => {
+    const q = RecentFoodsQuery.safeParse(req.query);
+    const placeId = q.success ? q.data.placeId : undefined;
+    const body: RecentFoodsResponse = await recentFoods(getDb(), userIdOf(res.locals), {
+      ...(placeId ? { placeId } : {}),
+    });
     res.json(body);
   });
 

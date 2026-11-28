@@ -61,6 +61,11 @@ export const ParseFormFields = z.object({
   text: z.optional(z.string().check(z.trim(), z.maxLength(PARSE_TEXT_MAX))),
   meal: z.optional(Meal),
   localTime: LocalTime,
+  /**
+   * Beta "canteen" (TODO 8.8): "true" on the photo tabs adds canteen/buffet context to the
+   * Claude request. Ignored without a photo or without the beta switch.
+   */
+  canteen: z.optional(z.enum(['true', 'false'])),
 });
 export type ParseFormFields = z.infer<typeof ParseFormFields>;
 

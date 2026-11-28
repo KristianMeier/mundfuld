@@ -12,6 +12,7 @@ import {
 } from '@mundfuld/shared';
 import { AccountService, downloadBlob } from '../../core/api/account.service';
 import { apiErrorMessage } from '../../core/api/diary.service';
+import { PlaceService } from '../../core/api/places.service';
 import { ProfileService } from '../../core/api/profile.service';
 import { AuthService } from '../../core/auth/auth.service';
 import { localDateString } from '../../shared/format/date';
@@ -288,6 +289,7 @@ export class Settings {
   private readonly auth = inject(AuthService);
   private readonly reviewDrafts = inject(ReviewDraftService);
   private readonly offlineQueue = inject(OfflineQueueService);
+  private readonly placeService = inject(PlaceService);
   private readonly router = inject(Router);
   private readonly doc = inject(DOCUMENT);
 
@@ -312,6 +314,7 @@ export class Settings {
     recipes: 'utensils',
     dietGuidelines: 'history',
     offline: 'wifiOff',
+    canteen: 'utensils',
   };
   protected readonly savingBeta = signal(false);
 
@@ -428,6 +431,7 @@ export class Settings {
     this.profiles.clear();
     this.reviewDrafts.clear();
     void this.offlineQueue.clear().catch(() => undefined);
+    this.placeService.clear();
     this.closeDelete();
     await this.router.navigate(['/login'], { queryParams: { slettet: 1 } });
   }
@@ -439,6 +443,7 @@ export class Settings {
     this.reviewDrafts.clear();
     // Beta "offline": queued logs are health data on the device; they go with the session.
     void this.offlineQueue.clear().catch(() => undefined);
+    this.placeService.clear();
     await this.router.navigateByUrl('/login');
   }
 }

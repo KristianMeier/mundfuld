@@ -12,6 +12,7 @@ import {
   type FoodSummary,
   type NewEntriesInput,
   type PatchEntryInput,
+  RecentFoodsResponse,
   DiaryEntry as DiaryEntrySchema,
 } from '@mundfuld/shared';
 import { firstValueFrom } from 'rxjs';
@@ -73,8 +74,13 @@ export class FoodService {
     ).items;
   }
 
-  async recent(): Promise<FoodSummary[]> {
-    return FoodSearchResponse.parse(await firstValueFrom(this.http.get('/api/foods/recent'))).items;
+  /** Beta "canteen": with a place, the foods logged there come first (fromPlace of them). */
+  async recent(placeId?: string | null): Promise<RecentFoodsResponse> {
+    return RecentFoodsResponse.parse(
+      await firstValueFrom(
+        this.http.get('/api/foods/recent', placeId ? { params: { placeId } } : {}),
+      ),
+    );
   }
 
   async favorites(): Promise<FoodSummary[]> {

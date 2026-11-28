@@ -2,6 +2,7 @@ import { Component, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { AccountService } from '../../core/api/account.service';
 import { apiErrorMessage } from '../../core/api/diary.service';
+import { PlaceService } from '../../core/api/places.service';
 import { ProfileService } from '../../core/api/profile.service';
 import { AuthService } from '../../core/auth/auth.service';
 import { ReviewDraftService } from '../../features/log/review-draft';
@@ -50,6 +51,7 @@ export class DemoBanner {
   private readonly profiles = inject(ProfileService);
   private readonly drafts = inject(ReviewDraftService);
   private readonly offlineQueue = inject(OfflineQueueService);
+  private readonly places = inject(PlaceService);
   private readonly router = inject(Router);
 
   protected readonly t = da.demo;
@@ -65,6 +67,7 @@ export class DemoBanner {
       this.profiles.clear();
       this.drafts.clear();
       void this.offlineQueue.clear().catch(() => undefined);
+      this.places.clear();
       await this.router.navigateByUrl('/signup');
     } catch (err) {
       this.error.set(apiErrorMessage(err));

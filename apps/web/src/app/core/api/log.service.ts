@@ -29,10 +29,13 @@ export class LogService {
     audio?: { blob: Blob; filename: string };
     meal?: Meal;
     localTime: string;
+    /** Beta "canteen": the "Kantine/buffet" toggle. */
+    canteen?: boolean;
   }): Promise<ParseResult> {
     const form = new FormData();
     form.append('localTime', input.localTime);
     if (input.meal) form.append('meal', input.meal);
+    if (input.canteen) form.append('canteen', 'true');
     form.append('image', input.image, 'billede.jpg');
     if (input.audio) form.append('audio', input.audio.blob, input.audio.filename);
     return ParseResult.parse(await firstValueFrom(this.http.post('/api/log/parse', form)));

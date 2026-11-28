@@ -106,7 +106,7 @@ beforeEach(async () => {
         provide: FoodService,
         useValue: {
           favorites: vi.fn().mockResolvedValue([]),
-          recent: vi.fn().mockResolvedValue([]),
+          recent: vi.fn().mockResolvedValue({ items: [], fromPlace: 0 }),
           search: vi.fn().mockResolvedValue([]),
         },
       },
