@@ -38,6 +38,12 @@ import {
   ShareMealResponse,
   type SharedMealSuggestion,
   SharedMealsResponse,
+  FoodSourceInfo,
+  Place,
+  PlacesResponse,
+  RecentFoodsResponse,
+  type RefineRequest,
+  RefineResult,
 } from '@mundfuld/shared';
 import { da } from '@/i18n/da';
 
@@ -261,15 +267,47 @@ export function createApiClient(deps: ApiClientDeps) {
       audio?: UploadFile;
       meal?: Meal;
       localTime: string;
+      canteen?: boolean;
     }): Promise<ParseResult> {
       const form = new FormData();
       form.append('localTime', input.localTime);
       if (input.meal) form.append('meal', input.meal);
       appendFile(form, 'image', input.image);
       if (input.audio) appendFile(form, 'audio', input.audio);
+      // Beta "canteen": the server ignores it without a photo or without the switch.
+      if (input.canteen) form.append('canteen', 'true');
       return ParseResult.parse(await request('POST', '/api/log/parse', form));
     },
     // --- end of M11 step 3 ---
+    // --- Beta logging features (sources, refine, canteen) ---------------------------------
+    /** Beta "sources": GET /api/foods/:id/source – where the nutrition values come from. */
+    async foodSource(id: string): Promise<FoodSourceInfo> {
+      return FoodSourceInfo.parse(
+        await request('GET', `/api/foods/${encodeURIComponent(id)}/source`),
+      );
+    },
+    /** Beta "refine": POST /api/log/refine – an edit list for the review rows. */
+    async refine(input: RefineRequest): Promise<RefineResult> {
+      return RefineResult.parse(await request('POST', '/api/log/refine', input));
+    },
+    /** Beta "canteen": GET /api/places (most recently used first). */
+    async places(): Promise<Place[]> {
+      return PlacesResponse.parse(await request('GET', '/api/places')).places;
+    },
+    /** POST /api/places – an existing name returns that place. */
+    async createPlace(name: string): Promise<Place> {
+      return Place.parse(await request('POST', '/api/places', { name }));
+    },
+    async deletePlace(id: string): Promise<void> {
+      await request('DELETE', `/api/places/${encodeURIComponent(id)}`);
+    },
+    /** GET /api/foods/recent?placeId= – the place's foods first (`fromPlace` of them). */
+    async recentFoodsAt(placeId: string): Promise<RecentFoodsResponse> {
+      return RecentFoodsResponse.parse(
+        await request('GET', `/api/foods/recent?placeId=${encodeURIComponent(placeId)}`),
+      );
+    },
+    // --- end of beta logging features ---
     // --- Beta "garmin": activities (only the summary parsed on the phone is sent) ----------
     /** GET /api/activities?date= – the day's activities and burned kcal. */
     async getActivities(date: string): Promise<ActivitiesDay> {

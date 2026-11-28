@@ -6,7 +6,11 @@ import {
   type ParseResult,
   type PortionUnit,
   type SkippedItem,
+  MEAL_ORDER,
+  type ParseItem,
+  type RefineResult,
   gramsFromUnit,
+  isToppingSlice,
   nutritionForGrams,
   sumMacros,
 } from '@mundfuld/shared';
@@ -31,11 +35,16 @@ export type ReviewRow = {
   alternatives: FoodCandidate[];
   amount: Amount;
   needsReview: boolean;
+  /** Beta "multiMeal": days back from today (0 = the chosen date); missing = the chosen date. */
+  dateOffset?: number;
+  /** Beta "multiMeal": the meal the user named; missing = the chosen meal. */
+  meal?: Meal;
 };
 
-export function rowsFrom(result: ParseResult): ReviewRow[] {
-  return result.items.map((item, i) => ({
-    key: `${result.aiRequestId}-${i}`,
+/** One parse item as a review row (keeps the multiMeal day/meal when the server sent them). */
+export function rowFromItem(item: ParseItem, key: string): ReviewRow {
+  return {
+    key,
     aiName: item.aiName,
     candidate: item.match,
     alternatives: item.alternatives,
@@ -45,7 +54,159 @@ export function rowsFrom(result: ParseResult): ReviewRow[] {
       unitCount: item.quantity.unitCount ?? null,
     },
     needsReview: item.needsReview,
+    ...(item.dateOffset !== undefined ? { dateOffset: item.dateOffset } : {}),
+    ...(item.meal !== undefined ? { meal: item.meal } : {}),
+  };
+}
+
+export function rowsFrom(result: ParseResult): ReviewRow[] {
+  return result.items.map((item, i) => rowFromItem(item, `${result.aiRequestId}-${i}`));
+}
+
+// --- Beta "multiMeal" (TODO 8.5) -------------------------------------------------------------
+
+/** Days a group can be moved to (today … 7 days back). */
+export const DAY_OPTIONS = [0, -1, -2, -3, -4, -5, -6, -7] as const;
+
+/** A group header on the review screen. */
+export type ReviewGroup = { id: string; offset: number; meal: Meal; label: string };
+
+/** True when the rows carry their own day/meal (only then the review groups them). */
+export function hasOwnTimes(rows: readonly ReviewRow[]): boolean {
+  return rows.some((r) => r.dateOffset !== undefined || r.meal !== undefined);
+}
+
+/**
+ * The rows in display order (oldest day first, then meal order) with a header before the
+ * first row of each day/meal – the same as the web's groupRows.
+ */
+export function groupRows(
+  rows: readonly ReviewRow[],
+  fallbackMeal: Meal,
+  dayLabel: (offset: number) => string,
+): { row: ReviewRow; header: ReviewGroup | null }[] {
+  const when = (r: ReviewRow) => ({ offset: r.dateOffset ?? 0, meal: r.meal ?? fallbackMeal });
+  const sorted = rows
+    .map((row, i) => ({ row, i, w: when(row) }))
+    .sort(
+      (a, b) =>
+        a.w.offset - b.w.offset ||
+        MEAL_ORDER.indexOf(a.w.meal) - MEAL_ORDER.indexOf(b.w.meal) ||
+        a.i - b.i,
+    );
+  let last = '';
+  return sorted.map(({ row, w }) => {
+    const id = `${-w.offset}-${w.meal}`;
+    const header =
+      id === last
+        ? null
+        : {
+            id,
+            offset: w.offset,
+            meal: w.meal,
+            label: da.multiMeal.groupTitle(dayLabel(w.offset), da.diary.meals[w.meal]),
+          };
+    last = id;
+    return { row, header };
+  });
+}
+
+/** Moves every row of a group to another day and/or meal. */
+export function moveGroup(
+  rows: readonly ReviewRow[],
+  group: { offset: number; meal: Meal },
+  fallbackMeal: Meal,
+  to: { offset: number; meal: Meal },
+): ReviewRow[] {
+  return rows.map((r) =>
+    (r.dateOffset ?? 0) === group.offset && (r.meal ?? fallbackMeal) === group.meal
+      ? { ...r, dateOffset: to.offset, meal: to.meal }
+      : r,
+  );
+}
+
+/** YYYY-MM-DD plus some days (UTC arithmetic on the date string, never the time zone). */
+export function addIsoDays(iso: string, days: number): string {
+  const [y, m, d] = iso.split('-').map(Number);
+  return new Date(Date.UTC(y ?? 1970, (m ?? 1) - 1, (d ?? 1) + days)).toISOString().slice(0, 10);
+}
+
+/** The diary date of a row: offset 0 = the chosen date, otherwise days back from today. */
+export function rowDate(row: ReviewRow, chosenDate: string, today: string): string {
+  const offset = row.dateOffset ?? 0;
+  return offset === 0 ? chosenDate : addIsoDays(today, offset);
+}
+
+// --- Beta "refine" (TODO 8.2) ----------------------------------------------------------------
+
+export type RefineChangeKind = 'added' | 'updated' | 'replaced';
+
+/** The rows as POST /api/log/refine takes them (index in the answer = position here). */
+export function refineItems(rows: readonly ReviewRow[]) {
+  return rows.map((r) => ({
+    name: r.candidate?.name ?? r.aiName,
+    grams: r.amount.grams,
+    unit: r.amount.unit,
+    unitCount: r.amount.unitCount,
+    foodId: r.candidate?.foodId ?? null,
   }));
+}
+
+/**
+ * Applies a refine edit list to the rows it was made for (same as the web's applyRefine).
+ * Rows keep their keys; added rows get `newKey()`. Returns the new rows, the changed keys and
+ * the names of removed rows.
+ */
+export function applyRefine(
+  sent: readonly ReviewRow[],
+  result: RefineResult,
+  newKey: () => string,
+): { rows: ReviewRow[]; changed: Map<string, RefineChangeKind>; removed: string[] } {
+  let rows = sent.map((r) => ({ ...r }));
+  const changed = new Map<string, RefineChangeKind>();
+  const removed: string[] = [];
+  for (const c of result.changes) {
+    if (c.op === 'add_item') {
+      const key = newKey();
+      rows.push(rowFromItem(c.item, key));
+      changed.set(key, 'added');
+      continue;
+    }
+    const key = sent[c.index]?.key;
+    if (key === undefined) continue;
+    if (c.op === 'remove_item') {
+      const row = rows.find((r) => r.key === key);
+      if (row) removed.push(row.candidate?.name ?? row.aiName);
+      rows = rows.filter((r) => r.key !== key);
+      changed.delete(key);
+    } else if (c.op === 'replace_item') {
+      rows = rows.map((r) =>
+        r.key === key
+          ? {
+              ...rowFromItem(c.item, key),
+              ...(r.dateOffset !== undefined ? { dateOffset: r.dateOffset } : {}),
+              ...(r.meal !== undefined ? { meal: r.meal } : {}),
+            }
+          : r,
+      );
+      changed.set(key, 'replaced');
+    } else {
+      rows = rows.map((r) =>
+        r.key === key
+          ? {
+              ...r,
+              amount: {
+                grams: c.quantity.grams,
+                unit: c.quantity.unit ?? null,
+                unitCount: c.quantity.unitCount ?? null,
+              },
+            }
+          : r,
+      );
+      changed.set(key, 'updated');
+    }
+  }
+  return { rows, changed, removed };
 }
 
 /** "skive"/"skiver"; unknown units are shown as they are. */
@@ -55,15 +216,15 @@ export function unitName(unit: string, count: number | null): string {
   return plural[unit] ?? names[unit] ?? unit;
 }
 
-/** "2 skiver ≈ 90 g" or "90 g" (same as the web's amountLabel). */
-export function amountLabel(a: {
-  grams: number;
-  unit?: string | null;
-  unitCount?: number | null;
-}): string {
+/** "2 skiver ≈ 90 g", "pålæg til 2 skiver ≈ 35 g" (leverpostej) or "90 g" (as the web). */
+export function amountLabel(
+  a: { grams: number; unit?: string | null; unitCount?: number | null },
+  category?: string | null,
+): string {
   const grams = `${formatDa(a.grams)} ${da.units.g}`;
   if (!a.unit || !a.unitCount || a.unit === 'g') return grams;
-  return `${formatDa(a.unitCount)} ${unitName(a.unit, a.unitCount)} ≈ ${grams}`;
+  const text = `${formatDa(a.unitCount)} ${unitName(a.unit, a.unitCount)}`;
+  return `${isToppingSlice(a.unit, category) ? da.units.toppingFor(text) : text} ≈ ${grams}`;
 }
 
 /** "Vi har ikke taget 5 kg kartofler med – …" */
@@ -178,7 +339,16 @@ export function stepCount(countText: string, unit: string, direction: 1 | -1): s
  */
 export function entriesFrom(
   rows: readonly ReviewRow[],
-  opts: { date: string; meal: Meal; aiRequestId: string; logSource: AiLogSource },
+  opts: {
+    date: string;
+    meal: Meal;
+    aiRequestId: string;
+    logSource: AiLogSource;
+    /** Beta "multiMeal": send each row's own date/meal (`today` = the phone's local date). */
+    perItem?: { today: string } | null;
+    /** Beta "canteen": the saved place. */
+    placeId?: string | null;
+  },
 ): NewEntriesInput | null {
   const items = rows.flatMap((r) => {
     if (!r.candidate) return [];
@@ -191,6 +361,9 @@ export function entriesFrom(
         unit: unitOk ? unit : null,
         unitCount: unitOk ? unitCount : null,
         logSource: opts.logSource,
+        ...(opts.perItem
+          ? { date: rowDate(r, opts.date, opts.perItem.today), meal: r.meal ?? opts.meal }
+          : {}),
       },
     ];
   });
@@ -199,6 +372,7 @@ export function entriesFrom(
     date: opts.date,
     meal: opts.meal,
     aiRequestId: opts.aiRequestId,
+    ...(opts.placeId ? { placeId: opts.placeId } : {}),
     items: items.slice(0, 30),
   };
 }

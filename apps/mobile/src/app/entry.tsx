@@ -3,6 +3,8 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { AmountPicker } from '@/components/amount-picker';
+import { SourceInfo } from '@/components/source-info';
+import { useBetaFlags } from '@/lib/beta-flags';
 import { MealChips } from '@/components/meal-chips';
 import { Alert, Button, Loading, T } from '@/components/ui';
 import { da } from '@/i18n/da';
@@ -31,6 +33,7 @@ function close() {
 export default function EntrySheet() {
   const { api } = useSession();
   const { colors } = useTheme();
+  const sourcesOn = useBetaFlags().has('sources');
   const params = useLocalSearchParams<{ id?: string; dato?: string }>();
   const date = dateParam(params.dato, localDateString());
   const [entry, setEntry] = useState<DiaryEntry | null>(null);
@@ -99,9 +102,12 @@ export default function EntrySheet() {
       automaticallyAdjustKeyboardInsets
     >
       <View style={styles.head}>
-        <T variant="title3" accessibilityRole="header" numberOfLines={3}>
-          {entry?.foodName ?? t.editAmount}
-        </T>
+        <View style={styles.titleRow}>
+          <T variant="title3" accessibilityRole="header" numberOfLines={3} style={styles.flex}>
+            {entry?.foodName ?? t.editAmount}
+          </T>
+          {sourcesOn && entry ? <SourceInfo foodId={entry.foodId} name={entry.foodName} /> : null}
+        </View>
         {entry ? (
           <T variant="footnote" tone="muted">
             {entryAmountText(entry)}
@@ -148,4 +154,6 @@ function messageOf(err: unknown): string {
 const styles = StyleSheet.create({
   content: { padding: SPACE.xl, paddingTop: SPACE.xxl, gap: SPACE.l },
   head: { gap: 2 },
+  flex: { flex: 1 },
+  titleRow: { flexDirection: 'row', alignItems: 'flex-start', gap: SPACE.s },
 });

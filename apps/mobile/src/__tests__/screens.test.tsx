@@ -115,6 +115,13 @@ describe('log screen ("Skriv")', () => {
   it('parses the text, shows the review and saves with aiRequestId and logSource text', async () => {
     const calls: { url: string; init: RequestInit }[] = [];
     const fetchImpl = (async (url: string, init: RequestInit) => {
+      // The beta switches (GET /api/profile) are not part of this flow.
+      if (url.endsWith('/api/profile')) {
+        return new Response(JSON.stringify({ profile: null }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
       calls.push({ url, init });
       const body = url.endsWith('/api/log/parse') ? parse : { entries: [] };
       return new Response(JSON.stringify(body), {

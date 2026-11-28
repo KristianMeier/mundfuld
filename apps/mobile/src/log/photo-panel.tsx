@@ -17,6 +17,9 @@ import {
   pickPhoto,
   preparePhoto,
 } from './media';
+import { isNetworkError } from '@/lib/offline-queue';
+import { placeStore } from '@/lib/place-store';
+import { CanteenControls } from './canteen-controls';
 import {
   LinkButton,
   OpenSettings,
@@ -43,7 +46,7 @@ export const PHOTO_STEP_DELAYS_MS = {
 type PhotoErrorState = {
   message: string;
   code: string | null;
-  action: 'retry' | 'recordAgain' | 'newPhoto' | null;
+  action: 'retry' | 'recordAgain' | 'newPhoto' | 'withoutComment' | null;
 };
 
 /** Errors where the photo itself has to change (web: photo-log.ts). */
@@ -63,6 +66,15 @@ type Props = {
   meal: Meal;
   onParsed: (result: ParseResult, source: PhotoSource) => void;
   onBusyChange?: (busy: boolean) => void;
+  /** Beta "canteen": show the "Kantine/buffet" toggle and the place. */
+  canteen?: boolean;
+  /**
+   * Beta "offline": called with the prepared photo when the phone has no net; resolves true
+   * when the photo was queued (the screen then shows "Gemt – sendes, når du er online").
+   */
+  onOffline?: (photoUri: string) => Promise<boolean>;
+  /** DESIGN-APP.md: Foto opens the camera directly (once, when the tab is opened). */
+  autoCamera?: boolean;
 };
 
 /**
@@ -70,7 +82,15 @@ type Props = {
  * JPEG on the phone (no EXIF) → [record a short comment] → ONE multipart POST /api/log/parse →
  * review. The photo and the recording are temporary cache files, deleted when no longer needed.
  */
-export function PhotoPanel({ withVoice, meal, onParsed, onBusyChange }: Props) {
+export function PhotoPanel({
+  withVoice,
+  meal,
+  onParsed,
+  onBusyChange,
+  canteen = false,
+  onOffline,
+  autoCamera = false,
+}: Props) {
   const { api } = useSession();
   const { colors } = useTheme();
   const recorder = useVoiceRecorder();
@@ -104,6 +124,15 @@ export function PhotoPanel({ withVoice, meal, onParsed, onBusyChange }: Props) {
       deleteFile(comment.current?.uri);
     };
   }, []);
+
+  // DESIGN-APP.md "Foto: opens the camera directly (no intermediate screen)".
+  const autoOpened = useRef(false);
+  useEffect(() => {
+    if (!autoCamera || autoOpened.current) return;
+    autoOpened.current = true;
+    void take('camera');
+    // take() only reads refs and state setters; run once on mount.
+  }, [autoCamera]);
 
   function setPhotoFile(p: PreparedPhoto | null) {
     if (photoRef.current && photoRef.current.uri !== p?.uri) deleteFile(photoRef.current.uri);
@@ -200,6 +229,7 @@ export function PhotoPanel({ withVoice, meal, onParsed, onBusyChange }: Props) {
         meal,
         localTime: localTimeString(),
         ...(c ? { audio: audioFile(c.uri) } : {}),
+        ...(canteen && placeStore.get().canteenOn ? { canteen: true } : {}),
       });
       if (!alive.current) return;
       dropComment();
@@ -207,6 +237,14 @@ export function PhotoPanel({ withVoice, meal, onParsed, onBusyChange }: Props) {
     } catch (err) {
       if (!alive.current) return;
       const { message, code } = errorInfo(err);
+      // Beta "offline": without net the photo waits on the phone; a comment needs the net.
+      if (onOffline && isNetworkError(err)) {
+        if (c) {
+          setError({ message: da.offline.commentNeedsNet, code, action: 'withoutComment' });
+          return;
+        }
+        if (await onOffline(p.uri)) return;
+      }
       let action: PhotoErrorState['action'] = 'retry';
       if (code === 'RATE_LIMITED') action = null;
       else if (code && RECORD_AGAIN_CODES.has(code)) action = 'recordAgain';
@@ -250,6 +288,7 @@ export function PhotoPanel({ withVoice, meal, onParsed, onBusyChange }: Props) {
 
   return (
     <View style={styles.panel}>
+      {canteen ? <CanteenControls disabled={busy || recording} /> : null}
       {photo ? (
         <>
           <Image
@@ -381,6 +420,11 @@ export function PhotoPanel({ withVoice, meal, onParsed, onBusyChange }: Props) {
               <LinkButton
                 label={da.aiLog.photo.recordAgain}
                 onPress={() => void toggleRecording()}
+              />
+            ) : error.action === 'withoutComment' ? (
+              <LinkButton
+                label={da.aiLog.photo.sendWithoutComment}
+                onPress={() => void send(false)}
               />
             ) : error.action === 'newPhoto' ? (
               <LinkButton label={da.aiLog.photo.changePhoto} onPress={changePhoto} />

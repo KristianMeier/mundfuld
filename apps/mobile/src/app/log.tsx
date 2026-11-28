@@ -1,11 +1,16 @@
 import { IsoDate, Meal, type ParseResult, mealForTime } from '@mundfuld/shared';
 import { Stack, router, useLocalSearchParams } from 'expo-router';
 import { DIARY_HREF } from '@/lib/routes';
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { sf } from '@/components/icon';
-import { Header, Screen } from '@/components/ui';
+import { Alert, Button, EmptyState, Header, Loading, Screen } from '@/components/ui';
 import { da } from '@/i18n/da';
-import { localDateString } from '@/lib/format';
+import { useBetaFlags } from '@/lib/beta-flags';
+import { localDateString, localTimeString } from '@/lib/format';
+import { haptic } from '@/lib/haptics';
+import { offlineQueue } from '@/lib/offline-queue';
+import { placeStore } from '@/lib/place-store';
+import { useSession } from '@/lib/session';
 import { SPACE } from '@/theme/tokens';
 import type { AiLogSource } from '@/lib/review';
 import { LOG_MODES, type LogMode, ModeTabs } from '@/log/parts';
@@ -27,14 +32,39 @@ const MODE_FOR_SOURCE: Record<AiLogSource, LogMode> = {
   photo_voice: 'photoVoice',
 };
 
+type Review = {
+  result: ParseResult;
+  source: AiLogSource;
+  /** Beta "canteen": the place the entries are saved with. */
+  placeId: string | null;
+  /** Beta "offline": the review came from the queue ("Tjek og gem"). */
+  queued?: boolean;
+};
+
+/** "YYYY-MM-DDTHH:mm" → a Date in local time (for the meal of a queued log). */
+function localDate(localTime: string): Date {
+  const [d = '', t = '00:00'] = localTime.split('T');
+  const [y, m, day] = d.split('-').map(Number);
+  const [h, min] = t.split(':').map(Number);
+  return new Date(y ?? 1970, (m ?? 1) - 1, day ?? 1, h ?? 0, min ?? 0);
+}
+
 /**
- * "Log mad" (SPEC.md F4/F5): the tabs Tal / Billede / Billede + tale / Skriv → the review screen
+ * "Log mad" (SPEC.md F4/F5): the tabs Tal / Foto / Foto + tale / Skriv → the review screen
  * → POST /api/diary/entries with the aiRequestId and the matching logSource. Optional
- * `?dato=YYYY-MM-DD&maaltid=lunch` (same names as the web) pick the diary day and meal.
+ * `?dato=YYYY-MM-DD&maaltid=lunch` (same names as the web) pick the diary day and meal;
+ * `?ko=<id>` (beta "offline") opens a log made without net that is ready to check and save.
  */
 export default function LogScreen() {
-  const params = useLocalSearchParams<{ dato?: string; maaltid?: string; mode?: string }>();
-  const [date] = useState(() =>
+  const params = useLocalSearchParams<{
+    dato?: string;
+    maaltid?: string;
+    mode?: string;
+    ko?: string;
+  }>();
+  const { user } = useSession();
+  const beta = useBetaFlags();
+  const [date, setDate] = useState(() =>
     IsoDate.safeParse(params.dato).success && params.dato ? params.dato : localDateString(),
   );
   const [meal, setMeal] = useState<Meal>(() => {
@@ -45,19 +75,77 @@ export default function LogScreen() {
   const [mode, setMode] = useState<LogMode>(() =>
     LOG_MODES.includes(params.mode as LogMode) ? (params.mode as LogMode) : 'text',
   );
+  /** The photo tabs open the camera directly – but only after the user (or a link) chose them. */
+  const [cameraNow, setCameraNow] = useState(
+    params.mode === 'photo' || params.mode === 'photoVoice',
+  );
   const [text, setText] = useState('');
   const [locked, setLocked] = useState(false);
-  const [review, setReview] = useState<{ result: ParseResult; source: AiLogSource } | null>(null);
+  const [review, setReview] = useState<Review | null>(null);
+  const [queued, setQueued] = useState(false);
+  const [queueProblem, setQueueProblem] = useState<string | null>(params.ko ? '' : null);
+
+  // Beta "offline": "Tjek og gem" from the diary opens the queued result.
+  useEffect(() => {
+    const id = params.ko;
+    if (!id || !user) return;
+    let alive = true;
+    void offlineQueue()
+      .get(id, user.id)
+      .then((item) => {
+        if (!alive) return;
+        if (!item?.result) return setQueueProblem(da.offline.notFound);
+        setQueueProblem(null);
+        setDate(item.date);
+        setMeal(item.meal ?? mealForTime(localDate(item.localTime)));
+        setReview({
+          result: item.result,
+          source: item.kind === 'photo' ? 'photo' : 'text',
+          placeId: null,
+          queued: true,
+        });
+      });
+    return () => {
+      alive = false;
+    };
+  }, [params.ko, user]);
 
   const showResult = useCallback((result: ParseResult, source: AiLogSource) => {
     setLocked(false);
-    setReview({ result, source });
+    const { canteenOn, placeId } = placeStore.get();
+    const photo = source === 'photo' || source === 'photo_voice';
+    setReview({ result, source, placeId: photo && canteenOn ? placeId : null });
   }, []);
 
   const retry = useCallback(() => {
+    if (review?.queued) return goToDiary();
     if (review) setMode(MODE_FOR_SOURCE[review.source]);
+    setCameraNow(false);
     setReview(null);
   }, [review]);
+
+  const offlineOn = beta.has('offline');
+  /** Beta "offline": queue the log when the phone has no net. */
+  async function queue(
+    input: { kind: 'text'; text: string } | { kind: 'photo'; imageUri: string },
+  ) {
+    if (!offlineOn || !user) return false;
+    try {
+      await offlineQueue().enqueue({
+        ...input,
+        userId: user.id,
+        date,
+        meal,
+        localTime: localTimeString(),
+      });
+    } catch {
+      return false;
+    }
+    haptic.success();
+    setLocked(false);
+    setQueued(true);
+    return true;
+  }
 
   const closeButton = (
     <Stack.Toolbar placement="left">
@@ -90,7 +178,37 @@ export default function LogScreen() {
         onMealChange={setMeal}
         onRetry={retry}
         onSaved={goToDiary}
+        placeId={review.placeId}
       />
+    );
+  }
+
+  if (queueProblem !== null) {
+    return (
+      <>
+        <Header title={da.log.title} />
+        {closeButton}
+        <Screen gap={SPACE.xl}>
+          {queueProblem ? <Alert>{queueProblem}</Alert> : <Loading label={da.common.loading} />}
+        </Screen>
+      </>
+    );
+  }
+
+  if (queued) {
+    return (
+      <>
+        <Header title={da.log.title} />
+        {closeButton}
+        <Screen gap={SPACE.xl}>
+          <EmptyState
+            icon="clock"
+            title={da.offline.queued}
+            text={`${da.offline.offlineHint}\n${da.offline.hint}`}
+            action={<Button label={da.common.close} icon="check" onPress={goToDiary} />}
+          />
+        </Screen>
+      </>
     );
   }
 
@@ -103,6 +221,7 @@ export default function LogScreen() {
           value={mode}
           onChange={(m) => {
             setLocked(false);
+            setCameraNow(m === 'photo' || m === 'photoVoice');
             setMode(m);
           }}
           disabled={locked}
@@ -117,6 +236,7 @@ export default function LogScreen() {
               setMode('text');
             }}
             onBusyChange={setLocked}
+            offlineOn={offlineOn}
           />
         ) : mode === 'photo' || mode === 'photoVoice' ? (
           <PhotoPanel
@@ -125,6 +245,11 @@ export default function LogScreen() {
             meal={meal}
             onParsed={showResult}
             onBusyChange={setLocked}
+            canteen={beta.has('canteen')}
+            autoCamera={cameraNow}
+            {...(offlineOn
+              ? { onOffline: (uri: string) => queue({ kind: 'photo', imageUri: uri }) }
+              : {})}
           />
         ) : (
           <TextPanel
@@ -133,6 +258,7 @@ export default function LogScreen() {
             meal={meal}
             onParsed={(r) => showResult(r, 'text')}
             onBusyChange={setLocked}
+            {...(offlineOn ? { onOffline: (t: string) => queue({ kind: 'text', text: t }) } : {})}
           />
         )}
       </Screen>

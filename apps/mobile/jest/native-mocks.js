@@ -40,6 +40,19 @@ jest.mock('expo-file-system', () => ({
     }
     delete() {}
   },
+  Directory: class {
+    get exists() {
+      return false;
+    }
+    create() {}
+    delete() {}
+  },
+  Paths: { document: 'file:///documents', cache: 'file:///cache' },
+}));
+// Beta "offline": always online unless a test installs its own queue (setOfflineQueue).
+jest.mock('expo-network', () => ({
+  getNetworkStateAsync: async () => ({ isConnected: true, isInternetReachable: true }),
+  addNetworkStateListener: () => ({ remove: () => undefined }),
 }));
 // Sign in with Apple (login/sign-up screens): the native button becomes a plain Pressable so
 // tests can find and press it; signInAsync is never reached (tests inject a fake NativeSocial).
@@ -105,8 +118,7 @@ jest.mock('@react-native-segmented-control/segmented-control', () => {
               disabled: props.enabled === false,
             },
             disabled: props.enabled === false,
-            onPress: () =>
-              props.onChange?.({ nativeEvent: { selectedSegmentIndex: i, value } }),
+            onPress: () => props.onChange?.({ nativeEvent: { selectedSegmentIndex: i, value } }),
           },
           React.createElement(Text, null, value),
         ),

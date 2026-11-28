@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { type ReactNode, useRef } from 'react';
 import { ActivityIndicator, Linking, Pressable, StyleSheet, View } from 'react-native';
 import { Icon } from '@/components/icon';
 import { Alert, Button, type Option, Segmented, T } from '@/components/ui';
@@ -57,24 +57,49 @@ export function RecordButton({
   onPress,
   disabled,
   testID,
+  onHoldStart,
+  onHoldEnd,
+  hint,
 }: {
   recording: boolean;
   label: string;
   onPress: () => void;
   disabled?: boolean;
   testID?: string;
+  /** Hold to talk (DESIGN-APP.md): a long press starts, letting go stops. Tap still toggles. */
+  onHoldStart?: () => void;
+  onHoldEnd?: () => void;
+  hint?: string;
 }) {
   const { colors } = useTheme();
   const busy = !!disabled && !recording;
+  const held = useRef(false);
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={label}
       accessibilityState={{ disabled: !!disabled }}
+      {...(hint ? { accessibilityHint: hint } : {})}
       disabled={disabled}
       onPress={() => {
         haptic.light();
         onPress();
+      }}
+      {...(onHoldStart && !recording
+        ? {
+            delayLongPress: 350,
+            onLongPress: () => {
+              held.current = true;
+              haptic.light();
+              onHoldStart();
+            },
+          }
+        : {})}
+      onPressOut={() => {
+        if (!held.current) return;
+        held.current = false;
+        haptic.light();
+        onHoldEnd?.();
       }}
       testID={testID}
       style={({ pressed }) => [styles.record, pressed && styles.pressed]}

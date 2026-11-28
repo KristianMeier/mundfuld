@@ -363,8 +363,11 @@ describe('"Tal"', () => {
         : undefined,
     );
     await open(server.fetchImpl);
+    await waitFor(() => expect(server.of('/api/profile').length).toBeGreaterThan(0));
+    const before = server.of('/api/profile').length;
     await fireEvent.press(screen.getByRole('tab', { name: da.aiLog.tabs.voice }));
-    await waitFor(() => expect(server.of('/api/profile')).toHaveLength(1));
+    // The voice panel loads "Send automatisk" itself.
+    await waitFor(() => expect(server.of('/api/profile').length).toBeGreaterThan(before));
     await recordFor(2000, da.aiLog.voice.start, da.aiLog.voice.stop);
     expect(await screen.findByText('Rugbrød, fuldkorn')).toBeTruthy();
     expect(server.of('/api/log/parse')[0]?.body).toMatchObject({
@@ -422,9 +425,9 @@ describe('"Billede"', () => {
     const server = fakeServer();
     await open(server.fetchImpl);
     await fireEvent.press(screen.getByRole('tab', { name: da.aiLog.tabs.photo }));
-    await fireEvent.press(screen.getByRole('button', { name: da.aiLog.photo.takePhoto }));
-
+    // Foto opens the camera directly (DESIGN-APP.md).
     expect(await screen.findByLabelText(da.aiLog.photo.preview)).toBeTruthy();
+    expect(mockPicker.launchCameraAsync).toHaveBeenCalledTimes(1);
     expect(mockManip.resize).toHaveBeenCalledWith({ width: 1568 });
     expect(mockManip.saveAsync).toHaveBeenCalledWith({ format: 'jpeg', compress: 0.8 });
     expect(mockFiles.deleted).toContain('file:///cache/ImagePicker/camera.jpg');
@@ -464,6 +467,7 @@ describe('"Billede"', () => {
   });
 
   it("shows the server's message for a 413", async () => {
+    mockPicker.launchCameraAsync.mockResolvedValueOnce({ canceled: true, assets: null });
     const server = fakeServer((c) =>
       c.url === '/api/log/parse'
         ? {
@@ -474,7 +478,7 @@ describe('"Billede"', () => {
     );
     await open(server.fetchImpl);
     await fireEvent.press(screen.getByRole('tab', { name: da.aiLog.tabs.photo }));
-    await fireEvent.press(screen.getByRole('button', { name: da.aiLog.photo.choosePhoto }));
+    await fireEvent.press(await screen.findByRole('button', { name: da.aiLog.photo.choosePhoto }));
     await fireEvent.press(await screen.findByRole('button', { name: da.aiLog.photo.find }));
     expect(await screen.findByText('Filen er for stor.')).toBeTruthy();
     // The link under the photo and the action in the error box.
@@ -484,10 +488,11 @@ describe('"Billede"', () => {
 
 describe('"Billede + tale"', () => {
   it('sends the photo and the comment in one call and saves as photo_voice', async () => {
+    mockPicker.launchCameraAsync.mockResolvedValueOnce({ canceled: true, assets: null });
     const server = fakeServer();
     await open(server.fetchImpl);
     await fireEvent.press(screen.getByRole('tab', { name: da.aiLog.tabs.photoVoice }));
-    await fireEvent.press(screen.getByRole('button', { name: da.aiLog.photo.choosePhoto }));
+    await fireEvent.press(await screen.findByRole('button', { name: da.aiLog.photo.choosePhoto }));
     await screen.findByLabelText(da.aiLog.photo.preview);
 
     await recordFor(4000, da.aiLog.photo.recordComment, da.aiLog.photo.stopComment);
@@ -511,7 +516,6 @@ describe('"Billede + tale"', () => {
     const server = fakeServer();
     await open(server.fetchImpl);
     await fireEvent.press(screen.getByRole('tab', { name: da.aiLog.tabs.photoVoice }));
-    await fireEvent.press(screen.getByRole('button', { name: da.aiLog.photo.takePhoto }));
     await fireEvent.press(
       await screen.findByRole('button', { name: da.aiLog.photo.sendWithoutComment }),
     );
@@ -530,7 +534,6 @@ describe('"Billede + tale"', () => {
     const server = fakeServer();
     await open(server.fetchImpl);
     await fireEvent.press(screen.getByRole('tab', { name: da.aiLog.tabs.photoVoice }));
-    await fireEvent.press(screen.getByRole('button', { name: da.aiLog.photo.takePhoto }));
     await screen.findByLabelText(da.aiLog.photo.preview);
     await recordFor(4000, da.aiLog.photo.recordComment, da.aiLog.photo.stopComment);
     expect(await screen.findByText(da.aiLog.photo.together)).toBeTruthy();
@@ -612,7 +615,6 @@ describe('review', () => {
     expect(await screen.findByText(da.aiLog.review.skippedTitle)).toBeTruthy();
     expect(screen.getByText(/^Vi har ikke taget 5 kg kartofler med/)).toBeTruthy();
   });
-
 });
 
 describe('"Søg selv" from the review', () => {
