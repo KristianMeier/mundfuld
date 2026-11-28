@@ -2,6 +2,7 @@ import {
   Component,
   type ElementRef,
   type OnDestroy,
+  type OnInit,
   afterNextRender,
   computed,
   inject,
@@ -16,10 +17,14 @@ import {
   Meal as MealSchema,
   PARSE_TEXT_MAX,
   type ParseResult,
+  hasBetaFeature,
   mealForTime,
 } from '@mundfuld/shared';
 import { apiErrorCode, apiErrorMessage } from '../../core/api/diary.service';
 import { LogService, localTimeString } from '../../core/api/log.service';
+import { ProfileService } from '../../core/api/profile.service';
+import { NetworkService } from '../../core/offline/network.service';
+import { OfflineQueueService, isNetworkError } from '../../core/offline/offline-queue.service';
 import { isValidDateString, localDateString } from '../../shared/format/date';
 import { da } from '../../shared/i18n/da';
 import { STEP_DELAYS_MS } from './log-steps';
@@ -107,6 +112,7 @@ const MODE_FOR_SOURCE: Record<AiLogSource, Mode> = {
             [searchMeal]="meal()"
             (parsed)="showResult($event, 'voice')"
             (writeInstead)="writeInstead($event)"
+            (photoInstead)="selectMode('photo')"
           />
         } @else if (mode() === 'photo') {
           <app-photo-log
@@ -133,6 +139,11 @@ const MODE_FOR_SOURCE: Record<AiLogSource, Mode> = {
             (ngSubmit)="submit()"
             novalidate
           >
+            @if (offline()) {
+              <p class="notice flex items-start gap-2" data-testid="offline-hint">
+                <app-icon name="wifiOff" [size]="18" />{{ t.offline.offlineHint }}
+              </p>
+            }
             <label class="label" for="log-text">{{ t.log.textLabel }}</label>
             <textarea
               #textarea
@@ -159,7 +170,7 @@ const MODE_FOR_SOURCE: Record<AiLogSource, Mode> = {
           </form>
 
           <p class="text-center font-semibold" role="status" aria-live="polite" data-testid="step">
-            {{ step() }}
+            {{ step() || queued() }}
           </p>
           @if (busy()) {
             <div class="flex flex-col gap-2" aria-hidden="true">
@@ -191,9 +202,12 @@ const MODE_FOR_SOURCE: Record<AiLogSource, Mode> = {
     </main>
   `,
 })
-export class Log implements OnDestroy {
+export class Log implements OnInit, OnDestroy {
   private readonly log = inject(LogService);
   private readonly drafts = inject(ReviewDraftService);
+  private readonly profiles = inject(ProfileService);
+  private readonly network = inject(NetworkService);
+  private readonly queue = inject(OfflineQueueService);
   protected readonly tabIcons = {
     voice: ['mic'],
     photo: ['camera'],
@@ -204,6 +218,8 @@ export class Log implements OnDestroy {
   /** Query params ?dato=YYYY-MM-DD&maaltid=lunch (bound by the router). */
   readonly dato = input<string | undefined>();
   readonly maaltid = input<string | undefined>();
+  /** Beta "offline": ?ko=<id> opens a queued log's review (from the diary's list). */
+  readonly ko = input<string | undefined>();
 
   protected readonly t = da;
   protected readonly modes = MODES;
@@ -215,6 +231,11 @@ export class Log implements OnDestroy {
   protected readonly errorCode = signal<string | null>(null);
   protected readonly inputError = signal<string | null>(null);
   protected readonly result = signal<ParseResult | null>(null);
+  /** Beta "offline": "Gemt – sendes, når du er online" after queueing. */
+  protected readonly queued = signal('');
+  protected readonly offlineOn = computed(() => hasBetaFeature(this.profiles.profile(), 'offline'));
+  /** No net and the beta switch on: logs go into the queue. */
+  protected readonly offline = computed(() => this.offlineOn() && !this.network.online());
   /** How the shown review was logged (saved as log_source). */
   protected readonly source = signal<AiLogSource>('text');
 
@@ -245,6 +266,23 @@ export class Log implements OnDestroy {
       this.source.set(draft.logSource ?? 'text');
       this.mode.set(MODE_FOR_SOURCE[draft.logSource ?? 'text']);
     } else afterNextRender(() => this.textarea()?.nativeElement.focus());
+  }
+
+  ngOnInit(): void {
+    const id = this.ko();
+    if (id && !this.result()) void this.openQueued(id);
+  }
+
+  /** Beta "offline": the review of a log that was sent from the queue. */
+  private async openQueued(id: string): Promise<void> {
+    const item = await this.queue.get(id).catch(() => undefined);
+    if (item?.status === 'ready' && item.result) {
+      const source: AiLogSource = item.kind === 'photo' ? 'photo' : 'text';
+      this.mode.set(MODE_FOR_SOURCE[source]);
+      this.showResult(item.result, source);
+    } else {
+      this.error.set(da.offline.notFound);
+    }
   }
 
   protected selectMode(mode: Mode): void {
@@ -304,6 +342,8 @@ export class Log implements OnDestroy {
     if (!text) return this.inputError.set(da.log.empty);
     if (text.length > PARSE_TEXT_MAX) return this.inputError.set(da.log.tooLong);
     this.inputError.set(null);
+    this.queued.set('');
+    if (this.offline()) return this.enqueue(text);
 
     this.busy.set(true);
     this.step.set(da.log.steps.understanding);
@@ -320,11 +360,39 @@ export class Log implements OnDestroy {
       });
       this.showResult(result, 'text');
     } catch (err) {
+      if (this.offlineOn() && isNetworkError(err)) {
+        // "Online" but no answer (dead Wi-Fi): queue it instead of showing an error.
+        this.clearTimers();
+        this.step.set('');
+        this.busy.set(false);
+        return await this.enqueue(text);
+      }
       this.error.set(apiErrorMessage(err));
       this.errorCode.set(apiErrorCode(err));
     } finally {
       this.clearTimers();
       this.step.set('');
+      this.busy.set(false);
+    }
+  }
+
+  /** Beta "offline": the text waits on the device until the browser is online. */
+  private async enqueue(text: string): Promise<void> {
+    this.busy.set(true);
+    try {
+      const meal = this.chosenMeal();
+      await this.queue.enqueue({
+        kind: 'text',
+        text,
+        date: this.date(),
+        localTime: localTimeString(),
+        ...(meal ? { meal } : {}),
+      });
+      this.text.set('');
+      this.queued.set(da.offline.queued);
+    } catch {
+      this.error.set(da.common.genericError);
+    } finally {
       this.busy.set(false);
     }
   }

@@ -197,10 +197,9 @@ Den stærkeste danske vinkel – ingen udenlandsk konkurrent har det.
 - [ ] Findes på dansk og engelsk (afhænger af 8.3).
 
 ### 8.12 Log uden net – P3 · indsats M
-
-- [ ] Når der ikke er net: tekst og komprimerede billeder lægges i en kø (IndexedDB) med besked "Gemt – sendes, når du er online".
-- [ ] Køen sendes automatisk, når nettet er tilbage, og brugeren får review-skærmen som normalt.
-- [ ] Tale kræver net (Scribe) – vis det tydeligt.
+- [x] Når der ikke er net: tekst og komprimerede billeder lægges i en kø (IndexedDB) med besked "Gemt – sendes, når du er online". (Beta `offline`, web; appen mangler.)
+- [x] Køen sendes automatisk, når nettet er tilbage, og brugeren får review-skærmen som normalt. (Fra dagbogens "Logget uden net" → "Tjek og gem".)
+- [x] Tale kræver net (Scribe) – vis det tydeligt.
 
 ---
 

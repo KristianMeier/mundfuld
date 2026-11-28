@@ -24,7 +24,13 @@ import {
   nutritionForGrams,
   sumMacros,
 } from '@mundfuld/shared';
-import { DiaryService, FoodService, apiErrorMessage } from '../../core/api/diary.service';
+import {
+  DiaryService,
+  FoodService,
+  apiErrorCode,
+  apiErrorMessage,
+} from '../../core/api/diary.service';
+import { OfflineQueueService } from '../../core/offline/offline-queue.service';
 import { LogService, localTimeString } from '../../core/api/log.service';
 import { addDays, formatDayDa, localDateString } from '../../shared/format/date';
 import { DaNumberPipe, formatDa } from '../../shared/format/number';
@@ -517,6 +523,7 @@ export class Review implements OnInit {
   private readonly foods = inject(FoodService);
   private readonly router = inject(Router);
   private readonly drafts = inject(ReviewDraftService);
+  private readonly offlineQueue = inject(OfflineQueueService);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly profiles = inject(ProfileService);
   private readonly log = inject(LogService);
@@ -801,10 +808,17 @@ export class Review implements OnInit {
         })),
       });
       this.drafts.clear();
+      // Beta "offline": a review that came from the queue is done now.
+      void this.offlineQueue.removeByAiRequestId(this.result().aiRequestId).catch(() => undefined);
       await this.router.navigate(['/'], {
         queryParams: this.date() === localDateString() ? {} : { dato: this.date() },
       });
     } catch (err) {
+      if (apiErrorCode(err) === 'ALREADY_SAVED') {
+        void this.offlineQueue
+          .removeByAiRequestId(this.result().aiRequestId)
+          .catch(() => undefined);
+      }
       this.error.set(apiErrorMessage(err));
     } finally {
       this.busy.set(false);

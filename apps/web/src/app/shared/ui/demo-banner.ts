@@ -5,6 +5,7 @@ import { apiErrorMessage } from '../../core/api/diary.service';
 import { ProfileService } from '../../core/api/profile.service';
 import { AuthService } from '../../core/auth/auth.service';
 import { ReviewDraftService } from '../../features/log/review-draft';
+import { OfflineQueueService } from '../../core/offline/offline-queue.service';
 import { da } from '../i18n/da';
 
 /**
@@ -48,6 +49,7 @@ export class DemoBanner {
   private readonly account = inject(AccountService);
   private readonly profiles = inject(ProfileService);
   private readonly drafts = inject(ReviewDraftService);
+  private readonly offlineQueue = inject(OfflineQueueService);
   private readonly router = inject(Router);
 
   protected readonly t = da.demo;
@@ -62,6 +64,7 @@ export class DemoBanner {
       this.auth.forgetSession();
       this.profiles.clear();
       this.drafts.clear();
+      void this.offlineQueue.clear().catch(() => undefined);
       await this.router.navigateByUrl('/signup');
     } catch (err) {
       this.error.set(apiErrorMessage(err));

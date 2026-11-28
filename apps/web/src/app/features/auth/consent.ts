@@ -3,6 +3,7 @@ import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angula
 import { Router, RouterLink } from '@angular/router';
 import { ProfileService } from '../../core/api/profile.service';
 import { AuthService } from '../../core/auth/auth.service';
+import { OfflineQueueService } from '../../core/offline/offline-queue.service';
 import { da } from '../../shared/i18n/da';
 import { AuthShell } from './auth-shell';
 
@@ -67,6 +68,7 @@ import { AuthShell } from './auth-shell';
 export class Consent {
   private readonly auth = inject(AuthService);
   private readonly profiles = inject(ProfileService);
+  private readonly offlineQueue = inject(OfflineQueueService);
   private readonly router = inject(Router);
 
   protected readonly t = da;
@@ -108,6 +110,7 @@ export class Consent {
       // Signed out locally anyway (AuthService.signOut clears the user in `finally`).
     }
     this.profiles.clear();
+    void this.offlineQueue.clear().catch(() => undefined);
     this.busy.set(false);
     await this.router.navigateByUrl('/login');
   }

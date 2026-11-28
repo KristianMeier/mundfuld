@@ -567,6 +567,11 @@ export const da = {
         description:
           'Sammenlign ugen i Historik med De officielle Kostråd: grønt, bælgfrugter, fisk, kød, mejeri og nødder.',
       },
+      offline: {
+        title: 'Log uden net',
+        description:
+          'Uden net gemmes tekst og billeder på enheden og sendes, når du er online igen.',
+      },
     },
     saved: 'Gemt ✓',
   },
@@ -709,6 +714,31 @@ export const da = {
       `${grams} g · ${kcal} kcal · ${protein} g protein`,
     add: (name: string) => `Tilføj ${name}`,
     source: 'Tallene kommer fra FCDB (DTU) og dine favoritter. Forslagene er kun idéer.',
+  },
+  /** Beta "offline" (TODO 8.12): text and photos queued on the device while there is no net. */
+  offline: {
+    queued: 'Gemt – sendes, når du er online',
+    offlineHint: 'Du er offline. Det, du logger, gemmes og sendes, når du er online igen.',
+    voiceNeedsNet:
+      'Tale kræver net, fordi optagelsen skrives ned på vores server. Skriv eller tag et billede i stedet – det sendes, når du er online igen.',
+    commentNeedsNet:
+      'Kommentaren kræver net. Tryk “Find maden uden kommentar” – billedet sendes, når du er online igen.',
+    writeInstead: 'Skriv i stedet',
+    title: 'Logget uden net',
+    count: (n: number) => (n === 1 ? '1 logning' : `${n} logninger`),
+    textItem: (text: string) => `“${text}”`,
+    photoItem: 'Billede',
+    waiting: 'Sendes, når du er online',
+    sending: 'Sender…',
+    ready: 'Klar – tjek og gem',
+    review: 'Tjek og gem',
+    retry: 'Prøv igen',
+    discard: 'Fjern',
+    discardLabel: (what: string) => `Fjern ${what}`,
+    reviewLabel: (what: string) => `Tjek og gem ${what}`,
+    rateLimited: (message: string) => `${message} Den bliver i køen.`,
+    notFound: 'Logningen findes ikke længere.',
+    hint: 'Intet gemmes i dagbogen, før du har tjekket listen.',
   },
   /** Activities in the diary (beta "garmin", SPEC.md 15.1). Shared wording with the app. */
   activity: {

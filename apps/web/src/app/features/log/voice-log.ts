@@ -11,10 +11,11 @@ import {
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
-import { type Meal, PARSE_TEXT_MAX, type ParseResult } from '@mundfuld/shared';
+import { type Meal, PARSE_TEXT_MAX, type ParseResult, hasBetaFeature } from '@mundfuld/shared';
 import { apiErrorCode, apiErrorMessage } from '../../core/api/diary.service';
 import { LogService, localTimeString } from '../../core/api/log.service';
 import { ProfileService } from '../../core/api/profile.service';
+import { NetworkService } from '../../core/offline/network.service';
 import { da } from '../../shared/i18n/da';
 import { STEP_DELAYS_MS } from './log-steps';
 import { Recorder, type RecorderProblem, type Recording, type RecordingOutcome } from './recorder';
@@ -57,6 +58,21 @@ import { Icon } from '../../shared/ui/icon';
       aria-labelledby="tab-voice"
       class="flex flex-col gap-4"
     >
+      @if (offline() && transcript() === null && !recording()) {
+        <div class="notice flex flex-col gap-3" role="alert" data-testid="voice-offline">
+          <p class="flex items-start gap-2">
+            <app-icon name="wifiOff" [size]="18" />{{ t.offline.voiceNeedsNet }}
+          </p>
+          <div class="flex flex-wrap gap-4">
+            <button type="button" class="link min-h-11" (click)="writeInstead.emit(undefined)">
+              {{ t.offline.writeInstead }}
+            </button>
+            <button type="button" class="link min-h-11" (click)="photoInstead.emit()">
+              {{ t.log.photo.takePhoto }}
+            </button>
+          </div>
+        </div>
+      }
       @if (transcript() === null) {
         @if (recorder.state() === 'idle' && busy() === null) {
           <p>{{ t.log.voice.intro }}</p>
@@ -69,7 +85,10 @@ import { Icon } from '../../shared/ui/icon';
           data-testid="record"
           [attr.aria-describedby]="recorder.state() === 'idle' ? 'voice-explain' : null"
           [attr.aria-disabled]="
-            busy() !== null || recorder.state() === 'requesting' || recorder.state() === 'stopping'
+            busy() !== null ||
+            recorder.state() === 'requesting' ||
+            recorder.state() === 'stopping' ||
+            (offline() && !recording())
           "
           (click)="toggle()"
         >
@@ -217,6 +236,7 @@ import { Icon } from '../../shared/ui/icon';
 export class VoiceLog implements OnDestroy {
   private readonly log = inject(LogService);
   private readonly profiles = inject(ProfileService);
+  private readonly network = inject(NetworkService);
   protected readonly recorder = inject(Recorder);
 
   /** The meal chosen by the link (?maaltid=), if any; otherwise the server picks by the time. */
@@ -228,6 +248,8 @@ export class VoiceLog implements OnDestroy {
   readonly parsed = output<ParseResult>();
   /** "Skriv i stedet": switch to the text tab, optionally with the transcript. */
   readonly writeInstead = output<string | undefined>();
+  /** Beta "offline": "Tag et billede" when there is no net (photos can wait in the queue). */
+  readonly photoInstead = output<void>();
 
   protected readonly t = da;
   protected readonly busy = signal<'transcribing' | 'parsing' | null>(null);
@@ -239,6 +261,10 @@ export class VoiceLog implements OnDestroy {
   private readonly parseStep = signal('');
 
   protected readonly recording = computed(() => this.recorder.state() === 'recording');
+  /** Beta "offline": voice needs the net (Scribe), so it is never queued – say so. */
+  protected readonly offline = computed(
+    () => hasBetaFeature(this.profiles.profile(), 'offline') && !this.network.online(),
+  );
   protected readonly levelPercent = computed(() => Math.round(this.recorder.level() * 100));
   protected readonly searchParams = computed(() => ({
     dato: this.date(),
@@ -288,7 +314,7 @@ export class VoiceLog implements OnDestroy {
       this.recorder.stop();
       return;
     }
-    if (this.recorder.state() !== 'idle' || this.busy() !== null) return;
+    if (this.recorder.state() !== 'idle' || this.busy() !== null || this.offline()) return;
     this.problem.set(null);
     this.error.set(null);
     this.inputError.set(null);
