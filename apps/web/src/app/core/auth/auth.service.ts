@@ -133,10 +133,13 @@ export class AuthService {
     await this.loaded;
   }
 
-  /** F12: creates a fresh demo user with seeded data; the server sets the session cookie. */
+  /**
+   * F12: creates a fresh demo user with seeded data; the server sets the session cookie. Only
+   * called after da.auth.demoConsent was shown (demo button or the demo/demo confirm step).
+   */
   async startDemo(localDate: string): Promise<void> {
     try {
-      await firstValueFrom(this.http.post('/api/demo/start', { localDate }));
+      await firstValueFrom(this.http.post('/api/demo/start', { localDate, consent: true }));
     } catch (err) {
       throw new Error(demoErrorMessage(err), { cause: err });
     }

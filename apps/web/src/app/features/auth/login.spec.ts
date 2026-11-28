@@ -65,25 +65,47 @@ describe('Login – demo (F12)', () => {
     expect(TestBed.inject(Router).navigateByUrl).not.toHaveBeenCalled();
   });
 
-  it('"demo" / "demo" in the login form starts a fresh demo instead of signing in', async () => {
+  function submitDemoLogin() {
     const fixture = TestBed.createComponent(Login);
     fixture.detectChanges();
     const el = fixture.nativeElement as HTMLElement;
-    for (const [id, value] of [
-      ['email', 'demo'],
-      ['password', 'demo'],
-    ] as const) {
+    for (const id of ['email', 'password']) {
       const input = el.querySelector<HTMLInputElement>('#' + id)!;
-      input.value = value;
+      input.value = 'demo';
       input.dispatchEvent(new Event('input'));
     }
     el.querySelector('form')!.dispatchEvent(new Event('submit'));
+    return { fixture, el };
+  }
+
+  it('"demo" / "demo" asks for the demo consent first, then starts a fresh demo', async () => {
+    const { fixture, el } = submitDemoLogin();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    // Nothing starts before the consent text has been shown and confirmed.
+    expect(startDemo).not.toHaveBeenCalled();
+    const confirm = el.querySelector('[data-testid=demo-confirm]');
+    expect(confirm?.textContent).toContain(da.auth.demoConsent);
+    expect(confirm?.textContent).toContain('Anthropic (Claude)');
+    expect(confirm?.querySelector('a')?.getAttribute('href')).toBe('/privatliv');
+    (el.querySelector('[data-testid=demo-confirm-start]') as HTMLButtonElement).click();
     await fixture.whenStable();
     fixture.detectChanges();
     expect(startDemo).toHaveBeenCalledWith(expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/));
     expect(signIn).not.toHaveBeenCalled();
     expect(el.querySelector('[role=alert]')).toBeNull();
     expect(TestBed.inject(Router).navigateByUrl).toHaveBeenCalledWith('/');
+  });
+
+  it('"demo" / "demo" then "Annuller" closes the confirm step without starting a demo', async () => {
+    const { fixture, el } = submitDemoLogin();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    (el.querySelector('[data-testid=demo-confirm-cancel]') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    expect(el.querySelector('[data-testid=demo-confirm]')).toBeNull();
+    expect(startDemo).not.toHaveBeenCalled();
+    expect(signIn).not.toHaveBeenCalled();
   });
 });
 
