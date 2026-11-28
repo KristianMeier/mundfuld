@@ -280,7 +280,7 @@ async function open(fetchImpl: typeof fetch) {
   }
   await renderRouter(
     { _layout: Layout, index: () => null, log: LogScreen, pick: () => null },
-    { initialUrl: '/log' },
+    { initialUrl: '/log?mode=text' },
   );
 }
 

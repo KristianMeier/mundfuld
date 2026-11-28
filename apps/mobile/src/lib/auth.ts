@@ -9,6 +9,10 @@ export type SessionUser = {
   email: string;
   /** A Google/Apple user who has not accepted the consent screen yet (SPEC.md section 11). */
   needsConsent: boolean;
+  /** F12: a demo user (deleted 24 h after the start), from get-session like the web. */
+  isDemo?: boolean;
+  /** ISO time the demo ends; null/absent for real accounts. */
+  demoExpiresAt?: string | null;
 };
 
 export type SignUpInput = {
@@ -51,6 +55,8 @@ type UserPayload = {
     email: string;
     healthDataConsentAt?: string | Date | null;
     adultConfirmedAt?: string | Date | null;
+    isDemo?: boolean | null;
+    demoExpiresAt?: string | Date | null;
   } | null;
 } | null;
 
@@ -78,7 +84,14 @@ export type BetterAuthLike = {
 
 function toUser(payload: UserPayload): SessionUser | null {
   const u = payload?.user;
-  return u ? { id: u.id, name: u.name, email: u.email, needsConsent: needsConsent(u) } : null;
+  if (!u) return null;
+  const user: SessionUser = { id: u.id, name: u.name, email: u.email, needsConsent: needsConsent(u) };
+  if (u.isDemo === true) {
+    user.isDemo = true;
+    const exp = u.demoExpiresAt ? new Date(u.demoExpiresAt) : null;
+    user.demoExpiresAt = exp && !Number.isNaN(exp.getTime()) ? exp.toISOString() : null;
+  }
+  return user;
 }
 
 /** Danish message for a failed demo start: the API's own text (rate limit, DEMO_BUSY) when it has one. */

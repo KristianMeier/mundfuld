@@ -10,6 +10,7 @@ import { Alert, Button, Loading, T } from '@/components/ui';
 import { da } from '@/i18n/da';
 import { type Amount, entryAmountText } from '@/lib/amount';
 import { dateParam } from '@/lib/dates';
+import { diaryEvents } from '@/lib/diary-events';
 import { localDateString } from '@/lib/format';
 import { haptic } from '@/lib/haptics';
 import { DIARY_HREF } from '@/lib/routes';
@@ -28,7 +29,8 @@ function close() {
  * "Ret mængde" (DESIGN-APP.md): a form sheet over the diary with a medium and a large detent
  * and the grabber. `?id=<entry>&dato=YYYY-MM-DD`. The entry comes from the day's diary, the
  * portion units from the food; PATCH /api/diary/entries/:id, then the sheet closes and the
- * diary reloads when it comes back into view.
+ * diary reloads when it comes back into view. A delete hands the entry to the diary, which
+ * offers "Fortryd".
  */
 export default function EntrySheet() {
   const { api } = useSession();
@@ -87,6 +89,8 @@ export default function EntrySheet() {
     setError(null);
     try {
       await api.deleteEntry(entry.id);
+      // The diary offers 'Fortryd' when it comes back into view.
+      diaryEvents.deleted(entry);
       close();
     } catch (err) {
       setError(messageOf(err));

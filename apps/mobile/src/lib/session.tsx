@@ -8,6 +8,9 @@ import {
   useState,
 } from 'react';
 import { type ApiClient, createApiClient } from './api';
+import { diaryCache } from './diary-cache';
+import { diaryDateStore } from './diary-date-store';
+import { diaryEvents, withDiaryEvents } from './diary-events';
 import { offlineQueue } from './offline-queue';
 import { placeStore } from './place-store';
 import type { SocialProvider } from '@mundfuld/shared';
@@ -76,6 +79,12 @@ export function SessionProvider({ auth, baseUrl, fetch: fetchImpl, widget, child
       .clear()
       .catch(() => undefined);
     placeStore.clear();
+    // The diary's cached days (memory + today's file) and its hand-offs are per user.
+    await diaryCache()
+      .clear()
+      .catch(() => undefined);
+    diaryEvents.clear();
+    diaryDateStore.clear();
     widget?.clear();
     await auth.signOut();
     setCookie('');
@@ -89,7 +98,9 @@ export function SessionProvider({ auth, baseUrl, fetch: fetchImpl, widget, child
       onUnauthorized: () => void signOut(),
       ...(fetchImpl ? { fetch: fetchImpl } : {}),
     });
-    return widget ? widget.wrap(client) : client;
+    // Saved entries are reported to the diary (highlight), whichever screen saved them.
+    const withEvents = withDiaryEvents(client);
+    return widget ? widget.wrap(withEvents) : withEvents;
   }, [baseUrl, cookie, fetchImpl, signOut, widget]);
 
   const value = useMemo<SessionState>(
