@@ -43,9 +43,8 @@ describe('/api/activities', () => {
     ['post', '/api/activities'],
     ['delete', '/api/activities/00000000-0000-4000-8000-000000000000'],
   ] as const)('%s %s returns 401 without a session', async (method, path) => {
-    const res = await request(app)
-      [method](path)
-      .send({ activities: [run] });
+    const client = request(app);
+    const res = await client[method](path).send({ activities: [run] });
     expect(res.status).toBe(401);
   });
 
