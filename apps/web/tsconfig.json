@@ -18,7 +18,8 @@
     "moduleResolution": "bundler",
     "paths": {
       "@mundfuld/shared": ["../../packages/shared/src/index.ts"],
-      "@mundfuld/shared/fit": ["../../packages/shared/src/fit.ts"]
+      "@mundfuld/shared/fit": ["../../packages/shared/src/fit.ts"],
+      "@mundfuld/shared/testing/fit": ["../../packages/shared/test/fit-writer.ts"]
     }
   },
   "angularCompilerOptions": {

@@ -4,19 +4,16 @@ import { FitParseError, parseActivityFile } from '@mundfuld/shared/fit';
 import * as DocumentPicker from 'expo-document-picker';
 import { File } from 'expo-file-system';
 import { da } from '@/i18n/da';
-import { ensureTextDecoder } from './text-decoder';
 
 /** A .FIT/.zip file the phone could not read, with a Danish message. */
 export class ActivityFileError extends Error {}
 
 /**
- * Parses activity file bytes ON THE PHONE with Garmin's FIT SDK (via '@mundfuld/shared/fit').
- * GPS tracks, heart rate and every other record stay on the phone; only the summary is
- * returned (and later sent to the API).
+ * Parses activity file bytes ON THE PHONE with our own FIT decoder ('@mundfuld/shared/fit').
+ * GPS tracks, heart rate and every other record are skipped and stay on the phone; only the
+ * summary is returned (and later sent to the API).
  */
 export function parseActivityBytes(bytes: Uint8Array): NewActivity[] {
-  // The SDK creates a TextDecoder per stream; Hermes may not have one.
-  ensureTextDecoder();
   try {
     return parseActivityFile(bytes);
   } catch (err) {

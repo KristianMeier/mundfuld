@@ -9,7 +9,7 @@ export class ActivityFileError extends Error {}
 
 /**
  * Activities (beta "garmin", SPEC.md 15.1). `readFile` parses the .FIT/.zip IN THE BROWSER with
- * Garmin's FIT SDK (loaded on demand as its own chunk); only the summary goes to the API.
+ * our own FIT decoder (loaded on demand as its own chunk); only the summary goes to the API.
  */
 @Injectable({ providedIn: 'root' })
 export class ActivityService {

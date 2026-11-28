@@ -21,11 +21,11 @@
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {
-    "@garmin/fitsdk": "^21.222.0",
     "fflate": "^0.8.3",
     "zod": "^4.3.5"
   },
   "devDependencies": {
+    "@garmin/fitsdk": "^21.222.0",
     "vitest": "^5.0.0"
   }
 }

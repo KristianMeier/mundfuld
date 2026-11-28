@@ -11,8 +11,8 @@
       "@/*": ["./src/*"],
       "@mundfuld/shared": ["../../packages/shared/src/index.ts"],
       "@mundfuld/shared/fit": ["../../packages/shared/src/fit.ts"],
+      "@mundfuld/shared/testing/fit": ["../../packages/shared/test/fit-writer.ts"],
       "zod/mini": ["./node_modules/zod/mini/index.d.ts"],
-      "@garmin/fitsdk": ["./node_modules/@garmin/fitsdk/src/index.d.ts"],
       "fflate": ["./node_modules/fflate/lib/index.d.ts"]
     }
   },

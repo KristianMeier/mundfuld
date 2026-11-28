@@ -35,6 +35,26 @@ export default tseslint.config(
       'no-restricted-imports': [
         'error',
         {
+          paths: [
+            { name: 'zod', message: "Use `import * as z from 'zod/mini'` (tree-shakable)." },
+            {
+              name: '@garmin/fitsdk',
+              message:
+                "Garmin's FIT licence forbids shipping the SDK – use '@mundfuld/shared/fit' (docs/decisions/beta-garmin.md).",
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    // The only places allowed to use Garmin's FIT SDK: dev-time fixture generation and the
+    // cross-check test (never bundled).
+    files: ['packages/shared/src/fit.sdk-crosscheck.test.ts'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
           paths: [{ name: 'zod', message: "Use `import * as z from 'zod/mini'` (tree-shakable)." }],
         },
       ],

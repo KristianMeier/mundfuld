@@ -13,5 +13,5 @@ export * from './demo.js';
 export * from './icons.js';
 export * from './beta.js';
 export * from './activities.js';
-// The .FIT parser (fit.ts) is NOT exported here: it pulls in the 1 MB FIT SDK profile, so the
-// apps import '@mundfuld/shared/fit' lazily and the API never bundles it.
+// The .FIT parser (fit.ts, our own decoder + fflate for zips) is NOT exported here: only the
+// apps need it ('@mundfuld/shared/fit', lazily on web), so the API never bundles it.
