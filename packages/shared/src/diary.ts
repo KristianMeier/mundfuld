@@ -55,6 +55,8 @@ export const DiaryEntry = z.object({
   unitCount: z.nullable(z.number()),
   logSource: LogSource,
   nutrition: MacrosSchema,
+  /** FCDB food group of the food; null for OFF. Only used for wording (units.ts). */
+  category: z.optional(z.nullable(z.string())),
 });
 export type DiaryEntry = z.infer<typeof DiaryEntry>;
 

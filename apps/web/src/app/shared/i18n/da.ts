@@ -359,6 +359,8 @@ export const da = {
   units: {
     kcal: 'kcal',
     g: 'g',
+    /** "pålæg til 2 skiver" – leverpostej etc. on slices of bread (shared units.ts). */
+    toppingFor: (slices: string) => `pålæg til ${slices}`,
     names: {
       g: 'gram',
       skive: 'skive',
@@ -370,6 +372,7 @@ export const da = {
       portion: 'portion',
       håndfuld: 'håndfuld',
       pakke: 'pakke',
+      bæger: 'bæger',
     } as Record<string, string>,
     plural: {
       skive: 'skiver',
@@ -377,6 +380,7 @@ export const da = {
       portion: 'portioner',
       håndfuld: 'håndfulde',
       pakke: 'pakker',
+      bæger: 'bægre',
     } as Record<string, string>,
   },
   /** F12 demo banner (shown on every page while logged in as a demo user). */

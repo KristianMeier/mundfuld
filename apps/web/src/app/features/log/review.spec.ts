@@ -73,6 +73,10 @@ describe('amountLabel', () => {
     expect(amountLabel({ grams: 90, unit: 'skive', unitCount: 2 })).toBe('2 skiver ≈ 90 g');
     expect(amountLabel({ grams: 45, unit: 'skive', unitCount: 1 })).toBe('1 skive ≈ 45 g');
     expect(amountLabel({ grams: 12.5, unit: null, unitCount: null })).toBe('12,5 g');
+    expect(amountLabel({ grams: 35, unit: 'skive', unitCount: 2 }, 'Pålægsvarer')).toBe(
+      'pålæg til 2 skiver ≈ 35 g',
+    );
+    expect(amountLabel({ grams: 90, unit: 'skive', unitCount: 2 }, 'Brød')).toBe('2 skiver ≈ 90 g');
   });
 
   it('describes skipped items in kg or g', () => {

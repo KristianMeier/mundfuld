@@ -568,6 +568,7 @@ export class Search {
         score: 1,
         per100g,
         computed: nutritionForGrams(per100g, amount.grams),
+        category: f.category,
       },
       amount,
       units: f.portionUnits,

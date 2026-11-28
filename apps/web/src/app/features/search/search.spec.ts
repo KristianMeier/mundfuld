@@ -165,6 +165,8 @@ describe('Search', () => {
         score: 1,
         per100g: { kcal: 237.467, protein: 11.267, carbs: 4.7, fat: 19.2 },
         computed: nutritionForGrams(per100g, 100),
+        // The food group decides "pålæg til 2 skiver" on the review (shared units.ts).
+        category: 'Pålægsvarer',
       },
       amount: { grams: 100, unit: null, unitCount: null },
       units: detail.portionUnits,

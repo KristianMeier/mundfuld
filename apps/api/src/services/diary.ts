@@ -36,6 +36,7 @@ const entryColumns = {
   foodId: diaryEntries.foodId,
   foodName: foods.nameDa,
   source: foods.source,
+  category: foods.category,
   grams: diaryEntries.grams,
   unit: diaryEntries.unit,
   unitCount: diaryEntries.unitCount,
@@ -53,6 +54,7 @@ type EntryRow = {
   foodId: string;
   foodName: string;
   source: string;
+  category: string | null;
   grams: number;
   unit: string | null;
   unitCount: number | null;
@@ -76,6 +78,7 @@ function toEntry(r: EntryRow): DiaryEntry {
     unitCount: r.unitCount,
     logSource: r.logSource as DiaryEntry['logSource'],
     nutrition: { kcal: r.kcal, protein: r.protein, carbs: r.carbs, fat: r.fat },
+    category: r.category,
   };
 }
 

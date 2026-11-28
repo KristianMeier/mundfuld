@@ -27,6 +27,7 @@ import { ProfileService } from '../../core/api/profile.service';
 import { SavedMealsService } from '../../core/api/saved-meals.service';
 import { addDays, formatDayDa, isValidDateString, localDateString } from '../../shared/format/date';
 import { DaNumberPipe } from '../../shared/format/number';
+import { unitCountText } from '../../shared/format/units';
 import { da } from '../../shared/i18n/da';
 import { type Amount, AmountPicker } from '../../shared/ui/amount-picker';
 import { Icon } from '../../shared/ui/icon';
@@ -723,14 +724,7 @@ export class Diary {
   protected amountText(e: DiaryEntry): string {
     const g = new Intl.NumberFormat('da-DK', { maximumFractionDigits: 1 }).format(e.grams);
     if (e.unit && e.unitCount) {
-      const count = new Intl.NumberFormat('da-DK', { maximumFractionDigits: 1 }).format(
-        e.unitCount,
-      );
-      const name =
-        e.unitCount > 1
-          ? (da.units.plural[e.unit] ?? da.units.names[e.unit])
-          : da.units.names[e.unit];
-      return `${count} ${name ?? e.unit} · ${g} g`;
+      return `${unitCountText(e.unitCount, e.unit, e.category)} · ${g} g`;
     }
     return `${g} g`;
   }
