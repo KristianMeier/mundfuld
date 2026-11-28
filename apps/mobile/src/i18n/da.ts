@@ -101,7 +101,7 @@ export const da = {
     demoButton: 'Prøv uden at oprette konto',
     demoStarting: 'Gør demoen klar…',
     demoConsent:
-      'Demoen viser 14 dages eksempeldata og slettes efter 24 timer. Ved at starte den bekræfter du, at du er mindst 18 år, og at det, du selv logger, må behandles som beskrevet i privatlivspolitikken.',
+      'Demoen viser 14 dages eksempeldata og slettes efter 24 timer. Det, du skriver, siger eller tager billeder af, sendes til Anthropic (Claude) og ElevenLabs for at finde maden – billeder og lyd gemmes ikke. Når du starter demoen, bekræfter du, at du er mindst 18 år, og giver samtykke til det.',
     brandHeadline: 'Sig, hvad du spiste. Mundfuld finder kalorierne.',
   },
   diary: {
@@ -498,8 +498,9 @@ export const da = {
     hint: 'Nye funktioner, vi stadig afprøver. De kan ændre sig eller forsvinde igen.',
     features: {
       garmin: {
-        title: 'Garmin-aktivitet',
-        description: 'Læg træning fra en .FIT-fil til dagens kaloriebudget.',
+        title: 'Træning fra .FIT-fil',
+        description:
+          'Læg træning fra en .FIT-fil (fx fra Garmin Connect) til dagens kaloriebudget.',
       },
       whatsMissing: {
         title: 'Hvad mangler jeg i dag?',
@@ -646,7 +647,7 @@ export const da = {
     } as Record<string, string>,
     notComputable: 'Kan ikke beregnes ud fra databasen endnu',
     wholegrainNote:
-      'Fødevaredatabasen siger ikke, hvor meget fuldkorn en vare indeholder, så vi viser ingen bjælke.',
+      'Fødevaredatabanken siger ikke, hvor meget fuldkorn en vare indeholder, så vi viser ingen bjælke.',
     excluded: (n: number) =>
       n === 1
         ? '1 vare fra Open Food Facts har ingen fødevaregruppe og er ikke regnet med.'

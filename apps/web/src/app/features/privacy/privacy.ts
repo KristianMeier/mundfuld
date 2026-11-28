@@ -21,7 +21,7 @@ import { BackButton } from '../../shared/ui/back-button';
       </header>
       <p>{{ t.intro }}</p>
       @for (s of t.sections; track s.id) {
-        <section class="card" [attr.aria-labelledby]="'privacy-' + s.id">
+        <section class="card scroll-mt-4" [id]="s.id" [attr.aria-labelledby]="'privacy-' + s.id">
           <h2 [id]="'privacy-' + s.id" class="text-lg font-semibold">{{ s.title }}</h2>
           <ul class="mt-2 flex list-disc flex-col gap-2 pl-5">
             @for (item of s.items; track $index) {

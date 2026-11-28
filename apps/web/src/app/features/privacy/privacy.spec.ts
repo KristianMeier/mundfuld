@@ -42,7 +42,10 @@ describe('Privacy', () => {
     ]) {
       expect(text, word).toContain(word);
     }
-    expect(text).toMatch(/Billeder og lydoptagelser gemmes aldrig/);
+    expect(text).toMatch(/Vi gemmer ikke billeder og lyd/);
+    expect(text).toMatch(/Log uden net/);
+    expect(text).toMatch(/widgetten/);
+    expect(text).toContain('Fødevaredatabanken (DTU)');
   });
 
   it('says what a household shares: first name and the meals you choose, never email', () => {
@@ -59,5 +62,10 @@ describe('Privacy', () => {
     expect(el.querySelectorAll('h1')).toHaveLength(1);
     expect(el.querySelectorAll('section h2').length).toBeGreaterThanOrEqual(8);
     expect(el.querySelector('header a')?.getAttribute('href')).toBe('/login');
+  });
+
+  it('has a #kontakt anchor (the App Store support URL)', () => {
+    const el = render();
+    expect(el.querySelector('section#kontakt h2')?.textContent).toContain('Kontakt');
   });
 });
