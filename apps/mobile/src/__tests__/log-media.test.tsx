@@ -1,6 +1,7 @@
 import type { FoodCandidate, ParseResult } from '@mundfuld/shared';
 import { Slot } from 'expo-router';
 import { act, fireEvent, renderRouter, screen, waitFor } from 'expo-router/testing-library';
+import { AccessibilityInfo, ActionSheetIOS, Alert as RNAlert } from 'react-native';
 import LogScreen from '@/app/log';
 import { da } from '@/i18n/da';
 import type { AuthService } from '@/lib/auth';
@@ -23,13 +24,20 @@ const mockRecorder = {
   prepareToRecordAsync: jest.fn(async () => undefined),
   record: jest.fn(),
   stop: jest.fn(async () => undefined),
+  // Metering (VOICE_RECORDING.isMeteringEnabled): a steady -20 dBFS.
+  getStatus: jest.fn(() => ({ metering: -20 })),
 };
 const mockAudio = {
   permission: { granted: true, canAskAgain: true },
+  status: 'granted' as string,
 };
 jest.mock('expo-audio', () => ({
   useAudioRecorder: () => mockRecorder,
   requestRecordingPermissionsAsync: jest.fn(async () => mockAudio.permission),
+  getRecordingPermissionsAsync: jest.fn(async () => ({
+    ...mockAudio.permission,
+    status: mockAudio.status,
+  })),
   setAudioModeAsync: jest.fn(async () => undefined),
   AudioQuality: { MIN: 0, LOW: 32, MEDIUM: 64, HIGH: 96, MAX: 127 },
   IOSOutputFormat: { MPEG4AAC: 'aac ' },
@@ -290,6 +298,7 @@ beforeEach(() => {
   jest.useFakeTimers();
   mockRecorder.uri = 'file:///cache/ExpoAudio/tale.m4a';
   mockAudio.permission = { granted: true, canAskAgain: true };
+  mockAudio.status = 'granted';
   mockPicker.cameraPermission = { granted: true, canAskAgain: true };
   mockPicker.launchCameraAsync.mockResolvedValue({
     canceled: false,
@@ -376,6 +385,41 @@ describe('"Tal"', () => {
     });
   });
 
+  it('shows a live level meter while recording and one progress indicator while parsing', async () => {
+    const server = fakeServer();
+    await open(server.fetchImpl);
+    await fireEvent.press(screen.getByRole('tab', { name: da.aiLog.tabs.voice }));
+    await fireEvent.press(screen.getByRole('button', { name: da.aiLog.voice.start }));
+    await screen.findByRole('button', { name: da.aiLog.voice.stop });
+    await act(async () => {
+      jest.advanceTimersByTime(1500);
+    });
+    expect(screen.getByTestId('level-meter', { includeHiddenElements: true })).toBeTruthy();
+    expect(mockRecorder.getStatus).toHaveBeenCalled();
+    await fireEvent.press(screen.getByRole('button', { name: da.aiLog.voice.stop }));
+    await screen.findByLabelText(da.aiLog.voice.transcriptLabel);
+    expect(screen.queryByTestId('level-meter', { includeHiddenElements: true })).toBeNull();
+    // The step is read aloud (iOS has no live regions).
+    const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility');
+    await fireEvent.press(screen.getByRole('button', { name: da.aiLog.voice.find }));
+    await waitFor(() => expect(announce).toHaveBeenCalledWith(da.aiLog.steps.matching));
+  });
+
+  it('explains the microphone only before the first permission prompt', async () => {
+    mockAudio.status = 'undetermined';
+    await open(fakeServer().fetchImpl);
+    await fireEvent.press(screen.getByRole('tab', { name: da.aiLog.tabs.voice }));
+    expect(await screen.findByText(da.aiLog.voice.micExplain)).toBeTruthy();
+  });
+
+  it('hides the microphone explainer once the permission was answered', async () => {
+    await open(fakeServer().fetchImpl);
+    await fireEvent.press(screen.getByRole('tab', { name: da.aiLog.tabs.voice }));
+    await screen.findByRole('button', { name: da.aiLog.voice.start });
+    await act(async () => undefined);
+    expect(screen.queryByText(da.aiLog.voice.micExplain)).toBeNull();
+  });
+
   it('stops by itself after 60 seconds', async () => {
     const server = fakeServer();
     await open(server.fetchImpl);
@@ -425,15 +469,12 @@ describe('"Billede"', () => {
     const server = fakeServer();
     await open(server.fetchImpl);
     await fireEvent.press(screen.getByRole('tab', { name: da.aiLog.tabs.photo }));
-    // Foto opens the camera directly (DESIGN-APP.md).
-    expect(await screen.findByLabelText(da.aiLog.photo.preview)).toBeTruthy();
+    // Foto opens the camera directly and sends the photo as soon as it is ready.
+    expect(await screen.findByText('Rugbrød, fuldkorn')).toBeTruthy();
     expect(mockPicker.launchCameraAsync).toHaveBeenCalledTimes(1);
     expect(mockManip.resize).toHaveBeenCalledWith({ width: 1568 });
     expect(mockManip.saveAsync).toHaveBeenCalledWith({ format: 'jpeg', compress: 0.8 });
     expect(mockFiles.deleted).toContain('file:///cache/ImagePicker/camera.jpg');
-
-    await fireEvent.press(screen.getByRole('button', { name: da.aiLog.photo.find }));
-    expect(await screen.findByText('Rugbrød, fuldkorn')).toBeTruthy();
     const sent = server.of('/api/log/parse');
     expect(sent).toHaveLength(1);
     expect(sent[0]?.body).toMatchObject({
@@ -463,7 +504,7 @@ describe('"Billede"', () => {
     expect(screen.getByRole('button', { name: da.aiLog.openSettings })).toBeTruthy();
     const choose = screen.getAllByRole('button', { name: da.aiLog.photo.choosePhoto });
     await fireEvent.press(choose[choose.length - 1]!);
-    expect(await screen.findByLabelText(da.aiLog.photo.preview)).toBeTruthy();
+    expect(await screen.findByText('Rugbrød, fuldkorn')).toBeTruthy();
   });
 
   it("shows the server's message for a 413", async () => {
@@ -479,7 +520,6 @@ describe('"Billede"', () => {
     await open(server.fetchImpl);
     await fireEvent.press(screen.getByRole('tab', { name: da.aiLog.tabs.photo }));
     await fireEvent.press(await screen.findByRole('button', { name: da.aiLog.photo.choosePhoto }));
-    await fireEvent.press(await screen.findByRole('button', { name: da.aiLog.photo.find }));
     expect(await screen.findByText('Filen er for stor.')).toBeTruthy();
     // The link under the photo and the action in the error box.
     expect(screen.getAllByRole('button', { name: da.aiLog.photo.changePhoto })).toHaveLength(2);
@@ -594,6 +634,61 @@ describe('review', () => {
         { foodId: franskbroed.foodId, grams: 135, unit: null, unitCount: null, logSource: 'text' },
       ],
     });
+  });
+
+  it('flags the row without a match, picks the meal next to Save and has the footnote', async () => {
+    const server = fakeServer();
+    await toReview(server);
+    expect(screen.getByTestId('no-match-row')).toBeTruthy();
+    expect(screen.getByTestId('needs-review')).toBeTruthy();
+    expect(screen.getByText('189 kcal')).toBeTruthy();
+    expect(screen.getByText(da.review.footnote)).toBeTruthy();
+    await fireEvent.press(screen.getByRole('radio', { name: da.diary.meals.snack }));
+    expect(screen.getByRole('radio', { name: da.diary.meals.snack })).toBeSelected();
+    await fireEvent.press(screen.getByRole('button', { name: da.review.save }));
+    await waitFor(() => expect(server.of('/api/diary/entries')).toHaveLength(1));
+    expect(server.of('/api/diary/entries')[0]?.body).toMatchObject({ meal: 'snack' });
+  });
+
+  it('"Start forfra" asks before it throws the list away', async () => {
+    const titles: (string | undefined)[] = [];
+    const sheet = jest
+      .spyOn(ActionSheetIOS, 'showActionSheetWithOptions')
+      .mockImplementation((options, cb) => {
+        // First time: Annuller. Second time: the destructive "Start forfra".
+        const choice =
+          titles.length === 0 ? options.cancelButtonIndex : options.destructiveButtonIndex;
+        titles.push(options.title);
+        cb(typeof choice === 'number' ? choice : 0);
+      });
+    await toReview(fakeServer());
+    await fireEvent.press(screen.getByRole('button', { name: da.log.startOver }));
+    expect(sheet).toHaveBeenCalledTimes(1);
+    expect(titles[0]).toBe(da.log.discardTitle);
+    expect(screen.getByText('Rugbrød, fuldkorn')).toBeTruthy();
+
+    await fireEvent.press(screen.getByRole('button', { name: da.log.startOver }));
+    expect(await screen.findByLabelText(da.log.textLabel)).toBeTruthy();
+    expect(screen.queryByText('Rugbrød, fuldkorn')).toBeNull();
+  });
+
+  it('asks "Kassér listen?" before leaving an unsaved review, and leaves on "Kassér"', async () => {
+    const { router } = jest.requireActual<typeof import('expo-router')>('expo-router');
+    const alert = jest.spyOn(RNAlert, 'alert').mockImplementation(() => undefined);
+    await toReview(fakeServer());
+    await act(async () => {
+      router.replace('/');
+    });
+    expect(alert).toHaveBeenCalledTimes(1);
+    expect(alert.mock.calls[0]?.[0]).toBe(da.log.discardTitle);
+    // Still on the review.
+    expect(screen.getByText('Rugbrød, fuldkorn')).toBeTruthy();
+    const buttons = alert.mock.calls[0]?.[2] ?? [];
+    expect(buttons.map((b) => b.text)).toEqual([da.log.keepEditing, da.log.discard]);
+    await act(async () => {
+      buttons[1]?.onPress?.();
+    });
+    await waitFor(() => expect(screen).toHavePathname('/'));
   });
 
   it('shows the skipped message when everything was skipped', async () => {

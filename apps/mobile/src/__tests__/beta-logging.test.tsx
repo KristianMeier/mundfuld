@@ -350,8 +350,11 @@ describe('beta "refine"', () => {
 describe('beta "canteen"', () => {
   it('sends canteen=true with the photo and saves with the chosen place', async () => {
     const s = server(['canteen']);
-    await openLog(s.fetchImpl, '/log?mode=photo');
-    // Foto opens the camera directly.
+    await openLog(s.fetchImpl);
+    await waitFor(() => expect(s.of('/api/profile').length).toBeGreaterThan(0));
+    await act(async () => undefined);
+    // With the canteen beta the photo waits for "Find maden" (the switch can still be set).
+    await fireEvent.press(await screen.findByRole('tab', { name: da.aiLog.tabs.photo }));
     expect(await screen.findByLabelText(da.aiLog.photo.preview)).toBeTruthy();
     expect(mockPicker.launchCameraAsync).toHaveBeenCalledTimes(1);
 

@@ -108,6 +108,10 @@ export function PhotoPanel({
   const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
   const alive = useRef(true);
 
+  // The beta switches load after the camera may have opened: read the latest value.
+  const canteenRef = useRef(canteen);
+  canteenRef.current = canteen;
+
   const recording = recorder.state === 'recording';
   const locked = busy || preparing || recorder.state !== 'idle';
 
@@ -161,12 +165,14 @@ export function PhotoPanel({
     if (picked.kind === 'denied') return setCameraDenied({ canAskAgain: picked.canAskAgain });
     if (picked.kind === 'canceled') return;
     setPreparing(true);
+    let ready = false;
     try {
       const prepared = await preparePhoto(picked.uri);
       // The picker's own copy is not needed any more.
       deleteFile(picked.uri);
       if (!alive.current) return deleteFile(prepared.uri);
       setPhotoFile(prepared);
+      ready = true;
     } catch (err) {
       if (!alive.current) return;
       const problem = err instanceof PhotoError ? err.problem : 'failed';
@@ -174,6 +180,9 @@ export function PhotoPanel({
     } finally {
       if (alive.current) setPreparing(false);
     }
+    // "Foto": the photo is sent as soon as it is ready (no extra "Find maden" tap). With the
+    // canteen beta the user may still switch "Kantine/buffet" on, so it waits for the button.
+    if (ready && !withVoice && !canteenRef.current && alive.current) await send(false);
   }
 
   function changePhoto() {
@@ -321,7 +330,11 @@ export function PhotoPanel({
                 testID="record"
               />
               {recording ? (
-                <RecordingTimer elapsed={recorder.elapsed} max={recorder.maxSeconds} />
+                <RecordingTimer
+                  elapsed={recorder.elapsed}
+                  max={recorder.maxSeconds}
+                  levels={recorder.levels}
+                />
               ) : (
                 <Button
                   icon="sparkles"
@@ -332,14 +345,15 @@ export function PhotoPanel({
                 />
               )}
             </>
-          ) : (
+          ) : canteen ? (
+            // One progress indicator only (StepText below): the button keeps its label.
             <Button
-              label={busy ? da.common.loading : da.aiLog.photo.find}
+              label={da.aiLog.photo.find}
               icon="sparkles"
               onPress={() => void send(false)}
-              busy={busy}
+              disabled={locked}
             />
-          )}
+          ) : null}
         </>
       ) : (
         <Card gap={16} style={styles.hero}>
