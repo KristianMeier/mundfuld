@@ -1,19 +1,22 @@
 # Danish household units (SPEC.md 7 and 9.4). Imported by `npm run import:fcdb`.
 # Empty food_id = generic unit for any food. Food-specific rows win over generic ones.
-# Gram values are the standard amounts from SPEC.md 9.2 (portion sizes, not nutrition data).
-unit;grams;food_id;fcdb_name
-spsk;15;;
-tsk;5;;
-kop;250;;
-glas;200;;
-skive;45;1671;Rugbrød, fuldkorn, industrifremstillet
-skive;45;1670;Rugbrød, mørkt, industrifremstillet
-skive;45;413;Rugbrød, lyst
-skive;45;1673;Rugbrød, kun groft rugmel, detailbageri
-skive;45;379;Rugbrød, fuldkorn, importeret
-skive;30;861;Franskbrød
-skive;30;786;Grovfranskbrød
-stk;60;1662;Æg, høne, burhøns, rå
-stk;60;1663;Æg, høne, frilands høns, rå
-stk;60;1664;Æg, høne, skrabehøns, rå
-stk;60;1665;Æg, høne, økologisk drift, rå
+# Gram values are portion sizes, not nutrition data. `source` says where each number comes from:
+# SPEC.md 9.2 standard amounts, or the package size of a typical Danish product in Open Food Facts
+# (barcode given; the response is saved in apps/api/test/fixtures/off/). Never guess a value.
+unit;grams;food_id;fcdb_name;source
+spsk;15;;;SPEC.md 9.2
+tsk;5;;;SPEC.md 9.2
+kop;250;;;SPEC.md 9.2
+glas;200;;;SPEC.md 9.2
+skive;45;1671;Rugbrød, fuldkorn, industrifremstillet;SPEC.md 9.2
+skive;45;1670;Rugbrød, mørkt, industrifremstillet;SPEC.md 9.2
+skive;45;413;Rugbrød, lyst;SPEC.md 9.2
+skive;45;1673;Rugbrød, kun groft rugmel, detailbageri;SPEC.md 9.2
+skive;45;379;Rugbrød, fuldkorn, importeret;SPEC.md 9.2
+skive;30;861;Franskbrød;SPEC.md 9.2
+skive;30;786;Grovfranskbrød;SPEC.md 9.2
+stk;60;1662;Æg, høne, burhøns, rå;SPEC.md 9.2
+stk;60;1663;Æg, høne, frilands høns, rå;SPEC.md 9.2
+stk;60;1664;Æg, høne, skrabehøns, rå;SPEC.md 9.2
+stk;60;1665;Æg, høne, økologisk drift, rå;SPEC.md 9.2
+bæger;450;1693;Skyr, 0.2 % fedt;OFF 4016241030603 Arla Skyr Natur 450 g
