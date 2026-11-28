@@ -405,6 +405,27 @@ describe('history screen', () => {
     expect(await screen.findByRole('button', { name: da.history.thisWeek })).toBeTruthy();
   });
 
+  it('reads each day row with units and opens that day in the diary', async () => {
+    const { fetchImpl } = fakeFetch((c) => {
+      const from = /from=([\d-]+)/.exec(c.url)?.[1] ?? '';
+      return c.url.startsWith('/api/history') ? { status: 200, body: week(from, 2000) } : undefined;
+    });
+    await renderRouter(
+      { _layout: layout(fakeAuth(), fetchImpl), index: () => null, history: HistoryScreen },
+      { initialUrl: '/history' },
+    );
+    await screen.findByTestId('avg-kcal');
+    const [, m, d] = monday.split('-').map(Number);
+    const months = ['jan.', 'feb.', 'mar.', 'apr.', 'maj', 'jun.', 'jul.', 'aug.', 'sep.', 'okt.', 'nov.', 'dec.'];
+    const label = `Mandag ${d}. ${months[(m ?? 1) - 1]}, 2.400 kcal, 100 g protein, over målet`;
+    const row = screen.getByRole('button', { name: label });
+    // Large text in Jest (fontScale 2): the numbers stack under the day, with units.
+    expect(screen.getAllByTestId('row-stacked').length).toBeGreaterThan(0);
+    await fireEvent.press(row);
+    await waitFor(() => expect(screen).toHavePathname('/'));
+    expect(screen).toHaveSearchParams({ dato: monday });
+  });
+
   it('shows the empty-week hint and no goal line without a target', async () => {
     const empty = (from: string): HistoryResponse => ({
       ...week(from, null),
@@ -673,7 +694,7 @@ describe('settings screen', () => {
         c.url.startsWith('/api/me/export') ? { status: 200, body: exported } : undefined,
       ),
     );
-    await fireEvent.press(await screen.findByRole('button', { name: da.settings.export }));
+    await fireEvent.press(await screen.findByRole('button', { name: `${da.settings.export}, ${da.settings.exportHint}` }));
     await waitFor(() => expect(mockShare).toHaveBeenCalledTimes(1));
     const today = localDateString();
     expect(calls.find((c) => c.url.startsWith('/api/me/export'))?.url).toBe(
@@ -729,18 +750,41 @@ describe('settings screen', () => {
       memoryStorage(),
       { ...user, isDemo: true },
     );
+    // A demo has no account to delete – "Log ud" ends it.
+    expect(screen.queryByTestId('delete-account')).toBeNull();
     await fireEvent.press(await screen.findByRole('button', { name: da.settings.logout }));
     expect(alert).toHaveBeenCalledWith(
-      da.settings.demoLogoutTitle,
-      da.settings.demoLogoutText,
+      da.diaryExtra.demo.logoutTitle,
+      da.diaryExtra.demo.confirmText,
       expect.any(Array),
+      expect.anything(),
     );
     expect(auth.signOut).not.toHaveBeenCalled();
     const buttons = alertButtons(alert);
-    expect(buttons[da.settings.demoLogoutConfirm]?.style).toBe('destructive');
-    await act(async () => buttons[da.settings.demoLogoutConfirm]?.onPress?.());
+    expect(buttons[da.diaryExtra.demo.confirmLogout]?.style).toBe('destructive');
+    await act(async () => buttons[da.diaryExtra.demo.confirmLogout]?.onPress?.());
     await waitFor(() => expect(auth.signOut).toHaveBeenCalledTimes(1));
     expect(calls.find((c) => c.method === 'DELETE')?.body).toEqual({ confirm: 'SLET' });
+    alert.mockRestore();
+  });
+
+  it('shows the error and stays signed in when ending the demo fails', async () => {
+    const alert = jest.spyOn(RNAlert, 'alert').mockImplementation(() => undefined);
+    const { auth } = await renderSettings(
+      settingsRoute((c) =>
+        c.method === 'DELETE'
+          ? { status: 500, body: { error: { code: 'INTERNAL', message: 'Noget gik galt.' } } }
+          : undefined,
+      ),
+      memoryStorage(),
+      { ...user, isDemo: true },
+    );
+    await fireEvent.press(await screen.findByRole('button', { name: da.settings.logout }));
+    const buttons = alertButtons(alert);
+    await act(async () => buttons[da.diaryExtra.demo.confirmLogout]?.onPress?.());
+    expect(await screen.findByText(da.common.genericError)).toBeTruthy();
+    expect(auth.signOut).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: da.settings.logout })).toBeTruthy();
     alert.mockRestore();
   });
 

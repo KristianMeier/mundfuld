@@ -1,7 +1,7 @@
 import { type HistoryResponse, IsoDate, historyAverages } from '@mundfuld/shared';
-import { Stack, router, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { type Href, Stack, router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useMemo, useRef, useState } from 'react';
-import { StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import {
   Directions,
   GestureDetector,
@@ -37,9 +37,12 @@ import {
   stepPeriod,
   weeksOf,
 } from '@/lib/history-period';
+import { hasLogAccessory, openLogForDiaryDay } from '@/lib/log-button';
 import { DIARY_HREF } from '@/lib/routes';
 import { useSession } from '@/lib/session';
+import { useLargeText } from '@/lib/use-large-text';
 import { SPACE } from '@/theme/tokens';
+import { font } from '@/theme/type';
 import { useTheme } from '@/theme/use-theme';
 
 const t = da.history;
@@ -58,8 +61,6 @@ const MONTHS = [
   'dec.',
 ];
 const CHART_HEIGHT = 176;
-/** Above this Dynamic Type scale (the accessibility sizes) the kcal under the bars are hidden. */
-const AX_FONT_SCALE = 1.6;
 const RANGES: Option<HistoryRange>[] = [
   { value: 'week', label: t.week },
   { value: 'month', label: t.month },
@@ -101,7 +102,8 @@ export default function HistoryScreen() {
 
 function HistoryView({ userId }: { userId: string }) {
   const { colors } = useTheme();
-  const { fontScale } = useWindowDimensions();
+  // Accessibility text sizes: no kcal under the bars, and the tables stack.
+  const large = useLargeText();
   const { api } = useSession();
   const params = useLocalSearchParams<{ uge?: string; maaned?: string }>();
   const today = localDateString();
@@ -197,7 +199,6 @@ function HistoryView({ userId }: { userId: string }) {
     return top > 0 ? top * 1.1 : 1;
   }, [data]);
   const pct = (kcal: number) => Math.min(100, (kcal / scaleMax) * 100);
-  const large = fontScale >= AX_FONT_SCALE;
   const month = range === 'month';
 
   const periodText = month
@@ -229,6 +230,15 @@ function HistoryView({ userId }: { userId: string }) {
           accessibilityLabel={month ? t.nextMonth : t.nextWeek}
           disabled={isCurrent}
           onPress={() => go(stepPeriod(range, from, 1))}
+        />
+        {/* Below iOS 26 the tab bar has no "Log mad" accessory. */}
+        <Stack.Toolbar.Button
+          icon={sf('mic')}
+          accessibilityLabel={da.tabs.log}
+          hidden={hasLogAccessory()}
+          variant="prominent"
+          tintColor={colors.accent}
+          onPress={openLogForDiaryDay}
         />
       </Stack.Toolbar>
       <Screen gap={SPACE.xxl}>
@@ -411,7 +421,11 @@ function HistoryView({ userId }: { userId: string }) {
             />
           ) : null}
 
-          {month ? <MonthTable data={data} /> : <WeekTable data={data} />}
+          {month ? (
+            <MonthTable data={data} large={large} />
+          ) : (
+            <WeekTable data={data} large={large} />
+          )}
           {/* Beta "dietGuidelines" (a week view): renders nothing unless the switch is on. */}
           {month ? null : <DietGuidelinesCard monday={from} />}
         </View>
@@ -449,35 +463,84 @@ function MonthLabels({ days, today }: { days: string[]; today: string }) {
   );
 }
 
-function WeekTable({ data }: { data: HistoryResponse }) {
+/** The diary on that day (the diary tab reads ?dato=). */
+function openDay(date: string) {
+  haptic.light();
+  router.navigate(`${DIARY_HREF as string}?dato=${date}` as Href);
+}
+
+/**
+ * A week: one row per day. Each row is one VoiceOver element with the units spelled out and
+ * opens that day in the diary. At large text sizes the numbers go under the day, with units.
+ */
+function WeekTable({ data, large }: { data: HistoryResponse; large: boolean }) {
   return (
     <ListGroup title={t.tableCaption}>
-      <View style={[styles.tr, styles.thead]}>
-        <T variant="footnote" tone="muted" style={styles.dayCell}>
-          {t.colDay}
-        </T>
-        <T variant="footnote" tone="muted" style={[styles.numCellBox, styles.right]}>
-          {t.colKcal}
-        </T>
-        <T variant="footnote" tone="muted" style={[styles.numCell, styles.right]}>
-          {t.colProtein}
-        </T>
-      </View>
+      {large ? null : (
+        <View style={[styles.tr, styles.thead]}>
+          <T variant="footnote" tone="muted" style={styles.dayCell}>
+            {t.colDay}
+          </T>
+          <T variant="footnote" tone="muted" style={[styles.numCellBox, styles.right]}>
+            {t.colKcal}
+          </T>
+          <T variant="footnote" tone="muted" style={[styles.numCell, styles.right]}>
+            {t.colProtein}
+          </T>
+        </View>
+      )}
       {data.days.map((d) => {
         const over = data.targets.kcal !== null && d.totals.kcal > data.targets.kcal;
+        const day = t.days[weekdayIndex(d.date)] ?? '';
+        const date = shortDate(d.date);
+        const kcal = formatDa(d.totals.kcal, 0);
+        const protein = formatDa(d.totals.protein);
+        const logged = d.entryCount > 0;
         return (
-          <View key={d.date} style={styles.tr} accessible testID={`row-${d.date}`}>
-            <View style={styles.dayCell}>
-              <T variant="body">{t.days[weekdayIndex(d.date)]}</T>
+          <Pressable
+            key={d.date}
+            accessibilityRole="button"
+            accessibilityLabel={
+              logged ? t.dayRowLabel(day, date, kcal, protein, over) : t.dayRowEmptyLabel(day, date)
+            }
+            accessibilityHint={t.dayRowHint}
+            onPress={() => openDay(d.date)}
+            style={({ pressed }) => [
+              styles.tr,
+              large && styles.trStacked,
+              pressed && styles.pressed,
+            ]}
+            testID={`row-${d.date}`}
+          >
+            <View style={large ? null : styles.dayCell}>
+              <T variant="body">{day}</T>
               <T variant="footnote" tone="muted">
-                {shortDate(d.date)}
+                {date}
               </T>
             </View>
-            {d.entryCount > 0 ? (
+            {!logged ? (
+              <T variant="footnote" tone="muted" style={large ? null : styles.notLogged}>
+                {t.notLogged}
+              </T>
+            ) : large ? (
+              <View testID="row-stacked">
+                <T variant="body" style={styles.tabular}>
+                  {t.kcalValue(kcal)}
+                </T>
+                {over ? (
+                  <T variant="footnote" tone="muted">
+                    {t.overTarget}
+                  </T>
+                ) : null}
+                <T variant="body" tone="muted" style={styles.tabular}>
+                  {t.proteinValue(protein)}
+                </T>
+              </View>
+            ) : (
               <>
                 <View style={styles.numCellBox}>
                   <T variant="body" style={styles.tabularRight}>
-                    {formatDa(d.totals.kcal, 0)}
+                    {kcal}
                   </T>
                   {over ? (
                     <T variant="footnote" tone="muted">
@@ -486,13 +549,88 @@ function WeekTable({ data }: { data: HistoryResponse }) {
                   ) : null}
                 </View>
                 <T variant="body" tone="muted" style={[styles.numCell, styles.tabular]}>
-                  {formatDa(d.totals.protein)}
+                  {protein}
                 </T>
               </>
-            ) : (
-              <T variant="footnote" tone="muted" style={styles.notLogged}>
+            )}
+          </Pressable>
+        );
+      })}
+    </ListGroup>
+  );
+}
+
+/** A month: one row per (part of a) week with its averages over logged days. */
+function MonthTable({ data, large }: { data: HistoryResponse; large: boolean }) {
+  return (
+    <ListGroup title={t.tableCaption}>
+      {large ? null : (
+        <View style={[styles.tr, styles.thead]}>
+          <T variant="footnote" tone="muted" style={styles.dayCell}>
+            {t.week}
+          </T>
+          <T variant="footnote" tone="muted" style={[styles.numCellBox, styles.right]}>
+            {t.averageKcal}
+          </T>
+          <T variant="footnote" tone="muted" style={[styles.numCell, styles.right]}>
+            {t.colProtein}
+          </T>
+        </View>
+      )}
+      {weeksOf(data.days).map((w) => {
+        const week = t.weekNumber(w.week);
+        const range = t.weekLabel(shortDate(w.from), shortDate(w.to));
+        const a = w.averages;
+        const kcal = a ? formatDa(a.kcal, 0) : '';
+        const protein = a ? formatDa(a.protein) : '';
+        return (
+          <View
+            key={w.monday}
+            style={[styles.tr, large && styles.trStacked]}
+            accessible
+            accessibilityLabel={
+              a
+                ? t.weekRowLabel(week, range, kcal, protein, t.averageBasis(a.loggedDays))
+                : t.weekRowEmptyLabel(week, range)
+            }
+            testID={`week-${w.monday}`}
+          >
+            <View style={large ? null : styles.dayCell}>
+              <T variant="body">{week}</T>
+              <T variant="footnote" tone="muted">
+                {range}
+              </T>
+            </View>
+            {!a ? (
+              <T variant="footnote" tone="muted" style={large ? null : styles.notLogged}>
                 {t.notLogged}
               </T>
+            ) : large ? (
+              <View>
+                <T variant="body" style={styles.tabular}>
+                  {t.kcalPerDayValue(kcal)}
+                </T>
+                <T variant="body" tone="muted" style={styles.tabular}>
+                  {t.proteinPerDayValue(protein)}
+                </T>
+                <T variant="footnote" tone="muted">
+                  {t.averageBasis(a.loggedDays)}
+                </T>
+              </View>
+            ) : (
+              <>
+                <View style={styles.numCellBox}>
+                  <T variant="body" style={styles.tabularRight}>
+                    {kcal}
+                  </T>
+                  <T variant="footnote" tone="muted">
+                    {t.averageBasis(a.loggedDays)}
+                  </T>
+                </View>
+                <T variant="body" tone="muted" style={[styles.numCell, styles.tabular]}>
+                  {protein}
+                </T>
+              </>
             )}
           </View>
         );
@@ -501,58 +639,10 @@ function WeekTable({ data }: { data: HistoryResponse }) {
   );
 }
 
-/** A month: one row per (part of a) week with its averages over logged days. */
-function MonthTable({ data }: { data: HistoryResponse }) {
-  return (
-    <ListGroup title={t.tableCaption}>
-      <View style={[styles.tr, styles.thead]}>
-        <T variant="footnote" tone="muted" style={styles.dayCell}>
-          {t.week}
-        </T>
-        <T variant="footnote" tone="muted" style={[styles.numCellBox, styles.right]}>
-          {t.averageKcal}
-        </T>
-        <T variant="footnote" tone="muted" style={[styles.numCell, styles.right]}>
-          {t.colProtein}
-        </T>
-      </View>
-      {weeksOf(data.days).map((w) => (
-        <View key={w.monday} style={styles.tr} accessible testID={`week-${w.monday}`}>
-          <View style={styles.dayCell}>
-            <T variant="body">{t.weekNumber(w.week)}</T>
-            <T variant="footnote" tone="muted">
-              {t.weekLabel(shortDate(w.from), shortDate(w.to))}
-            </T>
-          </View>
-          {w.averages ? (
-            <>
-              <View style={styles.numCellBox}>
-                <T variant="body" style={styles.tabularRight}>
-                  {formatDa(w.averages.kcal, 0)}
-                </T>
-                <T variant="footnote" tone="muted">
-                  {t.averageBasis(w.averages.loggedDays)}
-                </T>
-              </View>
-              <T variant="body" tone="muted" style={[styles.numCell, styles.tabular]}>
-                {formatDa(w.averages.protein)}
-              </T>
-            </>
-          ) : (
-            <T variant="footnote" tone="muted" style={styles.notLogged}>
-              {t.notLogged}
-            </T>
-          )}
-        </View>
-      ))}
-    </ListGroup>
-  );
-}
-
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   rangeRow: { gap: SPACE.m, paddingHorizontal: SPACE.l, marginTop: -SPACE.s },
-  bold: { fontWeight: '600' },
+  bold: font(600),
   tabular: { fontVariant: ['tabular-nums'] },
   tabularRight: { fontVariant: ['tabular-nums'], textAlign: 'right' },
   periods: { gap: SPACE.xxl },
@@ -581,6 +671,8 @@ const styles = StyleSheet.create({
     minHeight: 52,
   },
   thead: { minHeight: 36 },
+  trStacked: { flexDirection: 'column', alignItems: 'stretch', gap: SPACE.xs },
+  pressed: { opacity: 0.5 },
   right: { textAlign: 'right' },
   dayCell: { flex: 1.4 },
   numCell: { flex: 1, textAlign: 'right' },
