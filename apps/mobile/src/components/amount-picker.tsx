@@ -11,7 +11,8 @@ import {
   unitName,
 } from '@/lib/amount';
 import { formatDa } from '@/lib/format';
-import { ChipGroup, Stepper, T } from './ui';
+import { MenuPicker } from './menu-picker';
+import { Stepper, T } from './ui';
 
 type Props = {
   per100g: Per100g;
@@ -53,12 +54,11 @@ export function AmountPicker({ per100g, portionUnits, initial, onChange }: Props
         inputLabel={da.search.count}
         invalid={!amount}
       />
-      <ChipGroup
+      <MenuPicker
         options={options}
         value={state.unit}
         onChange={(u) => setState((s) => changeUnit(s, u, portionUnits))}
         label={da.search.unit}
-        showLabel={false}
       />
       <T
         variant="small"
@@ -69,7 +69,7 @@ export function AmountPicker({ per100g, portionUnits, initial, onChange }: Props
       >
         {amount
           ? `${state.unit !== 'g' ? `≈ ${formatDa(amount.grams)} g · ` : ''}${formatDa(preview.kcal, 0)} ${da.units.kcal} · ${formatDa(preview.protein)} g protein`
-          : `${da.search.count}?`}
+          : da.review.enterAmount}
       </T>
     </View>
   );

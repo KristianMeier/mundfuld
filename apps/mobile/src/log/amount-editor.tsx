@@ -1,7 +1,8 @@
 import { type Per100gCore, type PortionUnit, nutritionForGrams } from '@mundfuld/shared';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { ChipGroup, Stepper, T } from '@/components/ui';
+import { MenuPicker } from '@/components/menu-picker';
+import { Stepper, T } from '@/components/ui';
 import { da } from '@/i18n/da';
 import { formatDa } from '@/lib/format';
 import {
@@ -68,12 +69,11 @@ export function AmountEditor({ name, per100g, units, initial, onChange }: Props)
         invalid={!amount}
         testID="amount-count"
       />
-      <ChipGroup
+      <MenuPicker
         options={options}
         value={unit}
         onChange={changeUnit}
         label={da.aiLog.amount.unit}
-        showLabel={false}
       />
       <T
         variant="small"

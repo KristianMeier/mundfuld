@@ -254,3 +254,31 @@ jest.mock(
   '@expo/ui/swift-ui/modifiers',
   () => new Proxy({ __esModule: true }, { get: (t, k) => (k in t ? t[k] : () => null) }),
 );
+
+// Native menu pickers (meal, unit – src/components/menu-picker.tsx): one radio per option, so
+// tests choose by name and check `toBeSelected()` like with chips.
+jest.mock('@/components/menu-picker', () => {
+  const React = require('react');
+  const { Pressable, Text, View } = require('react-native');
+  return {
+    MenuPicker: ({ options, value, onChange, label, disabled, testID }) =>
+      React.createElement(
+        View,
+        { accessibilityRole: 'radiogroup', accessibilityLabel: label, testID },
+        options.map((o) =>
+          React.createElement(
+            Pressable,
+            {
+              key: o.value,
+              accessibilityRole: 'radio',
+              accessibilityLabel: o.a11y ?? o.label,
+              accessibilityState: { selected: o.value === value, checked: o.value === value, disabled: !!disabled },
+              disabled,
+              onPress: () => onChange(o.value),
+            },
+            React.createElement(Text, null, o.label),
+          ),
+        ),
+      ),
+  };
+});
