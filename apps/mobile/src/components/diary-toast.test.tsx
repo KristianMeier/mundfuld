@@ -1,4 +1,5 @@
 import { act, renderHook } from '@testing-library/react-native';
+import { AccessibilityInfo } from 'react-native';
 import { createAuthService, type BetterAuthLike } from '@/lib/auth';
 import { NOTICE_MS, useTransientNotice } from './diary-toast';
 
@@ -16,6 +17,23 @@ describe('useTransientNotice', () => {
     expect(result.current.notice?.message).toBe('Gendannet ✓');
     await act(async () => jest.advanceTimersByTime(200));
     expect(result.current.notice).toBeNull();
+  });
+
+  it('keeps a notice with an action while VoiceOver is on; plain notices still hide', async () => {
+    const sr = jest.spyOn(AccessibilityInfo, 'isScreenReaderEnabled').mockResolvedValue(true);
+    const { result } = await renderHook(() => useTransientNotice());
+    await act(async () =>
+      result.current.show({
+        message: 'Rugbrød er slettet',
+        action: { label: 'Fortryd', onPress: () => undefined },
+      }),
+    );
+    await act(async () => jest.advanceTimersByTime(NOTICE_MS * 4));
+    expect(result.current.notice?.message).toBe('Rugbrød er slettet');
+    await act(async () => result.current.show('Gendannet'));
+    await act(async () => jest.advanceTimersByTime(NOTICE_MS + 10));
+    expect(result.current.notice).toBeNull();
+    sr.mockRestore();
   });
 });
 

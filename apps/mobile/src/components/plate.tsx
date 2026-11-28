@@ -1,19 +1,12 @@
 import { type DiaryDay, kcalBudget } from '@mundfuld/shared';
 import { useEffect, useRef, useState } from 'react';
-import {
-  AccessibilityInfo,
-  Animated,
-  Easing,
-  Pressable,
-  StyleSheet,
-  View,
-  useWindowDimensions,
-} from 'react-native';
+import { AccessibilityInfo, Animated, Easing, Pressable, StyleSheet, View } from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
 import { da } from '@/i18n/da';
 import { formatDa } from '@/lib/format';
 import { plateSummary } from '@/lib/plate-summary';
 import { fraction, macroBars, ringArc } from '@/lib/progress';
+import { useLargeText } from '@/lib/use-large-text';
 import { PLATE_MACROS, RADIUS, SPACE } from '@/theme/tokens';
 import { ROUNDED } from '@/theme/type';
 import { useTheme } from '@/theme/use-theme';
@@ -23,8 +16,6 @@ const RING = 136;
 const STROKE = 12;
 /** Ring numbers stop growing here; the rest of the plate scales with Dynamic Type. */
 const RING_MAX_SCALE = 1.4;
-/** From this text size (accessibility sizes) the ring sits above the numbers. */
-const STACK_FROM_SCALE = 1.6;
 
 const AnimatedCircle = Animated.createAnimatedComponent(Circle);
 
@@ -55,8 +46,8 @@ export function Plate({
   burned?: number;
 }) {
   const { colors } = useTheme();
-  const { fontScale } = useWindowDimensions();
-  const stacked = fontScale >= STACK_FROM_SCALE;
+  // Accessibility text sizes (useLargeText): the ring sits above the numbers.
+  const stacked = useLargeText();
   const goal = day.targets.kcal;
   const target = kcalBudget(goal, burned);
   const eaten = day.totals.kcal;

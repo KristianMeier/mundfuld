@@ -17,11 +17,29 @@ export type Notice = {
 
 /**
  * A notice that hides itself after NOTICE_MS (or when replaced). VoiceOver reads it once.
- * `setTimer` is injectable for tests.
+ * With VoiceOver on, a notice with an action ("Fortryd") does not hide by itself – there is no
+ * way to reach the button in 5 seconds (WCAG 2.2.1); it stays until replaced or used.
  */
 export function useTransientNotice(ms = NOTICE_MS) {
   const [notice, setNotice] = useState<Notice | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const screenReader = useRef(false);
+
+  useEffect(() => {
+    let alive = true;
+    void AccessibilityInfo.isScreenReaderEnabled()
+      .then((on) => {
+        if (alive) screenReader.current = on;
+      })
+      .catch(() => undefined);
+    const sub = AccessibilityInfo.addEventListener('screenReaderChanged', (on: boolean) => {
+      screenReader.current = on;
+    });
+    return () => {
+      alive = false;
+      sub?.remove();
+    };
+  }, []);
 
   const hide = useCallback(() => {
     if (timer.current) clearTimeout(timer.current);
@@ -35,6 +53,8 @@ export function useTransientNotice(ms = NOTICE_MS) {
       if (timer.current) clearTimeout(timer.current);
       setNotice(next);
       AccessibilityInfo.announceForAccessibility(next.message);
+      timer.current = null;
+      if (next.action && screenReader.current) return;
       timer.current = setTimeout(() => {
         timer.current = null;
         setNotice(null);
