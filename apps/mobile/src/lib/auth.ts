@@ -9,6 +9,8 @@ export type SessionUser = {
   email: string;
   /** A Google/Apple user who has not accepted the consent screen yet (SPEC.md section 11). */
   needsConsent: boolean;
+  /** A demo user (F12): "Log ud" deletes the demo, so the app asks first. */
+  isDemo?: boolean;
 };
 
 export type SignUpInput = {
@@ -51,6 +53,7 @@ type UserPayload = {
     email: string;
     healthDataConsentAt?: string | Date | null;
     adultConfirmedAt?: string | Date | null;
+    isDemo?: boolean | null;
   } | null;
 } | null;
 
@@ -78,7 +81,10 @@ export type BetterAuthLike = {
 
 function toUser(payload: UserPayload): SessionUser | null {
   const u = payload?.user;
-  return u ? { id: u.id, name: u.name, email: u.email, needsConsent: needsConsent(u) } : null;
+  if (!u) return null;
+  const user: SessionUser = { id: u.id, name: u.name, email: u.email, needsConsent: needsConsent(u) };
+  if (u.isDemo) user.isDemo = true;
+  return user;
 }
 
 /** Danish message for a failed demo start: the API's own text (rate limit, DEMO_BUSY) when it has one. */

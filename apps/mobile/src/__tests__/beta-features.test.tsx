@@ -3,6 +3,7 @@ import { ActionSheetIOS, Alert, Share } from 'react-native';
 import DiaryScreen from '@/app/(tabs)/(diary)/index';
 import HistoryScreen from '@/app/(tabs)/history/index';
 import HouseholdScreen from '@/app/(tabs)/settings/household';
+import ExtraFeaturesScreen from '@/app/(tabs)/settings/features';
 import SettingsScreen from '@/app/(tabs)/settings/index';
 import HouseholdInvitationScreen from '@/app/husstand';
 import RecipeScreen from '@/app/recipe';
@@ -262,12 +263,16 @@ describe('beta household settings', () => {
   };
 
   it('shows the new switches and Husstand only with the switch on', async () => {
-    await render({ 'GET /api/profile': profile(['household']) }, { index: SettingsScreen });
+    await render(
+      { 'GET /api/profile': profile(['household']) },
+      { index: SettingsScreen, 'settings/features': ExtraFeaturesScreen },
+    );
+    expect(await screen.findByTestId('household-row')).toBeTruthy();
+    await fireEvent.press(await screen.findByRole('button', { name: da.settings.betaRowLabel(1) }));
     for (const f of ['whatsMissing', 'recipes', 'dietGuidelines', 'household'] as const) {
       expect(await screen.findByTestId(`beta-${f}`)).toBeTruthy();
     }
-    expect(screen.getByTestId('beta-household')).toHaveProp('value', true);
-    expect(screen.getByTestId('household-row')).toBeTruthy();
+    await waitFor(() => expect(screen.getByTestId('beta-household')).toHaveProp('value', true));
   });
 
   it('makes an invitation link and sends it with the share sheet', async () => {
