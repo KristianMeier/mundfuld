@@ -8,6 +8,7 @@ import {
   useState,
 } from 'react';
 import { type ApiClient, createApiClient } from './api';
+import { historyCache } from './history-cache';
 import { offlineQueue } from './offline-queue';
 import { placeStore } from './place-store';
 import type { SocialProvider } from '@mundfuld/shared';
@@ -76,6 +77,8 @@ export function SessionProvider({ auth, baseUrl, fetch: fetchImpl, widget, child
       .clear()
       .catch(() => undefined);
     placeStore.clear();
+    // Historik's remembered weeks/months (daily totals) are per user too.
+    historyCache.clear();
     widget?.clear();
     await auth.signOut();
     setCookie('');
