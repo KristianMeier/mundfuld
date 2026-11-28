@@ -1,8 +1,8 @@
 # DESIGN.md – Mundfuld
 
-The visual system for the web app (`apps/web`) and the mobile app (`apps/mobile`). Both use the
-same tokens, type and components; change them together (`apps/web/src/styles.css` ↔
-`apps/mobile/src/theme/tokens.ts`).
+The visual system for the web app (`apps/web`). The iOS app (`apps/mobile`) follows
+**`DESIGN-APP.md`** (system components, SF Symbols, Dynamic Type) and shares only the brand: the
+accent, the plate and the macro colours below (`apps/mobile/src/theme/tokens.ts`).
 
 ## Idea
 
@@ -50,8 +50,8 @@ text says "over målet" in plate-muted.
 ## Type
 
 **Figtree** (variable, OFL) for everything — friendly geometric sans with real Danish glyphs.
-Web: self-hosted via `@fontsource-variable/figtree` (no Google request, GDPR). Mobile:
-`@expo-google-fonts/figtree` (bundled TTFs). Numbers always `tabular-nums`.
+Web: self-hosted via `@fontsource-variable/figtree` (no Google request, GDPR). The iOS app uses
+the system font (DESIGN-APP.md). Numbers always `tabular-nums`.
 
 | Role | Size / line | Weight | Tracking |
 |---|---|---|---|
@@ -74,12 +74,12 @@ Sentence case everywhere. No all-caps labels, no eyebrows, no "→" on buttons.
 ## Icons
 
 Lucide (ISC), the subset in `packages/shared/src/icons.ts`, 24 px grid, stroke 2 (1.75 at ≥ 24 px).
-Web renders them inline (`<app-icon>`), mobile with `react-native-svg` (`<Icon>`). Every action
+Web renders them inline (`<app-icon>`); the iOS app uses SF Symbols instead. Every action
 button has an icon; icon-only buttons have an accessible label. Icons are `aria-hidden`.
 
 ## Components
 
-- **Tab bar** (mobile app; web < 768 px): Dagbog · Log mad · Historik · Indstillinger. "Log mad" is
+- **Tab bar** (web < 768 px): Dagbog · Log mad · Historik · Indstillinger. "Log mad" is
   the accent pill in the middle. Desktop web: top bar with logo, the same destinations, and a
   "Log mad" button.
 - **Screen header:** large left-aligned title; sub-pages get a round back button (chevron) left of
@@ -104,6 +104,6 @@ value once on load, sheets sliding up. Respect reduced motion.
 
 ## Layout
 
-- Mobile/app: single column, max 560 px.
+- Phone-width web: single column, max 560 px.
 - Desktop web (≥ 1024 px): top bar; diary in two columns — plate + quick actions sticky on the
   left (360 px), meals on the right; other pages a centred 720 px column.

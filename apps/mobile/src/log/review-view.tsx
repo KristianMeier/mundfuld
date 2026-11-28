@@ -330,9 +330,9 @@ function ReviewLine({
             {sourceLabel(c)}
           </T>
           {row.needsReview ? (
-            <View style={[styles.badge, { backgroundColor: colors.accentSoft }]}>
-              <Icon name="info" size={14} color={colors.accent} />
-              <T variant="caption" tone="accent">
+            <View style={styles.badge}>
+              <Icon name="question" size={15} color={colors.warning} />
+              <T variant="footnote" tone="muted">
                 {da.review.needsReview}
               </T>
             </View>

@@ -6,6 +6,7 @@ import { da } from '@/i18n/da';
 import { ApiError } from '@/lib/api';
 import { SPACE } from '@/theme/tokens';
 import { useTheme } from '@/theme/use-theme';
+import { haptic } from '@/lib/haptics';
 import { clock } from './use-voice-recorder';
 
 /** Small building blocks shared by the "Tal", "Foto" and "Foto + tale" panels. */
@@ -71,7 +72,10 @@ export function RecordButton({
       accessibilityLabel={label}
       accessibilityState={{ disabled: !!disabled }}
       disabled={disabled}
-      onPress={onPress}
+      onPress={() => {
+        haptic.light();
+        onPress();
+      }}
       testID={testID}
       style={({ pressed }) => [styles.record, pressed && styles.pressed]}
     >

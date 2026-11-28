@@ -309,6 +309,7 @@ export function SearchScreen({ mode }: { mode: SearchMode }) {
           onChangeText={(e) => onQuery(e.nativeEvent.text)}
           autoCapitalize="none"
           hideWhenScrolling={false}
+          autoFocus={mode !== 'tab'}
           tintColor={colors.accent}
         />
       ) : null}
