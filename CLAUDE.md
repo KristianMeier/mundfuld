@@ -173,6 +173,13 @@ Angular 22 (apps/web) · Express 5 + TypeScript (apps/api) · Neon Postgres (Fra
 - Cron `transcript-cleanup` sletter også udløbne links/forslag og husstande med < 2 medlemmer.
 - Web: `features/household/` (Indstillinger-sektion, `/husstand`, "Del"-dialog og forslag i dagbogen). App: Indstillinger → Husstand (`settings/household.tsx`, share sheet), forslag + "Del" i dagbogen, invitation via `mundfuld://husstand?t=<token>` eller indsat link (`src/app/husstand.tsx`). Det sendte link er stadig web-linket; universal links kræver Associated Domains + AASA på web (ikke lavet).
 
+## App Store-krav (R1, 28. nov.)
+- Beslutninger og kilder: `docs/decisions/r1-compliance.md`; tjekliste, App Privacy-svar, aldersgrænse, review-noter: `docs/app-store.md`.
+- Privacy manifest i `app.json` → `ios.privacyManifests` (UserDefaults CA92.1/1C8F.1, FileTimestamp C617.1/3B52.1, SystemBootTime 35F9.1, DiskSpace E174.1/85F4.1; aldrig 0A2A.1 – kun til SDK'er). Ny indsamlet datatype eller nyt required-reason-API → ret både `app.json` og App Privacy-listen.
+- Purpose strings siger, at billede/lyd sendes til analyse og ikke gemmes af Mundfuld. Privatlivsteksten (`da.privacy`) skal nævne alt, appen gemmer på enheden (offline-kø, widget).
+- Demo: klienterne viser `da.auth.demoConsent` (også ved demo/demo på web) og sender `consent: true` til `/api/demo/start` (valgfrit på serveren pga. gamle app-builds). demo/demo er ikke App Review-login – review bruger to rigtige konti.
+- Beta-featuren `garmin` hedder "Træning fra .FIT-fil" i UI (varemærke, 5.2); nøglen er uændret.
+
 ## Database og data
 - Én Neon-database (`mundfuld-db`, Frankfurt) deles af lokal udvikling og produktion.
 - FCDB-felter = deklarationskolonnerne (kcal 359, protein 317, kulhydrat 318, fedt 141, fibre 168, sukker 245, salt 327); resten i `foods.extra`. Godkendt af Kristian.
