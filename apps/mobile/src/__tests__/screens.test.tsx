@@ -1,6 +1,7 @@
 import type { ParseResult } from '@mundfuld/shared';
 import { Slot } from 'expo-router';
-import { fireEvent, renderRouter, screen, waitFor } from 'expo-router/testing-library';
+import { act, fireEvent, renderRouter, screen, waitFor } from 'expo-router/testing-library';
+import { Alert as RNAlert } from 'react-native';
 import LogScreen from '@/app/log';
 import LoginScreen from '@/app/login';
 import SignupScreen from '@/app/signup';
@@ -39,7 +40,39 @@ function layout(auth: AuthService, fetchImpl?: typeof fetch) {
   };
 }
 
+const mockOpenBrowser = jest.fn(async (_url: string) => ({ type: 'opened' }));
+jest.mock('expo-web-browser', () => ({ openBrowserAsync: (url: string) => mockOpenBrowser(url) }));
+
+type AlertButton = { text: string; style?: string; onPress?: () => void };
+/** Spies on the native alert and answers it with the button labelled `answer` (if any). */
+function answerAlerts(answer?: string) {
+  return jest.spyOn(RNAlert, 'alert').mockImplementation((_title, _text, buttons) => {
+    if (answer) (buttons as AlertButton[] | undefined)?.find((b) => b.text === answer)?.onPress?.();
+  });
+}
+
+afterEach(() => {
+  jest.restoreAllMocks();
+  mockOpenBrowser.mockClear();
+});
+
 describe('sign-up screen', () => {
+  it('shows each problem on its own field, not a generic message', async () => {
+    const auth = fakeAuth(false);
+    await renderRouter(
+      { _layout: layout(auth), signup: SignupScreen, login: () => null },
+      { initialUrl: '/signup' },
+    );
+    await fireEvent.changeText(screen.getByLabelText(da.auth.email), 'ikke-en-mail');
+    await fireEvent.changeText(screen.getByLabelText(da.auth.password), 'kort');
+    await fireEvent.press(screen.getByRole('button', { name: da.auth.signupButton }));
+    expect(await screen.findByText(da.auth.errors.nameRequired)).toBeTruthy();
+    expect(screen.getByText(da.auth.errors.email)).toBeTruthy();
+    expect(screen.getByText(da.auth.errors.passwordShort)).toBeTruthy();
+    expect(screen.queryByText(da.auth.errors.required)).toBeNull();
+    expect(auth.signUp).not.toHaveBeenCalled();
+  });
+
   it('requires consent and 18+ before it calls the server, then sends both', async () => {
     const auth = fakeAuth(false);
     await renderRouter(
@@ -73,12 +106,68 @@ describe('sign-up screen', () => {
 });
 
 describe('login screen', () => {
-  it('demo / demo starts a fresh demo instead of signing in', async () => {
-    const auth = fakeAuth(false);
+  async function openLogin(auth = fakeAuth(false)) {
     await renderRouter(
-      { _layout: layout(auth), login: LoginScreen, index: () => null },
+      { _layout: layout(auth), login: LoginScreen, signup: () => null, index: () => null },
       { initialUrl: '/login' },
     );
+    return auth;
+  }
+
+  it('opens with three choices; "Log ind" reveals the e-mail form', async () => {
+    await openLogin();
+    expect(screen.getByRole('button', { name: da.auth.signupButton })).toBeTruthy();
+    expect(screen.getByRole('button', { name: da.auth.demoButton })).toBeTruthy();
+    expect(screen.queryByLabelText(da.auth.email)).toBeNull();
+    await fireEvent.press(screen.getByRole('button', { name: da.auth.loginWithEmailLabel }));
+    expect(screen.getByLabelText(da.auth.email)).toBeTruthy();
+    expect(screen.getByLabelText(da.auth.password)).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: da.auth.backToChoices }));
+    expect(screen.queryByLabelText(da.auth.email)).toBeNull();
+  });
+
+  it('"Opret konto" goes to sign-up', async () => {
+    await openLogin();
+    await fireEvent.press(screen.getByRole('button', { name: da.auth.signupButton }));
+    await waitFor(() => expect(screen).toHavePathname('/signup'));
+  });
+
+  it('asks with the demo consent text before a demo starts', async () => {
+    const alert = answerAlerts(da.common.cancel);
+    const auth = await openLogin();
+    await fireEvent.press(screen.getByRole('button', { name: da.auth.demoButton }));
+    expect(alert).toHaveBeenCalledWith(
+      da.auth.demoAlertTitle,
+      da.auth.demoConsent,
+      expect.any(Array),
+    );
+    const labels = (alert.mock.calls[0]?.[2] as AlertButton[]).map((b) => b.text);
+    expect(labels).toEqual([da.common.cancel, da.auth.privacyLink, da.auth.demoStart]);
+    expect(auth.startDemo).not.toHaveBeenCalled();
+
+    // "Læs privatlivspolitikken" opens the policy and does not start the demo.
+    alert.mockImplementation((_t, _x, buttons) => {
+      (buttons as AlertButton[]).find((b) => b.text === da.auth.privacyLink)?.onPress?.();
+    });
+    await fireEvent.press(screen.getByRole('button', { name: da.auth.demoButton }));
+    expect(mockOpenBrowser).toHaveBeenCalledWith(da.settings.privacyUrl);
+    expect(auth.startDemo).not.toHaveBeenCalled();
+
+    alert.mockImplementation((_t, _x, buttons) => {
+      (buttons as AlertButton[]).find((b) => b.text === da.auth.demoStart)?.onPress?.();
+    });
+    await act(async () => {
+      await fireEvent.press(screen.getByRole('button', { name: da.auth.demoButton }));
+    });
+    await waitFor(() =>
+      expect(auth.startDemo).toHaveBeenCalledWith(expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/)),
+    );
+  });
+
+  it('demo / demo starts a fresh demo instead of signing in – after the same question', async () => {
+    const alert = answerAlerts(da.auth.demoStart);
+    const auth = await openLogin();
+    await fireEvent.press(screen.getByRole('button', { name: da.auth.loginWithEmailLabel }));
     await fireEvent.changeText(screen.getByLabelText(da.auth.email), 'demo');
     await fireEvent.changeText(screen.getByLabelText(da.auth.password), 'demo');
     await fireEvent.press(screen.getByRole('button', { name: da.auth.loginButton }));
@@ -86,6 +175,7 @@ describe('login screen', () => {
       expect(auth.startDemo).toHaveBeenCalledWith(expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/)),
     );
     expect(auth.signIn).not.toHaveBeenCalled();
+    expect(alert).toHaveBeenCalledTimes(1);
   });
 });
 

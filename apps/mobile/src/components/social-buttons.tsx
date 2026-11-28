@@ -16,6 +16,8 @@ import { Alert, T, pressedStyle } from './ui';
 type Props = {
   /** On sign-up: say that the consent comes on the next screen. */
   consentNote?: boolean;
+  /** The "eller" line under the buttons (the login choices screen has none). */
+  showOr?: boolean;
   /** Tests pass fakes; the app uses env (EXPO_PUBLIC_…) and the native sheets. */
   config?: SocialConfig;
   native?: NativeSocial;
@@ -28,6 +30,7 @@ type Props = {
  */
 export function SocialButtons({
   consentNote = false,
+  showOr = true,
   config = SOCIAL_CONFIG,
   native = nativeSocial,
   platform = Platform.OS,
@@ -80,7 +83,7 @@ export function SocialButtons({
               ? AppleAuthentication.AppleAuthenticationButtonStyle.WHITE
               : AppleAuthentication.AppleAuthenticationButtonStyle.BLACK
           }
-          cornerRadius={RADIUS.control}
+          cornerRadius={BUTTON_HEIGHT / 2}
           style={styles.apple}
           onPress={() => void (busy ? undefined : start('apple'))}
         />
@@ -109,9 +112,11 @@ export function SocialButtons({
           {da.auth.socialConsentNote}
         </T>
       ) : null}
-      <T tone="muted" style={styles.or} accessible={false}>
-        {da.auth.or}
-      </T>
+      {showOr ? (
+        <T tone="muted" style={styles.or} accessible={false}>
+          {da.auth.or}
+        </T>
+      ) : null}
     </View>
   );
 }
@@ -140,13 +145,16 @@ function GoogleG() {
   );
 }
 
+/** Same height as our capsule buttons (ui.tsx Button); the social buttons are capsules too. */
+const BUTTON_HEIGHT = 50;
+
 const styles = StyleSheet.create({
   wrap: { gap: SPACE.m },
-  // Apple's button needs an explicit size; same height as our buttons.
-  apple: { width: '100%', height: 52 },
+  // Apple's button needs an explicit size.
+  apple: { width: '100%', height: BUTTON_HEIGHT },
   google: {
-    minHeight: 52,
-    borderRadius: RADIUS.control,
+    minHeight: BUTTON_HEIGHT,
+    borderRadius: RADIUS.pill,
     borderWidth: StyleSheet.hairlineWidth * 2,
     flexDirection: 'row',
     alignItems: 'center',

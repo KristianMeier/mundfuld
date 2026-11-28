@@ -1,10 +1,10 @@
 import type { BetaFeature, FoodCandidate, ParseResult } from '@mundfuld/shared';
 import { Slot } from 'expo-router';
 import { act, fireEvent, renderRouter, screen, waitFor } from 'expo-router/testing-library';
-import { ActionSheetIOS } from 'react-native';
+import { ActionSheetIOS, Alert as RNAlert } from 'react-native';
 import LogScreen from '@/app/log';
 import LoginScreen from '@/app/login';
-import SettingsScreen from '@/app/(tabs)/settings/index';
+import ExtraFeaturesScreen from '@/app/(tabs)/settings/features';
 import { OfflineQueueSection } from '@/components/offline-queue-list';
 import { da } from '@/i18n/da';
 import type { AuthService } from '@/lib/auth';
@@ -444,25 +444,33 @@ describe('beta "offline"', () => {
 });
 
 describe('login', () => {
-  it('"Prøv uden at oprette konto" starts the demo', async () => {
+  it('"Prøv uden at oprette konto" starts the demo after the consent alert', async () => {
+    const alert = jest.spyOn(RNAlert, 'alert').mockImplementation((_t, _x, buttons) => {
+      buttons?.find((b) => b.text === da.auth.demoStart)?.onPress?.();
+    });
     const a = auth(false);
     await renderRouter(
       { _layout: layout(server([]).fetchImpl, a), login: LoginScreen, index: () => null },
       { initialUrl: '/login' },
     );
-    expect(screen.getByText(da.auth.demoConsent)).toBeTruthy();
     await fireEvent.press(screen.getByRole('button', { name: da.auth.demoButton }));
+    expect(alert).toHaveBeenCalledWith(
+      da.auth.demoAlertTitle,
+      da.auth.demoConsent,
+      expect.any(Array),
+    );
     await waitFor(() =>
       expect(a.startDemo).toHaveBeenCalledWith(expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/)),
     );
+    alert.mockRestore();
   });
 });
 
-describe('settings', () => {
-  it('has the logging beta switches with their state', async () => {
+describe('settings → Ekstra funktioner', () => {
+  it('has the logging switches under Ekstra funktioner with their state', async () => {
     const s = server(['sources']);
     await renderRouter(
-      { _layout: layout(s.fetchImpl), index: SettingsScreen },
+      { _layout: layout(s.fetchImpl), index: ExtraFeaturesScreen },
       { initialUrl: '/' },
     );
     const sw = await screen.findByLabelText(da.beta.features.sources.title);
