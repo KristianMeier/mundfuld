@@ -226,12 +226,44 @@ function formFields(form: FormData): Record<string, unknown> {
 }
 
 const auth: AuthService = {
-  getSession: async () => ({ id: 'u1', name: 'Sofie', email: 'sofie@example.com' }),
-  signIn: async () => ({ id: 'u1', name: 'Sofie', email: 'sofie@example.com' }),
-  signUp: async () => ({ id: 'u1', name: 'Sofie', email: 'sofie@example.com' }),
-  startDemo: async () => ({ id: 'u1', name: 'Sofie', email: 'sofie@example.com' }),
+  getSession: async () => ({
+    id: 'u1',
+    name: 'Sofie',
+    email: 'sofie@example.com',
+    needsConsent: false,
+  }),
+  signIn: async () => ({
+    id: 'u1',
+    name: 'Sofie',
+    email: 'sofie@example.com',
+    needsConsent: false,
+  }),
+  signUp: async () => ({
+    id: 'u1',
+    name: 'Sofie',
+    email: 'sofie@example.com',
+    needsConsent: false,
+  }),
+  startDemo: async () => ({
+    id: 'u1',
+    name: 'Sofie',
+    email: 'sofie@example.com',
+    needsConsent: false,
+  }),
   signOut: async () => undefined,
   getCookie: async () => 'better-auth.session_token=abc',
+  signInSocial: async () => ({
+    id: 'u1',
+    name: 'Sofie',
+    email: 'sofie@example.com',
+    needsConsent: false,
+  }),
+  acceptConsent: async () => ({
+    id: 'u1',
+    name: 'Sofie',
+    email: 'sofie@example.com',
+    needsConsent: false,
+  }),
 };
 
 async function open(fetchImpl: typeof fetch) {

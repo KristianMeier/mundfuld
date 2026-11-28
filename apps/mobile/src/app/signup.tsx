@@ -2,6 +2,7 @@ import { router } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
+import { SocialButtons } from '@/components/social-buttons';
 import { Alert, BrandMark, Button, Card, CheckRow, Screen, T, TextField } from '@/components/ui';
 import { da } from '@/i18n/da';
 import { MIN_PASSWORD_LENGTH, looksLikeEmail } from '@/lib/auth-errors';
@@ -59,6 +60,7 @@ export default function SignupScreen() {
           {da.tagline}
         </T>
       </View>
+      <SocialButtons consentNote />
       <Card gap={SPACE.l}>
         <TextField
           label={da.auth.name}

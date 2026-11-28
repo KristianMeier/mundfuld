@@ -8,13 +8,19 @@ import {
   useState,
 } from 'react';
 import { type ApiClient, createApiClient } from './api';
+import type { SocialProvider } from '@mundfuld/shared';
 import type { AuthService, SessionUser, SignUpInput } from './auth';
+import type { SocialCredential } from './social';
 
 type SessionState = {
   /** undefined while the stored session is being checked on start-up. */
   user: SessionUser | null | undefined;
   signIn(email: string, password: string): Promise<void>;
   signUp(input: SignUpInput): Promise<void>;
+  /** "Fortsæt med Google/Apple" with the ID token from the native sheet. */
+  signInSocial(provider: SocialProvider, credential: SocialCredential): Promise<void>;
+  /** The consent screen for Google/Apple users (POST /api/me/consent). */
+  acceptConsent(): Promise<void>;
   signOut(): Promise<void>;
   /** F12: demo / demo on the login screen – a fresh demo user. */
   startDemo(localDate: string): Promise<void>;
@@ -90,6 +96,14 @@ export function SessionProvider({ auth, baseUrl, fetch: fetchImpl, children }: P
         const u = await auth.signUp(input);
         await refreshCookie();
         setUser(u);
+      },
+      async signInSocial(provider, credential) {
+        const u = await auth.signInSocial(provider, credential);
+        await refreshCookie();
+        setUser(u);
+      },
+      async acceptConsent() {
+        setUser(await auth.acceptConsent());
       },
     }),
     [user, api, signOut, auth, refreshCookie],

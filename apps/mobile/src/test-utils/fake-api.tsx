@@ -41,7 +41,7 @@ export function fakeFetch(routes: Routes) {
   return { fetchImpl, calls };
 }
 
-const user = { id: 'u1', name: 'Sofie', email: 'sofie@example.com' };
+const user = { id: 'u1', name: 'Sofie', email: 'sofie@example.com', needsConsent: false };
 
 export function signedInAuth(): AuthService {
   return {
@@ -51,6 +51,8 @@ export function signedInAuth(): AuthService {
     startDemo: jest.fn(async () => user),
     signOut: jest.fn(async () => undefined),
     getCookie: jest.fn(async () => 'better-auth.session_token=abc'),
+    signInSocial: jest.fn(async () => user),
+    acceptConsent: jest.fn(async () => user),
   };
 }
 

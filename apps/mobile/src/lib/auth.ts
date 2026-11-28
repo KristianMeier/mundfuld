@@ -1,7 +1,15 @@
+import { type SocialProvider, needsConsent } from '@mundfuld/shared';
 import { da } from '@/i18n/da';
-import { type AuthErrorLike, authErrorMessage } from './auth-errors';
+import { type AuthErrorLike, authErrorMessage, socialErrorMessage } from './auth-errors';
+import type { SocialCredential } from './social';
 
-export type SessionUser = { id: string; name: string; email: string };
+export type SessionUser = {
+  id: string;
+  name: string;
+  email: string;
+  /** A Google/Apple user who has not accepted the consent screen yet (SPEC.md section 11). */
+  needsConsent: boolean;
+};
 
 export type SignUpInput = {
   name: string;
@@ -16,6 +24,10 @@ export type AuthService = {
   getSession(): Promise<SessionUser | null>;
   signIn(email: string, password: string): Promise<SessionUser>;
   signUp(input: SignUpInput): Promise<SessionUser>;
+  /** "Fortsæt med Google/Apple": the ID token from the native sheet signs in directly. */
+  signInSocial(provider: SocialProvider, credential: SocialCredential): Promise<SessionUser>;
+  /** POST /api/me/consent for a Google/Apple user, then the fresh session. */
+  acceptConsent(): Promise<SessionUser>;
   signOut(): Promise<void>;
   /** F12: a fresh demo user with 14 days of data (login with demo / demo). */
   startDemo(localDate: string): Promise<SessionUser>;
@@ -32,13 +44,25 @@ export class AuthError extends Error {
 }
 
 type BetterAuthResult<T> = { data: T | null; error: AuthErrorLike | null };
-type UserPayload = { user?: { id: string; name: string; email: string } | null } | null;
+type UserPayload = {
+  user?: {
+    id: string;
+    name: string;
+    email: string;
+    healthDataConsentAt?: string | Date | null;
+    adultConfirmedAt?: string | Date | null;
+  } | null;
+} | null;
 
 /** The subset of the Better Auth client we use (keeps the adapter testable). */
 export type BetterAuthLike = {
   getSession(): Promise<BetterAuthResult<UserPayload>>;
   signIn: {
     email(body: { email: string; password: string }): Promise<BetterAuthResult<UserPayload>>;
+    social(body: {
+      provider: SocialProvider;
+      idToken: { token: string; user?: SocialCredential['user'] };
+    }): Promise<BetterAuthResult<unknown>>;
   };
   signUp: {
     email(body: SignUpInput): Promise<BetterAuthResult<UserPayload>>;
@@ -54,7 +78,7 @@ export type BetterAuthLike = {
 
 function toUser(payload: UserPayload): SessionUser | null {
   const u = payload?.user;
-  return u ? { id: u.id, name: u.name, email: u.email } : null;
+  return u ? { id: u.id, name: u.name, email: u.email, needsConsent: needsConsent(u) } : null;
 }
 
 /** Danish message for a failed demo start: the API's own text (rate limit, DEMO_BUSY) when it has one. */
@@ -81,29 +105,61 @@ export function createAuthService(client: BetterAuthLike, baseUrl = ''): AuthSer
     return user;
   }
 
+  async function getSession(): Promise<SessionUser | null> {
+    try {
+      const { data } = await client.getSession();
+      return toUser(data);
+    } catch {
+      return null;
+    }
+  }
+
+  async function post(path: string, body: unknown) {
+    try {
+      return await client.$fetch(`${baseUrl}${path}`, { method: 'POST', body });
+    } catch {
+      throw new AuthError(da.common.networkError);
+    }
+  }
+
   return {
-    async getSession() {
-      try {
-        const { data } = await client.getSession();
-        return toUser(data);
-      } catch {
-        return null;
-      }
-    },
+    getSession,
     signIn: (email, password) => run(() => client.signIn.email({ email, password })),
     signUp: (input) => run(() => client.signUp.email(input)),
-    async startDemo(localDate) {
-      let result: Awaited<ReturnType<BetterAuthLike['$fetch']>>;
+    async signInSocial(provider, credential) {
+      let result: BetterAuthResult<unknown>;
       try {
-        result = await client.$fetch(`${baseUrl}/api/demo/start`, {
-          method: 'POST',
-          body: { localDate },
+        result = await client.signIn.social({
+          provider,
+          idToken: {
+            token: credential.token,
+            ...(credential.user ? { user: credential.user } : {}),
+          },
         });
       } catch {
         throw new AuthError(da.common.networkError);
       }
+      if (result.error) throw new AuthError(socialErrorMessage(result.error));
+      // The session (with the consent fields) rather than the sign-in response.
+      const user = await getSession();
+      if (!user) throw new AuthError(da.auth.errors.socialFailed);
+      return user;
+    },
+    async acceptConsent() {
+      const result = await post('/api/me/consent', { healthDataConsent: true, isAdult: true });
+      if (result.error) {
+        throw new AuthError(
+          result.error.status === 0 ? da.common.networkError : da.common.genericError,
+        );
+      }
+      const user = await getSession();
+      if (!user) throw new AuthError(da.common.genericError);
+      return user;
+    },
+    async startDemo(localDate) {
+      const result = await post('/api/demo/start', { localDate });
       if (result.error) throw new AuthError(demoErrorMessage(result.error));
-      const user = await this.getSession();
+      const user = await getSession();
       if (!user) throw new AuthError(da.auth.demoFailed);
       return user;
     },

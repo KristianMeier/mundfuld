@@ -33,6 +33,18 @@ export function authErrorMessage(err: AuthErrorLike | null | undefined): string 
   }
 }
 
+/**
+ * Danish message for a failed Google/Apple ID-token sign-in. Better Auth answers 401
+ * OAUTH_LINK_ERROR with the reason as message ("account not linked" when the email belongs
+ * to an account it may not link to); 403 for a rejected link (demo users).
+ */
+export function socialErrorMessage(err: AuthErrorLike | null | undefined): string {
+  if (err?.status === 0) return da.common.networkError;
+  if (err?.status === 429) return da.auth.errors.tooMany;
+  if (err?.message === 'account not linked') return da.auth.errors.accountNotLinked;
+  return da.auth.errors.socialFailed;
+}
+
 /** Client-side checks before sign-up/sign-in (the server checks again). */
 export const MIN_PASSWORD_LENGTH = 10;
 

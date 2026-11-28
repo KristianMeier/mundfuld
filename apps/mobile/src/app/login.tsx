@@ -1,6 +1,7 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
+import { SocialButtons } from '@/components/social-buttons';
 import { Alert, BrandMark, Button, Card, Screen, T, TextField } from '@/components/ui';
 import { da } from '@/i18n/da';
 import { looksLikeEmail } from '@/lib/auth-errors';
@@ -54,6 +55,7 @@ export default function LoginScreen() {
           {da.tagline}
         </T>
       </View>
+      <SocialButtons />
       <Card gap={SPACE.l}>
         <T variant="heading" accessibilityRole="header">
           {da.auth.loginTitle}

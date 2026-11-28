@@ -41,3 +41,24 @@ jest.mock('expo-file-system', () => ({
     delete() {}
   },
 }));
+// Sign in with Apple (login/sign-up screens): the native button becomes a plain Pressable so
+// tests can find and press it; signInAsync is never reached (tests inject a fake NativeSocial).
+jest.mock('expo-apple-authentication', () => {
+  const React = require('react');
+  const { Pressable, Text } = require('react-native');
+  return {
+    isAvailableAsync: async () => true,
+    signInAsync: async () => {
+      throw new Error('expo-apple-authentication is not available in tests');
+    },
+    AppleAuthenticationScope: { FULL_NAME: 0, EMAIL: 1 },
+    AppleAuthenticationButtonType: { SIGN_IN: 0, CONTINUE: 1, SIGN_UP: 2 },
+    AppleAuthenticationButtonStyle: { WHITE: 0, WHITE_OUTLINE: 1, BLACK: 2 },
+    AppleAuthenticationButton: ({ onPress, testID }) =>
+      React.createElement(
+        Pressable,
+        { onPress, testID, accessibilityRole: 'button', accessibilityLabel: 'Fortsæt med Apple' },
+        React.createElement(Text, null, 'Fortsæt med Apple'),
+      ),
+  };
+});

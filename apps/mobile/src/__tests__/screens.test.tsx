@@ -8,7 +8,7 @@ import { da } from '@/i18n/da';
 import type { AuthService, SignUpInput } from '@/lib/auth';
 import { SessionProvider } from '@/lib/session';
 
-const user = { id: 'u1', name: 'Sofie', email: 'sofie@example.com' };
+const user = { id: 'u1', name: 'Sofie', email: 'sofie@example.com', needsConsent: false };
 
 function fakeAuth(
   signedIn: boolean,
@@ -20,6 +20,8 @@ function fakeAuth(
     startDemo: jest.fn(async (_localDate: string) => user),
     signOut: jest.fn(async () => undefined),
     getCookie: jest.fn(async () => 'better-auth.session_token=abc'),
+    signInSocial: jest.fn(async () => user),
+    acceptConsent: jest.fn(async () => user),
   };
 }
 

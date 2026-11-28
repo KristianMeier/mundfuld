@@ -33,6 +33,14 @@ export const da = {
     toLogin: 'Har du allerede en konto? Log ind',
     privacyLink: 'Læs privatlivspolitikken',
     logout: 'Log ud',
+    or: 'eller',
+    google: 'Fortsæt med Google',
+    apple: 'Fortsæt med Apple',
+    socialConsentNote: 'Med Google eller Apple beder vi om dit samtykke på næste side.',
+    consentTitle: 'Før du går i gang',
+    consentIntro:
+      'Mundfuld.app behandler det, du logger, som kan være helbredsoplysninger. Sæt kryds i begge felter for at fortsætte.',
+    consentButton: 'Fortsæt',
     errors: {
       required: 'Udfyld feltet.',
       email: 'Skriv en gyldig email.',
@@ -42,6 +50,11 @@ export const da = {
       userExists: 'Der findes allerede en konto med den email. Prøv at logge ind.',
       invalidLogin: 'Forkert email eller kodeord.',
       tooMany: 'For mange forsøg. Vent lidt og prøv igen.',
+      socialFailed: 'Det lykkedes ikke at logge ind med Google eller Apple. Prøv igen.',
+      socialUnavailable:
+        'Login med Google virker ikke i Expo Go. Brug email og kodeord, eller en build af appen.',
+      accountNotLinked:
+        'Der findes allerede en konto med den email, som ikke kunne kobles til. Log ind med email og kodeord.',
     },
     demoFailed: 'Demoen kunne ikke starte. Prøv igen om lidt.',
   },

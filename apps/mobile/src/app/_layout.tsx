@@ -60,12 +60,16 @@ function RootNavigator() {
       <Stack
         screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.surface } }}
       >
-        <Stack.Protected guard={!!user}>
+        <Stack.Protected guard={!!user && !user.needsConsent}>
           <Stack.Screen name="(tabs)" />
           <Stack.Screen name="log" />
           <Stack.Screen name="search" />
           <Stack.Screen name="goals" />
           <Stack.Screen name="barcode" />
+        </Stack.Protected>
+        {/* Google/Apple users accept consent and 18+ before anything else (SPEC.md 11). */}
+        <Stack.Protected guard={!!user && user.needsConsent}>
+          <Stack.Screen name="consent" />
         </Stack.Protected>
         <Stack.Protected guard={!user}>
           <Stack.Screen name="login" />

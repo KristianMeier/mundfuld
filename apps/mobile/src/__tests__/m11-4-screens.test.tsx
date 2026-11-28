@@ -54,7 +54,7 @@ jest.mock('@/lib/export-data', () => ({
 
 // --- helpers --------------------------------------------------------------------------------
 
-const user = { id: 'u1', name: 'Sofie', email: 'sofie@example.com' };
+const user = { id: 'u1', name: 'Sofie', email: 'sofie@example.com', needsConsent: false };
 
 function fakeAuth(): AuthService & { signOut: jest.Mock } {
   return {
@@ -64,6 +64,8 @@ function fakeAuth(): AuthService & { signOut: jest.Mock } {
     startDemo: jest.fn(async () => user),
     signOut: jest.fn(async () => undefined),
     getCookie: jest.fn(async () => 'better-auth.session_token=abc'),
+    signInSocial: jest.fn(async () => user),
+    acceptConsent: jest.fn(async () => user),
   };
 }
 
