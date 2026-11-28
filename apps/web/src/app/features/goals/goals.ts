@@ -51,12 +51,14 @@ import { Icon } from '../../shared/ui/icon';
             class="input"
             inputmode="numeric"
             [(ngModel)]="kcalText"
-            aria-describedby="kcal-hint"
+            [attr.aria-describedby]="
+              showErrors() && kcalError() ? 'kcal-hint kcal-error' : 'kcal-hint'
+            "
             [attr.aria-invalid]="showErrors() && !!kcalError()"
           />
           <p id="kcal-hint" class="muted mt-1 text-sm">{{ t.goals.kcalHint }}</p>
           @if (showErrors() && kcalError(); as e) {
-            <p class="field-error">{{ t.goals.errors[e] }}</p>
+            <p id="kcal-error" class="field-error">{{ t.goals.errors[e] }}</p>
           }
         </div>
         <div>
@@ -67,12 +69,14 @@ import { Icon } from '../../shared/ui/icon';
             class="input"
             inputmode="numeric"
             [(ngModel)]="proteinText"
-            aria-describedby="protein-hint"
+            [attr.aria-describedby]="
+              showErrors() && proteinInvalid() ? 'protein-hint protein-error' : 'protein-hint'
+            "
             [attr.aria-invalid]="showErrors() && proteinInvalid()"
           />
           <p id="protein-hint" class="muted mt-1 text-sm">{{ t.goals.proteinHint }}</p>
           @if (showErrors() && proteinInvalid()) {
-            <p class="field-error">{{ t.goals.errors.protein }}</p>
+            <p id="protein-error" class="field-error">{{ t.goals.errors.protein }}</p>
           }
         </div>
         <button class="btn-primary" type="submit" [disabled]="busy()">

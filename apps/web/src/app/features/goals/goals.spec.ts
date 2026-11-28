@@ -80,3 +80,37 @@ describe('Goals', () => {
     expect(el.textContent).toContain(da.goals.errors.kcalLow);
   });
 });
+
+describe('Goals: 600 kcal (TODO 1)', () => {
+  const saveGoals = vi.fn().mockResolvedValue({});
+
+  beforeEach(async () => {
+    saveGoals.mockClear();
+    await TestBed.configureTestingModule({
+      imports: [Goals],
+      providers: [
+        provideRouter([]),
+        { provide: ProfileService, useValue: { saveGoals, profile: signal(undefined) } },
+      ],
+    }).compileComponents();
+  });
+
+  it('shows the kind message on the field, marks it invalid and saves nothing', async () => {
+    const fixture = TestBed.createComponent(Goals);
+    const el = fixture.nativeElement as HTMLElement;
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const input = el.querySelector<HTMLInputElement>('#kcal')!;
+    input.value = '600';
+    input.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    el.querySelector<HTMLFormElement>('form')!.dispatchEvent(new Event('submit'));
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(saveGoals).not.toHaveBeenCalled();
+    expect(el.querySelector('.field-error')?.textContent).toContain(da.goals.errors.kcalLow);
+    expect(input.getAttribute('aria-invalid')).toBe('true');
+    expect(input.getAttribute('aria-describedby')).toBe('kcal-hint kcal-error');
+  });
+});
