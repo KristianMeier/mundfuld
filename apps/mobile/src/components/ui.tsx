@@ -249,7 +249,7 @@ export function Logo({ width = 152 }: { width?: number }) {
       style={{ width, height: width * (40 / 180) }}
       resizeMode="contain"
       accessibilityRole="image"
-      accessibilityLabel="Mundfuld.app"
+      accessibilityLabel="Mundfuld"
     />
   );
 }
