@@ -85,7 +85,18 @@ function RootNavigator() {
             name="barcode"
             options={{ ...header, presentation: 'fullScreenModal', title: da.barcode.title }}
           />
+          {/* Beta "recipes": paste a recipe → review → saved meal. */}
+          <Stack.Screen
+            name="recipe"
+            options={{ ...header, presentation: 'modal', title: da.recipes.title }}
+          />
         </Stack.Protected>
+        {/* Beta "household" invitation (mundfuld://husstand?t=…): also signed out, so it can
+            say "Log ind … og åbn linket igen". */}
+        <Stack.Screen
+          name="husstand"
+          options={{ ...header, presentation: 'modal', title: da.household.joinTitle }}
+        />
         {/* Google/Apple users accept consent and 18+ before anything else (SPEC.md 11). */}
         <Stack.Protected guard={!!user && user.needsConsent}>
           <Stack.Screen name="consent" />

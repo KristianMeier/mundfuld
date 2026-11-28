@@ -15,6 +15,7 @@ import {
   useFlingGesture,
 } from 'react-native-gesture-handler';
 import Svg, { Line } from 'react-native-svg';
+import { DietGuidelinesCard } from '@/components/beta/diet-guidelines';
 import { sf } from '@/components/icon';
 import {
   Alert,
@@ -387,6 +388,8 @@ export default function HistoryScreen() {
                 );
               })}
             </ListGroup>
+            {/* Beta "dietGuidelines": renders nothing unless the switch is on. */}
+            <DietGuidelinesCard monday={monday} />
           </View>
         ) : null}
       </Screen>

@@ -25,6 +25,9 @@ import {
   useFlingGesture,
 } from 'react-native-gesture-handler';
 import ReanimatedSwipeable from 'react-native-gesture-handler/ReanimatedSwipeable';
+import { HouseholdSuggestions } from '@/components/beta/household-suggestions';
+import { ShareMealSheet } from '@/components/beta/share-meal-sheet';
+import { WhatsMissing } from '@/components/beta/whats-missing';
 import { Icon, sf } from '@/components/icon';
 import { Plate } from '@/components/plate';
 import { Sheet } from '@/components/sheet';
@@ -117,6 +120,9 @@ export default function DiaryScreen() {
 
   // Beta "garmin": the activity section and target + burned only appear when it is on.
   const [garmin, setGarmin] = useState(false);
+  // Other beta features with diary UI (whatsMissing, household): read from the same profile.
+  const [beta, setBeta] = useState<readonly string[]>([]);
+  const [sharing, setSharing] = useState<Meal | null>(null);
   const [activities, setActivities] = useState<ActivitiesDay | null>(null);
   const [readingFile, setReadingFile] = useState(false);
 
@@ -127,6 +133,7 @@ export default function DiaryScreen() {
         const on = hasBetaFeature(profile, 'garmin');
         if (d !== shownDate.current) return;
         setGarmin(on);
+        setBeta(profile?.betaFeatures ?? []);
         const res = on ? await api.getActivities(d) : null;
         if (d === shownDate.current) setActivities(res);
       } catch {
@@ -343,6 +350,9 @@ export default function DiaryScreen() {
           ? { label: t.copyToToday, onPress: () => void copy(date, today, meal) }
           : null,
       hasEntries ? { label: da.savedMeals.saveAs, onPress: () => openSaveMeal(meal) } : null,
+      hasEntries && beta.includes('household')
+        ? { label: da.household.shareMeal, onPress: () => setSharing(meal) }
+        : null,
     ];
     const list = actions.filter((a): a is MenuAction => a !== null);
     if (list.length) showActions(da.diary.meals[meal], list);
@@ -471,6 +481,29 @@ export default function DiaryScreen() {
           />
         ) : null}
 
+        {day && beta.includes('household') ? (
+          <HouseholdSuggestions
+            reloadKey={day}
+            onSaved={(msg) => {
+              setNotice(msg);
+              void load(date);
+            }}
+            onNotice={setNotice}
+          />
+        ) : null}
+
+        {day && beta.includes('whatsMissing') && day.targets.protein !== null ? (
+          <WhatsMissing
+            date={date}
+            day={day}
+            onAdded={(msg) => {
+              setNotice(msg);
+              void load(date);
+            }}
+            onError={setError}
+          />
+        ) : null}
+
         {day && garmin ? (
           <ListGroup
             testID="activity"
@@ -579,6 +612,16 @@ export default function DiaryScreen() {
           : null}
 
       </Screen>
+
+      <ShareMealSheet
+        date={date}
+        meal={sharing}
+        onClose={() => setSharing(null)}
+        onShared={(msg) => {
+          setSharing(null);
+          setNotice(msg);
+        }}
+      />
 
       <Sheet
         visible={savingMeal !== null}

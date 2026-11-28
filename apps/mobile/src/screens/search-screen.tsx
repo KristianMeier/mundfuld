@@ -35,6 +35,7 @@ import { haptic } from '@/lib/haptics';
 import { cancelPick, completePick, isPicking } from '@/lib/pick-store';
 import { DIARY_HREF } from '@/lib/routes';
 import { useSession } from '@/lib/session';
+import { useBetaFeature } from '@/lib/use-beta';
 import { SPACE } from '@/theme/tokens';
 import { useTheme } from '@/theme/use-theme';
 
@@ -82,6 +83,8 @@ export function SearchScreen({ mode }: { mode: SearchMode }) {
   const [favorites, setFavorites] = useState<FoodSummary[]>([]);
   const [recent, setRecent] = useState<FoodSummary[]>([]);
   const [savedMeals, setSavedMeals] = useState<SavedMeal[]>([]);
+  // Beta "recipes": "Tilføj opskrift" in the saved meals list.
+  const recipesOn = useBetaFeature('recipes');
   const [listsLoading, setListsLoading] = useState(true);
   const [listsError, setListsError] = useState(false);
   const [selected, setSelected] = useState<FoodDetail | null>(null);
@@ -471,11 +474,13 @@ export function SearchScreen({ mode }: { mode: SearchMode }) {
                             }
                           />
                         ))}
+                        {recipesOn ? <AddRecipeRow /> : null}
                       </ListGroup>
                     </>
                   ) : (
                     <ListGroup title={da.savedMeals.title}>
                       <ListRow icon="bookmark" label={da.savedMeals.empty} />
+                      {recipesOn ? <AddRecipeRow /> : null}
                     </ListGroup>
                   )
                 ) : null}
@@ -503,6 +508,18 @@ export function SearchScreen({ mode }: { mode: SearchMode }) {
         )}
       </Screen>
     </>
+  );
+}
+
+/** Beta "recipes": opens the recipe sheet (paste → review → "Gem som måltid"). */
+function AddRecipeRow() {
+  return (
+    <ListRow
+      label={da.recipes.entry}
+      tinted
+      onPress={() => router.push('/recipe' as Href)}
+      testID="add-recipe"
+    />
   );
 }
 

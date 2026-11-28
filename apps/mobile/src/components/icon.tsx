@@ -60,6 +60,15 @@ const SYMBOLS = {
   move: 'arrow.right.arrow.left',
   micCircle: 'mic.circle',
   books: 'books.vertical',
+  // Beta whatsMissing / dietGuidelines / household / recipes
+  users: 'person.2',
+  wifiOff: 'wifi.slash',
+  share: 'square.and.arrow.up',
+  leaf: 'leaf',
+  link: 'link',
+  checkCircle: 'checkmark.circle.fill',
+  circle: 'circle',
+  recipe: 'list.bullet.clipboard',
 } as const satisfies Record<SharedIconName, SFSymbol> & Record<string, SFSymbol>;
 
 export type IconName = keyof typeof SYMBOLS;
