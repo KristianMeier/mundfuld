@@ -19,7 +19,7 @@ How it works (for reference):
   (`/samtykke`) and the app show the consent + 18+ screen first. Until they accept, the API answers
   `403 CONSENT_REQUIRED`.
 - **Existing accounts:** a Google/Apple login with the same email as an email + password account
-  is linked to it (only when Google/Apple say the email is verified). Demo users are never linked.
+  is NOT linked: the login fails with "Der findes allerede en konto med den email" (Mundfuld never verifies emails, so automatic linking would allow account takeover). Demo users are never linked either.
 
 ## 1. Google Cloud Console
 

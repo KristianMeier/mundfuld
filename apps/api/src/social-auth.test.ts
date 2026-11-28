@@ -214,26 +214,20 @@ describe('social sign-in creates a user without consent', () => {
 });
 
 describe('account linking', () => {
-  it('links Google to an existing email + password account with the same email', async () => {
+  it('never links Google to an existing email + password account (emails are unverified)', async () => {
     const email = 'linked@example.com';
     const { res: created } = await signUp(app, { email });
     expect(created.status).toBe(200);
     const [before] = await db.select().from(users).where(eq(users.email, email));
 
-    const { res, cookie } = await socialSignIn('google', googleClaims(email));
-    expect(res.status).toBe(200);
-    const all = await db.select().from(users).where(eq(users.email, email));
-    expect(all).toHaveLength(1);
-    expect(all[0]?.id).toBe(before?.id);
-    // Consent from the email sign-up stays, so the app opens straight away.
-    expect(all[0]?.healthDataConsentAt).toBeInstanceOf(Date);
-    expect((await request(app).get('/api/profile').set('Cookie', cookie)).status).toBe(200);
-
+    const { res } = await socialSignIn('google', googleClaims(email));
+    expect(res.status).toBe(401);
+    expect(await db.select().from(users).where(eq(users.email, email))).toHaveLength(1);
     const providers = await db
       .select({ providerId: accounts.providerId })
       .from(accounts)
       .where(eq(accounts.userId, before?.id ?? ''));
-    expect(providers.map((p) => p.providerId).sort()).toEqual(['credential', 'google']);
+    expect(providers.map((p) => p.providerId)).toEqual(['credential']);
   });
 
   it('does not link when the provider has not verified the email', async () => {
@@ -259,8 +253,8 @@ describe('account linking', () => {
     expect(demoUser?.isDemo).toBe(true);
 
     const { res } = await socialSignIn('google', googleClaims(demoUser?.email ?? ''));
-    expect(res.status).toBe(403);
-    expect(res.body.code).toBe('DEMO_NOT_LINKABLE');
+    // Rejected before the demo check because implicit linking is off; never 200.
+    expect([401, 403]).toContain(res.status);
     const linked = await db
       .select()
       .from(accounts)

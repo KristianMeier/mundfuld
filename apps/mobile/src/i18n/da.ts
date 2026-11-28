@@ -25,7 +25,7 @@ export const da = {
     password: 'Kodeord',
     passwordHint: 'Mindst 10 tegn.',
     consent:
-      'Jeg giver samtykke til, at Mundfuld.app behandler mine kostdata, som kan være helbredsoplysninger. Jeg kan altid eksportere eller slette mine data.',
+      'Jeg giver samtykke til, at Mundfuld.app behandler mine kostdata, som kan være helbredsoplysninger. Det, jeg skriver, siger eller tager billeder af, sendes til Anthropic (Claude) og ElevenLabs for at finde maden – billeder og lyd gemmes ikke. Jeg kan altid eksportere eller slette mine data.',
     adult: 'Jeg er mindst 18 år.',
     loginButton: 'Log ind',
     signupButton: 'Opret konto',
@@ -54,7 +54,7 @@ export const da = {
       socialUnavailable:
         'Login med Google virker ikke i Expo Go. Brug email og kodeord, eller en build af appen.',
       accountNotLinked:
-        'Der findes allerede en konto med den email, som ikke kunne kobles til. Log ind med email og kodeord.',
+        'Der findes allerede en konto med den email. Log ind med email og kodeord.',
     },
     demoFailed: 'Demoen kunne ikke starte. Prøv igen om lidt.',
   },

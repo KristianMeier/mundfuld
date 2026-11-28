@@ -65,7 +65,7 @@ export const da = {
       tooMany: 'For mange forsøg. Vent lidt og prøv igen.',
       socialFailed: 'Det lykkedes ikke at logge ind med Google eller Apple. Prøv igen.',
       accountNotLinked:
-        'Der findes allerede en konto med den email, som ikke kunne kobles til. Log ind med email og kodeord.',
+        'Der findes allerede en konto med den email. Log ind med email og kodeord.',
     },
   },
   goals: {

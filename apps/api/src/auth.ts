@@ -61,11 +61,11 @@ export function createAuth(db: AppDb, options: AuthOptions = {}) {
     account: {
       accountLinking: {
         enabled: true,
-        // A Google/Apple login links to an existing account with the same email only when the
-        // provider says the email is verified (Google and Apple do for normal accounts).
-        // Mundfuld never verifies emails itself, so without this no email + password account
-        // could ever be linked.
-        requireLocalEmailVerified: false,
+        // No automatic linking: Mundfuld never verifies emails, so anyone could create an email +
+        // password account with someone else's address and get the owner's later Google/Apple
+        // login linked into it (account takeover). A Google/Apple login whose email already has
+        // an account fails with account_not_linked (Danish message on the login screen).
+        disableImplicitLinking: true,
       },
     },
     // A failed Google/Apple redirect flow lands on the login page with ?error=<code>.
