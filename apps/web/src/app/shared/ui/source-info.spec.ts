@@ -46,6 +46,7 @@ describe('sourceValue', () => {
     expect(sourceValue(FCDB.per100g, 'kcal')).toBe('237 kcal');
     expect(sourceValue(FCDB.per100g, 'protein')).toBe('11,3 g');
     expect(sourceValue({ ...FCDB.per100g, salt: 0 }, 'salt')).toBe('0 g');
+    expect(sourceValue({ ...FCDB.per100g, salt: 0.15 }, 'salt')).toBe('0,15 g');
   });
 });
 

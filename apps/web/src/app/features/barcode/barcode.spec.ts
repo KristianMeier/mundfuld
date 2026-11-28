@@ -112,6 +112,9 @@ describe('Barcode', () => {
     expect(card.textContent).toContain('ODbL');
     expect(el.querySelector('[data-testid=n-fiber]')?.textContent?.trim()).toBe('–');
     expect(el.querySelector('[data-testid=n-protein]')?.textContent).toContain('11');
+    // Thise Bio-Skyr: OFF says salt 0.15 g – not rounded to 0,2 g (TODO 2).
+    expect(el.querySelector('[data-testid=n-salt]')?.textContent?.trim()).toBe('0,15 g');
+    expect(el.querySelector('[data-testid=n-carbs]')?.textContent?.trim()).toBe('3,5 g');
 
     button(da.barcode.save).click();
     await settle();

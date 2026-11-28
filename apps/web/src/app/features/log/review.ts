@@ -28,6 +28,7 @@ import { DiaryService, FoodService, apiErrorMessage } from '../../core/api/diary
 import { LogService, localTimeString } from '../../core/api/log.service';
 import { addDays, formatDayDa, localDateString } from '../../shared/format/date';
 import { DaNumberPipe, formatDa } from '../../shared/format/number';
+import { unitCountText } from '../../shared/format/units';
 import { da } from '../../shared/i18n/da';
 import { type Amount, AmountPicker } from '../../shared/ui/amount-picker';
 import { Icon } from '../../shared/ui/icon';
@@ -172,15 +173,11 @@ export function applyRefine(
 
 type Row = ReviewRow;
 
-/** "2 skiver ≈ 90 g" or "90 g". */
-export function amountLabel(a: Amount): string {
+/** "2 skiver ≈ 90 g", "pålæg til 2 skiver ≈ 35 g" (leverpostej) or "90 g". */
+export function amountLabel(a: Amount, category?: string | null): string {
   const grams = `${formatDa(a.grams, 1)} g`;
   if (!a.unit || !a.unitCount) return grams;
-  const unit =
-    a.unitCount === 1
-      ? (da.units.names[a.unit] ?? a.unit)
-      : (da.units.plural[a.unit] ?? da.units.names[a.unit] ?? a.unit);
-  return `${formatDa(a.unitCount, 1)} ${unit} ≈ ${grams}`;
+  return `${unitCountText(a.unitCount, a.unit, category)} ≈ ${grams}`;
 }
 
 /** "Vi har ikke taget 5 kg kartofler med – …" */
@@ -370,7 +367,9 @@ function fullPer100g(c: FoodCandidate): Per100g {
               </div>
 
               <div class="num flex flex-wrap items-center justify-between gap-x-3 text-[15px]">
-                <span class="muted" data-testid="amount">{{ label(row.amount) }}</span>
+                <span class="muted" data-testid="amount">{{
+                  label(row.amount, row.candidate?.category)
+                }}</span>
                 @if (row.candidate; as c) {
                   <span class="ml-auto inline-flex items-center text-right font-semibold">
                     {{ nutrition(c, row.amount).kcal | daNumber }} kcal ·
@@ -689,8 +688,8 @@ export class Review implements OnInit {
     }
   }
 
-  protected label(a: Amount): string {
-    return amountLabel(a);
+  protected label(a: Amount, category?: string | null): string {
+    return amountLabel(a, category);
   }
 
   protected skipped(s: SkippedItem): string {

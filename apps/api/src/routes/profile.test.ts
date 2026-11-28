@@ -51,6 +51,8 @@ describe('/api/profile', () => {
 
   it.each([
     ['a kcal target below 1200', { kcalTarget: 900, proteinGTarget: null }],
+    ['600 kcal (TODO 1)', { kcalTarget: 600, proteinGTarget: null }],
+    ['1199 kcal', { kcalTarget: 1199, proteinGTarget: null }],
     ['a kcal target above 6000', { kcalTarget: 7000, proteinGTarget: null }],
     ['a missing field', { kcalTarget: 2000 }],
     ['text', { kcalTarget: 'masser', proteinGTarget: null }],

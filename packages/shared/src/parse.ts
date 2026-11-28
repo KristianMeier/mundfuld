@@ -132,6 +132,8 @@ export const FoodCandidate = z.object({
   per100g: Macros,
   /** Nutrition for the item's proposed grams. */
   computed: Macros,
+  /** FCDB food group (foods.category); null/missing for OFF. Only used for wording (units.ts). */
+  category: z.optional(z.nullable(z.string())),
 });
 export type FoodCandidate = z.infer<typeof FoodCandidate>;
 

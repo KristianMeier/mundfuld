@@ -47,13 +47,22 @@ import { ReviewDraftService } from '../log/review-draft';
       <section aria-labelledby="goals-h">
         <h2 id="goals-h" class="muted mb-2 px-1 text-sm font-semibold">{{ t.goalsTitle }}</h2>
         <div class="group">
-          <a class="group-row" routerLink="/goals">
+          <a
+            class="group-row"
+            routerLink="/goals"
+            aria-labelledby="goals-edit-name"
+            aria-describedby="goals-summary"
+            data-testid="goals-link"
+          >
             <span class="icon-well"><app-icon name="target" [size]="18" /></span>
             <span class="min-w-0 flex-1">
-              <span class="block font-semibold">{{ t.goalsEdit }}</span>
-              <span class="muted num block text-sm" data-testid="goals-summary">{{
-                goalsSummary()
-              }}</span>
+              <span id="goals-edit-name" class="block font-semibold">{{ t.goalsEdit }}</span>
+              <span
+                id="goals-summary"
+                class="muted num block text-sm"
+                data-testid="goals-summary"
+                >{{ goalsSummary() }}</span
+              >
             </span>
             <app-icon name="chevronRight" [size]="18" class="muted" />
           </a>
@@ -63,13 +72,17 @@ import { ReviewDraftService } from '../log/review-draft';
       <section aria-labelledby="voice-h">
         <h2 id="voice-h" class="muted mb-2 px-1 text-sm font-semibold">{{ t.voiceTitle }}</h2>
         <div class="group">
-          <label class="group-row cursor-pointer">
+          <label class="group-row cursor-pointer" for="auto-send">
             <span class="icon-well"><app-icon name="mic" [size]="18" /></span>
-            <span class="flex-1 font-semibold">{{ t.autoSend }}</span>
+            <span id="auto-send-name" class="flex-1 font-semibold">{{ t.autoSend }}</span>
+            <!-- Explicit name + aria-checked: some screen readers announced only the value "on". -->
             <input
+              id="auto-send"
               type="checkbox"
               role="switch"
               class="switch"
+              aria-labelledby="auto-send-name"
+              [attr.aria-checked]="autoSend()"
               [checked]="autoSend()"
               [disabled]="savingAutoSend()"
               (change)="toggleAutoSend($event)"
@@ -85,18 +98,23 @@ import { ReviewDraftService } from '../log/review-draft';
         <h2 id="beta-h" class="muted mb-2 px-1 text-sm font-semibold">{{ beta.title }}</h2>
         <div class="group">
           @for (f of betaFeatures; track f) {
-            <label class="group-row cursor-pointer">
+            <label class="group-row cursor-pointer" [for]="'beta-' + f">
               <span class="icon-well"><app-icon [name]="betaIcons[f]" [size]="18" /></span>
               <span class="min-w-0 flex-1">
-                <span class="block font-semibold">{{ beta.features[f].title }}</span>
+                <span class="block font-semibold" [id]="'beta-' + f + '-name'">{{
+                  beta.features[f].title
+                }}</span>
                 <span class="muted block text-sm" [id]="'beta-' + f + '-desc'">{{
                   beta.features[f].description
                 }}</span>
               </span>
               <input
+                [id]="'beta-' + f"
                 type="checkbox"
                 role="switch"
                 class="switch"
+                [attr.aria-labelledby]="'beta-' + f + '-name'"
+                [attr.aria-checked]="betaOn(f)"
                 [checked]="betaOn(f)"
                 [disabled]="savingBeta()"
                 (change)="toggleBeta(f, $event)"
@@ -128,22 +146,34 @@ import { ReviewDraftService } from '../log/review-draft';
             class="group-row"
             [disabled]="exporting()"
             (click)="exportData()"
+            aria-labelledby="export-name"
+            aria-describedby="export-hint"
             data-testid="export"
           >
             <span class="icon-well"><app-icon name="download" [size]="18" /></span>
             <span class="min-w-0 flex-1">
-              <span class="block font-semibold">{{ exporting() ? t.exporting : t.export }}</span>
-              <span class="muted block text-sm">{{ t.exportHint }}</span>
+              <span id="export-name" class="block font-semibold">{{
+                exporting() ? t.exporting : t.export
+              }}</span>
+              <span id="export-hint" class="muted block text-sm">{{ t.exportHint }}</span>
             </span>
           </button>
-          <button type="button" class="group-row" (click)="logout()">
+          <button
+            type="button"
+            class="group-row"
+            (click)="logout()"
+            aria-labelledby="logout-name"
+            data-testid="logout"
+          >
             <span class="icon-well"><app-icon name="logOut" [size]="18" /></span>
-            <span class="flex-1 font-semibold">{{ t.logout }}</span>
+            <span id="logout-name" class="flex-1 font-semibold">{{ t.logout }}</span>
           </button>
           <button
             type="button"
             class="group-row text-[var(--color-danger)]"
             (click)="openDelete()"
+            aria-labelledby="delete-name"
+            aria-describedby="delete-hint"
             data-testid="delete-open"
           >
             <span
@@ -151,8 +181,8 @@ import { ReviewDraftService } from '../log/review-draft';
               ><app-icon name="trash" [size]="18"
             /></span>
             <span class="min-w-0 flex-1">
-              <span class="block font-semibold">{{ t.deleteAccount }}</span>
-              <span class="muted block text-sm">{{ t.deleteHint }}</span>
+              <span id="delete-name" class="block font-semibold">{{ t.deleteAccount }}</span>
+              <span id="delete-hint" class="muted block text-sm">{{ t.deleteHint }}</span>
             </span>
           </button>
         </div>
@@ -161,9 +191,14 @@ import { ReviewDraftService } from '../log/review-draft';
       <section aria-labelledby="about-h">
         <h2 id="about-h" class="muted mb-2 px-1 text-sm font-semibold">{{ t.aboutTitle }}</h2>
         <div class="group">
-          <a class="group-row" routerLink="/privatliv">
+          <a
+            class="group-row"
+            routerLink="/privatliv"
+            aria-labelledby="privacy-name"
+            data-testid="privacy-link"
+          >
             <span class="icon-well"><app-icon name="shield" [size]="18" /></span>
-            <span class="flex-1 font-semibold">{{ t.privacy }}</span>
+            <span id="privacy-name" class="flex-1 font-semibold">{{ t.privacy }}</span>
             <app-icon name="chevronRight" [size]="18" class="muted" />
           </a>
           <div class="group-row items-start text-sm">
@@ -310,13 +345,14 @@ export class Settings {
   protected async toggleAutoSend(event: Event): Promise<void> {
     const input = event.target as HTMLInputElement;
     const value = input.checked;
+    setChecked(input, value);
     this.savingAutoSend.set(true);
     this.error.set(null);
     try {
       await this.profiles.patch({ autoSendTranscript: value });
       this.status.set(da.goals.saved);
     } catch (err) {
-      input.checked = !value;
+      setChecked(input, !value);
       this.error.set(apiErrorMessage(err));
     } finally {
       this.savingAutoSend.set(false);
@@ -331,6 +367,7 @@ export class Settings {
   protected async toggleBeta(feature: BetaFeature, event: Event): Promise<void> {
     const input = event.target as HTMLInputElement;
     const value = input.checked;
+    setChecked(input, value);
     this.savingBeta.set(true);
     this.error.set(null);
     try {
@@ -338,7 +375,7 @@ export class Settings {
       await this.profiles.patch({ betaFeatures: withBetaFeature(current, feature, value) });
       this.status.set(da.beta.saved);
     } catch (err) {
-      input.checked = !value;
+      setChecked(input, !value);
       this.error.set(apiErrorMessage(err));
     } finally {
       this.savingBeta.set(false);
@@ -396,4 +433,10 @@ export class Settings {
     this.reviewDrafts.clear();
     await this.router.navigateByUrl('/login');
   }
+}
+
+/** Keeps a switch's checked state and aria-checked in step while the change is saved. */
+function setChecked(input: HTMLInputElement, checked: boolean): void {
+  input.checked = checked;
+  input.setAttribute('aria-checked', String(checked));
 }

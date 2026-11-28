@@ -254,6 +254,7 @@ function candidate(r: Ranked, grams: number): FoodCandidate {
     score: Math.min(1, Math.max(0, r.score)),
     per100g,
     computed: nutritionForGrams(per100g, grams),
+    category: r.food.category,
   };
 }
 

@@ -19,6 +19,7 @@ import { ReviewDraftService } from './features/log/review-draft';
 import { Privacy } from './features/privacy/privacy';
 import { Search } from './features/search/search';
 import { Settings } from './features/settings/settings';
+import { da } from './shared/i18n/da';
 
 /**
  * Accessibility pass (M9): axe-core on the main screens with realistic data. jsdom has no
@@ -187,5 +188,79 @@ describe('axe (serious/critical) on the main screens', () => {
     ['settings', Settings],
   ] as const)('%s', async (_name, component) => {
     expect(await violations(component)).toEqual([]);
+  });
+});
+
+/** A small accessible-name computation: aria-labelledby, aria-label, <label>, then text. */
+function accessibleName(el: Element): string {
+  const byIds = el.getAttribute('aria-labelledby');
+  if (byIds) {
+    return byIds
+      .split(/\s+/)
+      .map((id) => el.ownerDocument.getElementById(id)?.textContent ?? '')
+      .join(' ')
+      .trim();
+  }
+  const label = el.getAttribute('aria-label');
+  if (label) return label.trim();
+  if (el instanceof HTMLInputElement || el instanceof HTMLSelectElement) {
+    return [...(el.labels ?? [])]
+      .map((l) => l.textContent ?? '')
+      .join(' ')
+      .trim();
+  }
+  return (el.textContent ?? '').trim();
+}
+
+describe('Indstillinger: names and switches (TODO 2)', () => {
+  async function render() {
+    const fixture = TestBed.createComponent(Settings);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+    document.body.appendChild(host);
+    return { fixture, host };
+  }
+
+  it('gives every link, button, switch and select a short accessible name', async () => {
+    const { host } = await render();
+    try {
+      const controls = [...host.querySelectorAll('a, button, input, select')].filter(
+        (el) => !el.closest('dialog:not([open])'),
+      );
+      expect(controls.length).toBeGreaterThan(8);
+      for (const el of controls) {
+        expect(accessibleName(el), el.outerHTML.slice(0, 120)).not.toBe('');
+      }
+      const name = (id: string) => accessibleName(host.querySelector(`[data-testid=${id}]`)!);
+      // The name is the action; the summary/hint is the description.
+      expect(name('goals-link')).toBe(da.settings.goalsEdit);
+      expect(name('export')).toBe(da.settings.export);
+      expect(name('logout')).toBe(da.settings.logout);
+      expect(name('delete-open')).toBe(da.settings.deleteAccount);
+      expect(name('privacy-link')).toBe(da.settings.privacy);
+      expect(host.querySelector('[data-testid=goals-link]')!.getAttribute('aria-describedby')).toBe(
+        'goals-summary',
+      );
+    } finally {
+      host.remove();
+    }
+  });
+
+  it('announces "Send automatisk" as a named switch with its state', async () => {
+    const { host } = await render();
+    try {
+      const sw = host.querySelector<HTMLInputElement>('[data-testid=auto-send]')!;
+      expect(sw.getAttribute('role')).toBe('switch');
+      expect(accessibleName(sw)).toBe(da.settings.autoSend);
+      expect(sw.getAttribute('aria-checked')).toBe('false');
+      expect(sw.checked).toBe(false);
+      const beta = host.querySelector<HTMLInputElement>('[data-testid=beta-garmin]')!;
+      expect(accessibleName(beta)).toBe(da.beta.features.garmin.title);
+      expect(beta.getAttribute('aria-checked')).toBe('true');
+    } finally {
+      host.remove();
+    }
   });
 });

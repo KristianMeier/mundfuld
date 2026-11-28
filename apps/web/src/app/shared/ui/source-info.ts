@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject, input, signal } from '@angular/core';
 import { type FoodSourceInfo, type Per100g } from '@mundfuld/shared';
 import { FoodService, apiErrorMessage } from '../../core/api/diary.service';
-import { formatDa } from '../format/number';
+import { formatDa, formatNutrientGrams } from '../format/number';
 import { da } from '../i18n/da';
 import { Icon } from './icon';
 
@@ -12,7 +12,7 @@ type Nutrient = (typeof NUTRIENTS)[number];
 export function sourceValue(per100g: Per100g, key: Nutrient): string {
   const v = per100g[key];
   if (v === null) return da.sources.missing;
-  return key === 'kcal' ? `${formatDa(v, 0)} kcal` : `${formatDa(v, 1)} g`;
+  return key === 'kcal' ? `${formatDa(v, 0)} kcal` : `${formatNutrientGrams(v)} g`;
 }
 
 /** "28. nov. 2026 kl. 14.05" in Danish. */
