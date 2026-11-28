@@ -391,6 +391,8 @@ export const da = {
     delete: 'Slet',
     deleteLabel: (name: string) => `Slet gemt måltid ${name}`,
     deleted: 'Gemt måltid slettet',
+    deleteConfirm: (name: string) => `Slet “${name}”?`,
+    deleteConfirmText: 'Det gemte måltid forsvinder fra listen. Din dagbog ændres ikke.',
     items: (n: number) => (n === 1 ? '1 vare' : `${n} varer`),
     empty:
       'Ingen gemte måltider endnu. Tryk “Gem som måltid” ved et måltid under I dag for at logge det igen med ét tryk.',
@@ -454,6 +456,9 @@ export const da = {
     license: 'ODbL',
     licenseUrl: 'https://opendatacommons.org/licenses/odbl/1-0/',
     productUrl: (code: string) => `https://world.openfoodfacts.org/product/${code}`,
+    /** External rows under the product (no inline text links in the app). */
+    licenseRow: 'Licens: ODbL',
+    productPage: 'Produktsiden på Open Food Facts',
     incomplete: 'Ufuldstændige næringsdata',
     incompleteHint:
       'Varen mangler kalorier, protein, kulhydrat eller fedt i Open Food Facts og kan ikke logges. Søg efter en lignende vare i stedet.',
