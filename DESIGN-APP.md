@@ -169,3 +169,7 @@
       icon buttons.
 - [ ] Light, dark and Increase Contrast checked on a real iPhone.
 - [ ] At least two native-only features from the list above are in the build sent to App Review.
+      Built: quick actions (2) and the widget (1, `src/widgets/today-widget.tsx`).
+- [ ] Widget checked on a real iPhone: small + medium on the Home Screen, circular + rectangular
+      + inline on the Lock Screen, light/dark/tinted; numbers update after a save and reset at
+      midnight; "Log mad" opens `/log?mode=voice`; logout shows "Log ind i Mundfuld".
