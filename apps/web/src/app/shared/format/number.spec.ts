@@ -1,4 +1,10 @@
-import { DaNumberPipe, formatDa, parseDaNumber } from './number';
+import {
+  DaNumberPipe,
+  NutrientGramsPipe,
+  formatDa,
+  formatNutrientGrams,
+  parseDaNumber,
+} from './number';
 
 describe('formatDa', () => {
   it('uses a dot for thousands and a comma for decimals', () => {
@@ -29,5 +35,20 @@ describe('DaNumberPipe', () => {
     const pipe = new DaNumberPipe();
     expect(pipe.transform(null)).toBe('–');
     expect(pipe.transform(2275)).toBe('2.275');
+  });
+});
+
+describe('formatNutrientGrams', () => {
+  it('keeps two decimals below 1 g and one decimal above', () => {
+    expect(formatNutrientGrams(0.15)).toBe('0,15');
+    expect(formatNutrientGrams(0.104)).toBe('0,1');
+    expect(formatNutrientGrams(0)).toBe('0');
+    expect(formatNutrientGrams(1.25)).toBe('1,3');
+    expect(formatNutrientGrams(11.04)).toBe('11');
+  });
+
+  it('shows "–" for a missing value in the pipe', () => {
+    expect(new NutrientGramsPipe().transform(null)).toBe('–');
+    expect(new NutrientGramsPipe().transform(0.15)).toBe('0,15');
   });
 });

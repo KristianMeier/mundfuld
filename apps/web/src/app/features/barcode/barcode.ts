@@ -23,7 +23,7 @@ import {
 import { BarcodeService } from '../../core/api/barcode.service';
 import { DiaryService, apiErrorCode, apiErrorMessage } from '../../core/api/diary.service';
 import { isValidDateString, localDateString } from '../../shared/format/date';
-import { DaNumberPipe } from '../../shared/format/number';
+import { DaNumberPipe, NutrientGramsPipe } from '../../shared/format/number';
 import { da } from '../../shared/i18n/da';
 import { type Amount, AmountPicker } from '../../shared/ui/amount-picker';
 import { BarcodeScanner, type CameraProblem } from './scanner';
@@ -57,7 +57,16 @@ const NUTRIENTS: { key: keyof Per100g; unit: string }[] = [
  */
 @Component({
   selector: 'app-barcode',
-  imports: [FormsModule, RouterLink, DaNumberPipe, AmountPicker, BackButton, Icon, SourceInfo],
+  imports: [
+    FormsModule,
+    RouterLink,
+    DaNumberPipe,
+    NutrientGramsPipe,
+    AmountPicker,
+    BackButton,
+    Icon,
+    SourceInfo,
+  ],
   providers: [BarcodeScanner],
   template: `
     <main class="page">
@@ -220,7 +229,11 @@ const NUTRIENTS: { key: keyof Per100g; unit: string }[] = [
                         @if (p.food.per100g[n.key] === null) {
                           {{ t.barcode.missing }}
                         } @else {
-                          {{ p.food.per100g[n.key] | daNumber: 1 }} {{ n.unit }}
+                          @if (n.unit === 'g') {
+                            {{ p.food.per100g[n.key] | nutrientGrams }} g
+                          } @else {
+                            {{ p.food.per100g[n.key] | daNumber: 1 }} {{ n.unit }}
+                          }
                         }
                       </td>
                     </tr>
