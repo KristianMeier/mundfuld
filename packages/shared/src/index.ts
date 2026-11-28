@@ -19,5 +19,6 @@ export * from './sources.js';
 export * from './refine.js';
 export * from './suggestions.js';
 export * from './recipes.js';
+export * from './diet-guidelines.js';
 // The .FIT parser (fit.ts, our own decoder + fflate for zips) is NOT exported here: only the
 // apps need it ('@mundfuld/shared/fit', lazily on web), so the API never bundles it.

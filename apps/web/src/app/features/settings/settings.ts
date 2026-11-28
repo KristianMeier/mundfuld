@@ -308,6 +308,7 @@ export class Settings {
     multiMeal: 'clock',
     whatsMissing: 'target',
     recipes: 'utensils',
+    dietGuidelines: 'history',
   };
   protected readonly savingBeta = signal(false);
 
