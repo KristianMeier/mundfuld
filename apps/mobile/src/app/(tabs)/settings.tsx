@@ -1,5 +1,4 @@
 import {
-  BETA_FEATURES,
   type BetaFeature,
   DELETE_ACCOUNT_CONFIRMATION,
   type DataSourcesResponse,
@@ -52,7 +51,9 @@ const THEMES: Option<ThemePreference>[] = [
   { value: 'dark', label: da.theme.dark, icon: 'moon' },
 ];
 const version = Constants.expoConfig?.version ?? null;
-const BETA_ICONS: Record<BetaFeature, IconName> = { garmin: 'activity' };
+/** Beta features the app has UI for (the others are web-only for now, so no switch here). */
+const APP_BETA_FEATURES = ['garmin'] as const satisfies readonly BetaFeature[];
+const BETA_ICONS: Record<(typeof APP_BETA_FEATURES)[number], IconName> = { garmin: 'activity' };
 /** A profile row before onboarding: no targets, defaults for the settings. */
 const EMPTY_PROFILE: Profile = {
   kcalTarget: null,
@@ -244,7 +245,7 @@ export default function SettingsScreen() {
       </ListGroup>
 
       <ListGroup title={da.beta.title} footer={da.beta.hint}>
-        {BETA_FEATURES.map((f) => (
+        {APP_BETA_FEATURES.map((f) => (
           <ListRow
             key={f}
             icon={BETA_ICONS[f]}
