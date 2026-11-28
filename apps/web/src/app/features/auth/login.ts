@@ -102,6 +102,15 @@ import { SocialButtons } from './social-buttons';
           <a class="link" routerLink="/privatliv">{{ t.auth.consentPrivacyLink }}</a>
         </p>
       </section>
+
+      <footer class="flex flex-wrap justify-center gap-x-5 text-sm" data-testid="login-footer">
+        <a class="link inline-flex min-h-11 items-center" routerLink="/saadan-virker-det">{{
+          t.howItWorks.title
+        }}</a>
+        <a class="link inline-flex min-h-11 items-center" routerLink="/privatliv">{{
+          t.privacy.title
+        }}</a>
+      </footer>
     </app-auth-shell>
   `,
 })

@@ -151,6 +151,10 @@ Angular 22 (apps/web) · Express 5 + TypeScript (apps/api) · Neon Postgres (Fra
 - `multiMeal` (8.5): kun med kontakten sender parse `multiMeal` → `REPORT_FOOD_ITEMS_MULTI_SCHEMA` + `MULTI_MEAL_INSTRUCTION` i brugerbeskeden (systemprompten og det normale schema er uændrede). `itemWhen` renser offset (0…−7; længere tilbage → i dag + note). `ParseItem.dateOffset?/meal?`; `NewEntriesInput.items[].date?/meal?`. Offset regnes fra i dag; offset 0 = valgt dato. Web: review grupperes (`groupRows`), grupper kan flyttes. Evals: `tid-*` med `multiMeal: true` (17/17 dag/måltid, $0,045).
 - `whatsMissing` (8.10): `GET /api/suggestions/protein?date=` → `ProteinSuggestions` (status + tal; tekst fra `da.whatsMissing`, intet Claude-kald). Kandidater = `PROTEIN_FOODS` (FCDB FoodIDs + portion) og favoritter med ≥ 0,1 g protein/kcal; portioner krympes til resterende kcal (≥ halv portion). Ingen kcal tilbage → `no_room`, ingen forslag. Testdata `test/fixtures/protein-foods.json` (rigtige FCDB-rækker).
 
+## "Sådan virker AI'en" (TODO 8.11)
+- Offentlig side `/saadan-virker-det` (`features/how-it-works/`, ingen guard), linket fra login-footeren og README. Tekster i `da.howItWorks` (funktioner til tal, klar til engelsk i 8.3). axe i `a11y.spec.ts`.
+- Alle eval-tal og eksempler kommer fra `eval-summary.json`, som `npm run evals:summary` (`scripts/eval-summary.ts`) laver ud fra nyeste `evals/results/YYYY-MM-DD.md` (tekst) og `YYYY-MM-DD-photo.md`. **Efter en ny eval-kørsel: kør `npm run evals:summary` og commit JSON'en** – `npm test` (`test:scripts`) fejler ellers. Eksempel-cases vælges i `EXAMPLES` i scriptet (note pr. `kind` i `da.howItWorks.examples.notes`); fejl-listen er id'erne på "**Real misses:**"-linjen i resultatfilens noter. Skriv aldrig et eval-tal ind i `da.ts`.
+
 ## Database og data
 - Én Neon-database (`mundfuld-db`, Frankfurt) deles af lokal udvikling og produktion.
 - FCDB-felter = deklarationskolonnerne (kcal 359, protein 317, kulhydrat 318, fedt 141, fibre 168, sukker 245, salt 327); resten i `foods.extra`. Godkendt af Kristian.
