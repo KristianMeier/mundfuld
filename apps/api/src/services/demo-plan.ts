@@ -182,3 +182,31 @@ export function demoDay(daysAgo: number, weekday: number): PlannedEntry[] {
 
 /** Every FCDB FoodID the demo uses. */
 export const DEMO_FOOD_IDS: string[] = Object.values(DEMO_FOODS).map((f) => f.id);
+
+/**
+ * Demo activities (beta "garmin", SPEC.md 15.1) so the feature can be seen without a watch.
+ * Stored with source 'demo' and shown like activities from a .FIT file. The numbers are typical
+ * watch readings for an adult (total calories as a Garmin session reports them), not computed
+ * for anyone – the demo user has no body data, and Mundfuld never estimates burn.
+ * `sport` uses the FIT SDK's enum names, like a real file. `utc` = start time of day (UTC).
+ */
+export type DemoActivity = {
+  daysAgo: number;
+  sport: string;
+  utc: string;
+  durationMin: number;
+  kcal: number;
+};
+
+export const DEMO_ACTIVITIES: readonly DemoActivity[] = [
+  { daysAgo: 0, sport: 'running', utc: '06:10', durationMin: 42, kcal: 455 },
+  { daysAgo: 1, sport: 'walking', utc: '16:40', durationMin: 35, kcal: 160 },
+  { daysAgo: 2, sport: 'cycling', utc: '15:30', durationMin: 58, kcal: 520 },
+  { daysAgo: 4, sport: 'training', utc: '17:00', durationMin: 50, kcal: 285 },
+  { daysAgo: 5, sport: 'running', utc: '06:20', durationMin: 38, kcal: 410 },
+  { daysAgo: 7, sport: 'hiking', utc: '09:30', durationMin: 95, kcal: 610 },
+  { daysAgo: 8, sport: 'swimming', utc: '17:15', durationMin: 40, kcal: 350 },
+  { daysAgo: 8, sport: 'walking', utc: '11:45', durationMin: 25, kcal: 110 },
+  { daysAgo: 11, sport: 'cycling', utc: '15:00', durationMin: 72, kcal: 640 },
+  { daysAgo: 12, sport: 'running', utc: '06:05', durationMin: 45, kcal: 490 },
+];

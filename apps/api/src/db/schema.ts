@@ -201,6 +201,11 @@ export const profiles = pgTable(
     kcalTarget: integer('kcal_target'),
     proteinGTarget: integer('protein_g_target'),
     autoSendTranscript: boolean('auto_send_transcript').default(false).notNull(),
+    /** Switched-on beta features (keys from BETA_FEATURES in shared; unknown keys are ignored). */
+    betaFeatures: text('beta_features')
+      .array()
+      .default(sql`'{}'::text[]`)
+      .notNull(),
     createdAt: timestamp('created_at', tz).defaultNow().notNull(),
     updatedAt: timestamp('updated_at', tz)
       .defaultNow()
@@ -354,5 +359,39 @@ export const savedMealItems = pgTable(
   (t) => [
     index('saved_meal_items_meal_idx').on(t.savedMealId),
     check('saved_meal_items_grams_ck', sql`${t.grams} > 0 and ${t.grams} <= 5000`),
+  ],
+);
+
+// ---------------------------------------------------------------------------
+// Activities (beta "garmin", SPEC.md 15.1). Only the summary the device parsed from a .FIT file
+// (or the demo plan) – never GPS tracks or heart rate. kcal is what the file says, or null.
+// ---------------------------------------------------------------------------
+
+export const ACTIVITY_SOURCES = ['fit', 'demo'] as const;
+
+export const activities = pgTable(
+  'activities',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    /** The user's local calendar date the activity started on. */
+    date: date('date', { mode: 'string' }).notNull(),
+    /** FIT session start_time (UTC). Dedupe key: the same file cannot be added twice. */
+    startedAt: timestamp('started_at', tz).notNull(),
+    sport: text('sport').notNull(),
+    durationS: integer('duration_s').notNull(),
+    kcal: integer('kcal'),
+    source: text('source').notNull(),
+    createdAt: timestamp('created_at', tz).defaultNow().notNull(),
+  },
+  (t) => [
+    unique('activities_user_started_uq').on(t.userId, t.startedAt),
+    index('activities_user_date_idx').on(t.userId, t.date),
+    check('activities_source_ck', sql`${t.source} in ('fit', 'demo')`),
+    check('activities_duration_ck', sql`${t.durationS} between 1 and 172800`),
+    check('activities_kcal_ck', sql`${t.kcal} between 0 and 15000`),
+    check('activities_sport_ck', sql`char_length(${t.sport}) between 1 and 40`),
   ],
 );

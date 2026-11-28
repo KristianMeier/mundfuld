@@ -5,6 +5,7 @@ import { eq, sql } from 'drizzle-orm';
 import { ApiErrorBody, DataSourcesResponse, UserExport } from '@mundfuld/shared';
 import {
   accounts,
+  activities,
   aiRequests,
   dataSources,
   diaryEntries,
@@ -67,6 +68,19 @@ async function fullUser(transcript = 'to rugbrød med leverpostej') {
     .post('/api/saved-meals')
     .send({ name: 'Min morgenmad', date: '2026-11-26', meal: 'breakfast' });
   expect(savedMeal.status).toBe(201);
+  expect((await agent.patch('/api/profile').send({ betaFeatures: ['garmin'] })).status).toBe(200);
+  const activity = await agent.post('/api/activities').send({
+    activities: [
+      {
+        date: '2026-11-26',
+        startedAt: '2026-11-26T06:30:00.000Z',
+        sport: 'running',
+        durationS: 2400,
+        kcal: 450,
+      },
+    ],
+  });
+  expect(activity.status).toBe(201);
   return { agent, userId, aiRequestId: ai?.id as string };
 }
 
@@ -103,6 +117,9 @@ async function rowCounts(userId: string) {
         .innerJoin(savedMeals, eq(savedMeals.id, savedMealItems.savedMealId))
         .where(eq(savedMeals.userId, userId)),
     ),
+    activities: await n(
+      db.select({ id: activities.id }).from(activities).where(eq(activities.userId, userId)),
+    ),
   };
 }
 
@@ -132,7 +149,21 @@ describe('GET /api/me/export', () => {
     const data = UserExport.parse(res.body);
     expect(data.user.id).toBe(userId);
     expect(data.user.healthDataConsentAt).not.toBeNull();
-    expect(data.profile).toMatchObject({ kcalTarget: 2000, proteinGTarget: 120 });
+    expect(data.profile).toMatchObject({
+      kcalTarget: 2000,
+      proteinGTarget: 120,
+      betaFeatures: ['garmin'],
+    });
+    expect(data.activities).toEqual([
+      expect.objectContaining({
+        date: '2026-11-26',
+        startedAt: '2026-11-26T06:30:00.000Z',
+        sport: 'running',
+        durationS: 2400,
+        kcal: 450,
+        source: 'fit',
+      }),
+    ]);
     expect(data.diaryEntries.map((e) => e.foodName)).toEqual([
       'Rugbrød, fuldkorn, industrifremstillet',
       'Leverpostej',
@@ -219,6 +250,7 @@ describe('DELETE /api/me', () => {
     expect(rows.map((r) => r.table_name).sort()).toEqual(
       [
         'accounts',
+        'activities',
         'ai_requests',
         'diary_entries',
         'favorites',
@@ -261,6 +293,7 @@ describe('DELETE /api/me', () => {
       aiRequests: 0,
       savedMeals: 0,
       savedMealItems: 0,
+      activities: 0,
     });
     expect(await rowCounts(other.userId)).toEqual(before);
     expect((await other.agent.get('/api/history?from=2026-11-26&to=2026-11-26')).status).toBe(200);
@@ -288,6 +321,7 @@ describe('PATCH /api/profile', () => {
       kcalTarget: 2000,
       proteinGTarget: null,
       autoSendTranscript: true,
+      betaFeatures: [],
     });
     const off = await agent.patch('/api/profile').send({ autoSendTranscript: false });
     expect(off.body.profile.autoSendTranscript).toBe(false);
@@ -300,10 +334,41 @@ describe('PATCH /api/profile', () => {
       kcalTarget: null,
       proteinGTarget: null,
       autoSendTranscript: true,
+      betaFeatures: [],
     });
   });
 
-  it.each([[{}], [{ autoSendTranscript: 'ja' }]])('rejects %j', async (body) => {
+  it('switches beta features on and off without touching the other settings', async () => {
+    const { agent } = await signUp(app);
+    await agent.put('/api/profile').send({ kcalTarget: 2000, proteinGTarget: null });
+    await agent.patch('/api/profile').send({ autoSendTranscript: true });
+    const on = await agent.patch('/api/profile').send({ betaFeatures: ['garmin'] });
+    expect(on.status).toBe(200);
+    expect(on.body.profile).toEqual({
+      kcalTarget: 2000,
+      proteinGTarget: null,
+      autoSendTranscript: true,
+      betaFeatures: ['garmin'],
+    });
+    expect((await agent.get('/api/profile')).body.profile.betaFeatures).toEqual(['garmin']);
+    const off = await agent.patch('/api/profile').send({ betaFeatures: [] });
+    expect(off.body.profile).toMatchObject({ autoSendTranscript: true, betaFeatures: [] });
+  });
+
+  it('ignores feature keys in the database that the app no longer knows', async () => {
+    const { agent, res } = await signUp(app);
+    const userId = (res.body as { user: { id: string } }).user.id;
+    await db.insert(profiles).values({ userId, betaFeatures: ['retired-feature', 'garmin'] });
+    expect((await agent.get('/api/profile')).body.profile.betaFeatures).toEqual(['garmin']);
+  });
+
+  it.each([
+    [{}],
+    [{ autoSendTranscript: 'ja' }],
+    [{ betaFeatures: ['strava'] }],
+    [{ betaFeatures: ['garmin', 'garmin'] }],
+    [{ betaFeatures: 'garmin' }],
+  ])('rejects %j', async (body) => {
     const { agent } = await signUp(app);
     expect((await agent.patch('/api/profile').send(body)).status).toBe(400);
   });

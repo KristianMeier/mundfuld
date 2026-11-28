@@ -2,6 +2,7 @@ import { asc, eq } from 'drizzle-orm';
 import { type DataSourcesResponse, EXPORT_FORMAT_VERSION, type UserExport } from '@mundfuld/shared';
 import {
   accounts,
+  activities,
   aiRequests,
   dataSources,
   diaryEntries,
@@ -51,6 +52,7 @@ export async function exportUserData(db: AppDb, userId: string): Promise<UserExp
     aiRows,
     mealRows,
     itemRows,
+    activityRows,
   ] = await Promise.all([
     db
       .select({
@@ -77,6 +79,7 @@ export async function exportUserData(db: AppDb, userId: string): Promise<UserExp
         kcalTarget: profiles.kcalTarget,
         proteinGTarget: profiles.proteinGTarget,
         autoSendTranscript: profiles.autoSendTranscript,
+        betaFeatures: profiles.betaFeatures,
         createdAt: profiles.createdAt,
         updatedAt: profiles.updatedAt,
       })
@@ -151,6 +154,20 @@ export async function exportUserData(db: AppDb, userId: string): Promise<UserExp
       .innerJoin(foods, eq(foods.id, savedMealItems.foodId))
       .where(eq(savedMeals.userId, userId))
       .orderBy(asc(savedMealItems.position)),
+    db
+      .select({
+        id: activities.id,
+        date: activities.date,
+        startedAt: activities.startedAt,
+        sport: activities.sport,
+        durationS: activities.durationS,
+        kcal: activities.kcal,
+        source: activities.source,
+        createdAt: activities.createdAt,
+      })
+      .from(activities)
+      .where(eq(activities.userId, userId))
+      .orderBy(asc(activities.startedAt)),
   ]);
 
   const profile = profileRows[0];
@@ -190,13 +207,18 @@ export async function exportUserData(db: AppDb, userId: string): Promise<UserExp
         .filter((i) => i.savedMealId === m.id)
         .map(({ savedMealId: _id, ...item }) => item),
     })),
+    activities: activityRows.map((a) => ({
+      ...a,
+      startedAt: iso(a.startedAt),
+      createdAt: iso(a.createdAt),
+    })),
     aiRequests: aiRows.map((r) => ({ ...r, createdAt: iso(r.createdAt) })),
   };
 }
 
 /**
  * Deletes the user row. Every table with user data references users with ON DELETE CASCADE
- * (sessions, accounts, profiles, diary_entries, favorites, saved_meals → saved_meal_items, ai_requests – checked by a test
+ * (sessions, accounts, profiles, diary_entries, favorites, saved_meals → saved_meal_items, activities, ai_requests – checked by a test
  * against the real migrations), so one statement removes everything atomically.
  * Returns false if the user did not exist.
  */
