@@ -83,6 +83,8 @@ export const NewEntriesInput = z.object({
   meal: Meal,
   /** Set when the entries come from an AI parse (review screen); must be the user's own. */
   aiRequestId: z.optional(z.string().check(z.uuid())),
+  /** Beta "canteen": the saved place the entries were logged at; must be the user's own. */
+  placeId: z.optional(z.string().check(z.uuid())),
   items: z
     .array(
       z.object({

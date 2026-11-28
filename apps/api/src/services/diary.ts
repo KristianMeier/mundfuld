@@ -17,6 +17,7 @@ import {
 import { aiRequests, diaryEntries, favorites, foods, portionUnits } from '../db/schema.js';
 import { loadProfile } from '../routes/profile.js';
 import type { AppDb } from './food-search.js';
+import { touchPlace } from './places.js';
 
 /** Thrown for user errors; routes turn it into a 4xx with a Danish message. */
 export class DiaryError extends Error {
@@ -165,6 +166,10 @@ export async function addEntries(
       .limit(1);
     if (saved) throw new DiaryError(409, 'ALREADY_SAVED', 'Det her måltid er allerede gemt.');
   }
+  // Beta "canteen": the place must be the user's own; saving with it marks it as used now.
+  if (input.placeId && !(await touchPlace(db, userId, input.placeId))) {
+    throw new DiaryError(404, 'NOT_FOUND', 'Stedet findes ikke.');
+  }
   const foodsById = await loadFoodsForNutrition(db, [...new Set(input.items.map((i) => i.foodId))]);
   // One insert gives every row the same now(); spread created_at by 1 ms so the diary (ordered by
   // created_at) keeps the order the items were sent in.
@@ -185,6 +190,7 @@ export async function addEntries(
       fatG: n.fat,
       logSource: item.logSource,
       aiRequestId: input.aiRequestId ?? null,
+      placeId: input.placeId ?? null,
       createdAt: new Date(base + idx),
     };
   });
@@ -356,24 +362,40 @@ export function toSummary(r: SummaryRow): FoodSummary {
   };
 }
 
-/** The 20 most recently logged unique foods. */
-export async function recentFoods(db: AppDb, userId: string, limit = 20): Promise<FoodSummary[]> {
+/**
+ * The 20 most recently logged unique foods. Beta "canteen": with `placeId`, the foods logged at
+ * that place come first (most recent there first); `fromPlace` says how many they are.
+ */
+export async function recentFoods(
+  db: AppDb,
+  userId: string,
+  opts: { placeId?: string; limit?: number } = {},
+): Promise<{ items: FoodSummary[]; fromPlace: number }> {
+  const placeId = opts.placeId ?? null;
   const recent = db
     .select({
       foodId: diaryEntries.foodId,
       lastUsed: sql<Date>`max(${diaryEntries.createdAt})`.as('last_used'),
+      // NULL for every food without a place (the plain list).
+      placeUsed:
+        sql<Date | null>`max(${diaryEntries.createdAt}) filter (where ${diaryEntries.placeId} = ${placeId}::uuid)`.as(
+          'place_used',
+        ),
     })
     .from(diaryEntries)
     .where(eq(diaryEntries.userId, userId))
     .groupBy(diaryEntries.foodId)
     .as('recent');
   const rows = await db
-    .select(summaryColumns)
+    .select({ ...summaryColumns, placeUsed: recent.placeUsed })
     .from(recent)
     .innerJoin(foods, eq(foods.id, recent.foodId))
-    .orderBy(desc(recent.lastUsed))
-    .limit(limit);
-  return rows.map(toSummary);
+    .orderBy(sql`${recent.placeUsed} desc nulls last`, desc(recent.lastUsed))
+    .limit(opts.limit ?? 20);
+  return {
+    items: rows.map(({ placeUsed: _p, ...r }) => toSummary(r)),
+    fromPlace: rows.filter((r) => r.placeUsed !== null).length,
+  };
 }
 
 export async function listFavorites(db: AppDb, userId: string): Promise<FoodSummary[]> {

@@ -514,6 +514,11 @@ export const da = {
         title: 'Hvad mangler jeg i dag?',
         description: 'Forslag med meget protein, når proteinmålet ikke er nået.',
       },
+      canteen: {
+        title: 'Kantine-tilstand',
+        description:
+          'Knap til billeder fra kantine eller buffet, og gem kantinen som sted, så dine retter derfra står først under Seneste.',
+      },
     },
     saved: 'Gemt ✓',
   },
@@ -578,6 +583,27 @@ export const da = {
     today: 'I dag',
     yesterday: 'I går',
     daysAgo: (n: number) => `For ${n} dage siden`,
+  },
+  /** Beta "canteen" (TODO 8.8): canteen/buffet photos and saved places. */
+  canteen: {
+    toggle: 'Kantine/buffet',
+    toggleHint:
+      'AI’en ved så, at det er en kantine- eller buffettallerken med typiske retter og portioner.',
+    place: 'Sted',
+    noPlace: 'Intet sted',
+    newPlace: 'Gem nyt sted',
+    newPlaceLabel: 'Navn på stedet',
+    newPlacePlaceholder: 'fx Kantinen på arbejdet',
+    savePlace: 'Gem sted',
+    saved: (name: string) => `Stedet ${name} er gemt og valgt.`,
+    cancel: 'Annullér',
+    deletePlace: (name: string) => `Slet stedet ${name}`,
+    deleted: (name: string) => `Stedet ${name} er slettet. Dine registreringer er der stadig.`,
+    placeHint: 'Det, du gemmer herfra, står først under Seneste, næste gang du vælger stedet.',
+    emptyName: 'Skriv et navn på stedet.',
+    recentAt: (name: string) => `Seneste fra ${name}`,
+    recentFilter: 'Vis seneste fra',
+    allPlaces: 'Alle steder',
   },
   /** Beta "whatsMissing" (TODO 8.10): protein suggestions in the diary. */
   whatsMissing: {

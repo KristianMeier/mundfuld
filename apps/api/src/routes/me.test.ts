@@ -10,6 +10,7 @@ import {
   dataSources,
   diaryEntries,
   favorites,
+  places,
   profiles,
   savedMealItems,
   savedMeals,
@@ -68,7 +69,18 @@ async function fullUser(transcript = 'to rugbrød med leverpostej') {
     .post('/api/saved-meals')
     .send({ name: 'Min morgenmad', date: '2026-11-26', meal: 'breakfast' });
   expect(savedMeal.status).toBe(201);
-  expect((await agent.patch('/api/profile').send({ betaFeatures: ['garmin'] })).status).toBe(200);
+  expect(
+    (await agent.patch('/api/profile').send({ betaFeatures: ['garmin', 'canteen'] })).status,
+  ).toBe(200);
+  const place = await agent.post('/api/places').send({ name: 'Kantinen' });
+  expect(place.status).toBe(201);
+  const atPlace = await agent.post('/api/diary/entries').send({
+    date: '2026-11-26',
+    meal: 'lunch',
+    placeId: place.body.id,
+    items: [{ foodId: rugbrod, grams: 45, logSource: 'photo' }],
+  });
+  expect(atPlace.status).toBe(201);
   const activity = await agent.post('/api/activities').send({
     activities: [
       {
@@ -81,7 +93,7 @@ async function fullUser(transcript = 'to rugbrød med leverpostej') {
     ],
   });
   expect(activity.status).toBe(201);
-  return { agent, userId, aiRequestId: ai?.id as string };
+  return { agent, userId, aiRequestId: ai?.id as string, placeId: place.body.id as string };
 }
 
 /** Rows per user table (every table with a user_id, plus users itself). */
@@ -120,6 +132,7 @@ async function rowCounts(userId: string) {
     activities: await n(
       db.select({ id: activities.id }).from(activities).where(eq(activities.userId, userId)),
     ),
+    places: await n(db.select({ id: places.id }).from(places).where(eq(places.userId, userId))),
   };
 }
 
@@ -137,7 +150,7 @@ describe('auth', () => {
 
 describe('GET /api/me/export', () => {
   it('downloads everything about the user as JSON', async () => {
-    const { agent, userId, aiRequestId } = await fullUser();
+    const { agent, userId, aiRequestId, placeId } = await fullUser();
     const res = await agent.get('/api/me/export').query({ dato: '2026-11-26' });
     expect(res.status).toBe(200);
     expect(res.headers['content-type']).toMatch(/application\/json/);
@@ -152,8 +165,12 @@ describe('GET /api/me/export', () => {
     expect(data.profile).toMatchObject({
       kcalTarget: 2000,
       proteinGTarget: 120,
-      betaFeatures: ['garmin'],
+      betaFeatures: ['garmin', 'canteen'],
     });
+    expect(data.places).toEqual([
+      expect.objectContaining({ id: placeId, name: 'Kantinen', lastUsedAt: expect.any(String) }),
+    ]);
+    expect(data.diaryEntries.filter((e) => e.placeId === placeId)).toHaveLength(1);
     expect(data.activities).toEqual([
       expect.objectContaining({
         date: '2026-11-26',
@@ -167,6 +184,7 @@ describe('GET /api/me/export', () => {
     expect(data.diaryEntries.map((e) => e.foodName)).toEqual([
       'Rugbrød, fuldkorn, industrifremstillet',
       'Leverpostej',
+      'Rugbrød, fuldkorn, industrifremstillet',
     ]);
     expect(data.diaryEntries[0]).toMatchObject({ unit: 'skive', unitCount: 2, aiRequestId });
     expect(data.favorites).toEqual([
@@ -254,6 +272,7 @@ describe('DELETE /api/me', () => {
         'ai_requests',
         'diary_entries',
         'favorites',
+        'places',
         'profiles',
         'saved_meals',
         'sessions',
@@ -294,6 +313,7 @@ describe('DELETE /api/me', () => {
       savedMeals: 0,
       savedMealItems: 0,
       activities: 0,
+      places: 0,
     });
     expect(await rowCounts(other.userId)).toEqual(before);
     expect((await other.agent.get('/api/history?from=2026-11-26&to=2026-11-26')).status).toBe(200);

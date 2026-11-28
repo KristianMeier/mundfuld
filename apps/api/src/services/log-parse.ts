@@ -358,6 +358,8 @@ export type LogInput = {
   image?: ImageInput;
   /** Beta "multiMeal": the user has the switch on (the route checks the profile). */
   multiMeal?: boolean;
+  /** Beta "canteen": canteen/buffet context for a photo (the route checks the profile). */
+  canteen?: boolean;
 };
 
 export type ImageInput = { buffer: Buffer; mediaType: ImageMediaType };
@@ -452,6 +454,7 @@ export async function parseLog(
       meal: input.meal ?? mealForLocalTime(input.localTime),
       mealChosenByUser: input.meal !== undefined,
       ...(input.multiMeal ? { multiMeal: true } : {}),
+      ...(input.canteen && input.image ? { canteen: true } : {}),
     });
     const { items, skipped, tooOld } = await matchParsedItems(deps.db, call.output, {
       multiMeal: input.multiMeal === true,

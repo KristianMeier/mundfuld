@@ -34,6 +34,7 @@ import { ReviewDraftService, parsePickTarget } from '../log/review-draft';
 import { BackButton } from '../../shared/ui/back-button';
 import { Icon } from '../../shared/ui/icon';
 import { SourceInfo } from '../../shared/ui/source-info';
+import { PlaceService } from '../../core/api/places.service';
 import { ProfileService } from '../../core/api/profile.service';
 
 export const SEARCH_DEBOUNCE_MS = 250;
@@ -318,6 +319,43 @@ export const SEARCH_DEBOUNCE_MS = 250;
               </ul>
             </section>
           }
+          @if (canteenOn() && places.places().length) {
+            <div class="flex flex-col gap-1 px-1">
+              <label class="label" for="recent-place">{{ t.canteen.recentFilter }}</label>
+              <select
+                id="recent-place"
+                class="input"
+                data-testid="recent-place"
+                [ngModel]="places.activeId() ?? ''"
+                (ngModelChange)="choosePlace($event)"
+              >
+                <option value="">{{ t.canteen.allPlaces }}</option>
+                @for (p of places.places(); track p.id) {
+                  <option [value]="p.id">{{ p.name }}</option>
+                }
+              </select>
+            </div>
+          }
+          @if (recentAtPlace().length) {
+            <section aria-labelledby="recent-place-title" data-testid="recent-at-place">
+              <h2 id="recent-place-title" class="muted mb-2 px-1 text-sm font-semibold">
+                {{ t.canteen.recentAt(places.active()?.name ?? '') }}
+              </h2>
+              <ul class="card divide-y divide-[var(--color-line)] overflow-hidden p-0">
+                @for (item of recentAtPlace(); track item.id) {
+                  <li>
+                    <button
+                      type="button"
+                      class="min-h-12 w-full px-4 py-2 text-left hover:bg-[var(--color-line)]/30"
+                      (click)="choose(item)"
+                    >
+                      {{ item.name }}
+                    </button>
+                  </li>
+                }
+              </ul>
+            </section>
+          }
           @if (recent().length) {
             <section aria-labelledby="recent-title">
               <h2 id="recent-title" class="muted mb-2 px-1 text-sm font-semibold">
@@ -338,7 +376,7 @@ export const SEARCH_DEBOUNCE_MS = 250;
               </ul>
             </section>
           }
-          @if (!favorites().length && !recent().length) {
+          @if (!favorites().length && !recent().length && !recentAtPlace().length) {
             <p class="muted">{{ t.search.emptyHint }}</p>
             <p class="muted text-sm">{{ t.search.emptyListsHint }}</p>
           } @else if (!favorites().length) {
@@ -372,6 +410,10 @@ export class Search {
   protected readonly searching = signal(false);
   protected readonly favorites = signal<FoodSummary[]>([]);
   protected readonly recent = signal<FoodSummary[]>([]);
+  /** Beta "canteen": the foods logged at the active place, shown before the rest. */
+  protected readonly recentAtPlace = signal<FoodSummary[]>([]);
+  protected readonly places = inject(PlaceService);
+  protected readonly canteenOn = computed(() => hasBetaFeature(this.profiles.profile(), 'canteen'));
   protected readonly selected = signal<FoodDetail | null>(null);
   protected readonly amount = signal<Amount | null>(null);
   protected readonly busy = signal(false);
@@ -418,6 +460,28 @@ export class Search {
     afterNextRender(() => this.qInput()?.nativeElement.focus());
   }
 
+  /** Beta "canteen": with an active place, its foods come first. */
+  private async loadRecent() {
+    if (!this.canteenOn()) return this.foods.recent();
+    // The place list only adds the filter; "Seneste" still works if it fails.
+    if (!this.places.loaded()) await this.places.load().catch(() => undefined);
+    return this.foods.recent(this.places.activeId());
+  }
+
+  private setRecent(r: { items: FoodSummary[]; fromPlace: number }): void {
+    this.recentAtPlace.set(r.items.slice(0, r.fromPlace));
+    this.recent.set(r.items.slice(r.fromPlace));
+  }
+
+  protected async choosePlace(id: string): Promise<void> {
+    this.places.activeId.set(id || null);
+    try {
+      this.setRecent(await this.foods.recent(this.places.activeId()));
+    } catch (err) {
+      this.error.set(apiErrorMessage(err));
+    }
+  }
+
   protected async loadLists(): Promise<void> {
     this.listsLoading.set(true);
     this.listsError.set(false);
@@ -425,11 +489,11 @@ export class Search {
     try {
       const [favorites, recent, saved] = await Promise.all([
         this.foods.favorites(),
-        this.foods.recent(),
+        this.loadRecent(),
         this.savedMealsApi.list(),
       ]);
       this.favorites.set(favorites);
-      this.recent.set(recent);
+      this.setRecent(recent);
       this.savedMeals.set(saved);
     } catch (err) {
       this.error.set(apiErrorMessage(err));

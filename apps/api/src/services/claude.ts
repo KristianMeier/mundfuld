@@ -35,6 +35,8 @@ export type ParseMessageInput = {
   mealChosenByUser: boolean;
   /** Beta "multiMeal" (TODO 8.5): ask for date_offset and meal per item. */
   multiMeal?: boolean;
+  /** Beta "canteen" (TODO 8.8): the photo is from a canteen/buffet. Ignored without an image. */
+  canteen?: boolean;
 };
 
 export type ParseCallResult = {
@@ -179,6 +181,14 @@ export const MULTI_MEAL_INSTRUCTION =
   "Tidspunkter: Hvis brugeren siger, hvornår noget blev spist ('i går aftes', 'til morgenmad', 'i frokost', 'i forgårs', 'i mandags'), så sæt date_offset og meal for de varer, det gælder. Regn dagen ud fra lokal tid i konteksten (0 = i dag, -1 = i går). 'I aftes' er i går, hvis klokken er før middag. Gælder en tidsangivelse flere varer ('i går aftes fik jeg lasagne og salat'), så sæt den på dem alle. Varer uden tidsangivelse: udelad date_offset og meal. Sæt aldrig en dag i fremtiden.";
 
 /**
+ * Extra instruction for beta "canteen" (TODO 8.8). Like MULTI_MEAL_INSTRUCTION it goes in the
+ * user message, so the cached system prompt stays the same for everyone else. Names and
+ * amounts only – no nutrition.
+ */
+export const CANTEEN_INSTRUCTION =
+  'Kantine/buffet: Billedet er fra en dansk kantine eller buffet, hvor brugeren selv har øset op. Typiske retter: dagens varme ret (fx frikadeller, kylling i karry, boller i karry, lasagne, gryderet, fiskefilet, kartofler, ris, pasta), salatbar (blandet salat, pastasalat, kartoffelsalat, rå grøntsager, bønner, kerner, dressing), rugbrød og brød med pålæg, smørrebrød, kage og frugt. Skøn portionen ud fra tallerkenen eller skålen (kantinetallerkener er ofte 24–27 cm) – buffetportioner er tit større end en hjemmeportion, og der ligger ofte flere små portioner salat og tilbehør ved siden af hinanden. Medtag hver ret og hver salat som sin egen vare. Gæt ikke på dressing eller sovs, der ikke kan ses – nævn det i note i stedet.';
+
+/**
  * The report_refinements schema (beta "refine"): a flat edit object per change, so it stays
  * within what structured outputs supports (no numeric constraints; checked by Zod and the
  * server instead).
@@ -288,7 +298,11 @@ export function buildParseMessage(input: ParseMessageInput): Anthropic.ContentBl
       ? '(intet tekstinput – vurdér kun billedet)'
       : sanitizeUserText(input.text ?? '');
   blocks.push({ type: 'text', text: `<brugerinput>\n${userText}\n</brugerinput>` });
-  const extra = [EXTRA_INSTRUCTION[input.type], input.multiMeal ? MULTI_MEAL_INSTRUCTION : null]
+  const extra = [
+    EXTRA_INSTRUCTION[input.type],
+    input.canteen && hasImage ? CANTEEN_INSTRUCTION : null,
+    input.multiMeal ? MULTI_MEAL_INSTRUCTION : null,
+  ]
     .filter(Boolean)
     .join('\n');
   if (extra) blocks.push({ type: 'text', text: `<instruktion>\n${extra}\n</instruktion>` });

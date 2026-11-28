@@ -28,6 +28,8 @@ export type ReviewDraft = {
   result: ParseResult;
   /** Missing in drafts from before M5 = 'text'. */
   logSource?: AiLogSource;
+  /** Beta "canteen": the place the entries are saved with. */
+  placeId?: string;
   date: string;
   meal: Meal;
   rows: ReviewRow[];

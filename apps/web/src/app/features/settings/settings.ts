@@ -12,6 +12,7 @@ import {
 } from '@mundfuld/shared';
 import { AccountService, downloadBlob } from '../../core/api/account.service';
 import { apiErrorMessage } from '../../core/api/diary.service';
+import { PlaceService } from '../../core/api/places.service';
 import { ProfileService } from '../../core/api/profile.service';
 import { AuthService } from '../../core/auth/auth.service';
 import { localDateString } from '../../shared/format/date';
@@ -251,6 +252,7 @@ export class Settings {
   private readonly profiles = inject(ProfileService);
   private readonly auth = inject(AuthService);
   private readonly reviewDrafts = inject(ReviewDraftService);
+  private readonly placeService = inject(PlaceService);
   private readonly router = inject(Router);
   private readonly doc = inject(DOCUMENT);
 
@@ -272,6 +274,7 @@ export class Settings {
     refine: 'mic',
     multiMeal: 'clock',
     whatsMissing: 'target',
+    canteen: 'utensils',
   };
   protected readonly savingBeta = signal(false);
 
@@ -385,6 +388,7 @@ export class Settings {
     this.auth.forgetSession();
     this.profiles.clear();
     this.reviewDrafts.clear();
+    this.placeService.clear();
     this.closeDelete();
     await this.router.navigate(['/login'], { queryParams: { slettet: 1 } });
   }
@@ -394,6 +398,7 @@ export class Settings {
     this.profiles.clear();
     // An unsaved review holds the user's food text; never show it to the next user.
     this.reviewDrafts.clear();
+    this.placeService.clear();
     await this.router.navigateByUrl('/login');
   }
 }

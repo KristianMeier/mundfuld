@@ -8,6 +8,7 @@ import {
   diaryEntries,
   favorites,
   foods,
+  places,
   profiles,
   savedMealItems,
   savedMeals,
@@ -53,6 +54,7 @@ export async function exportUserData(db: AppDb, userId: string): Promise<UserExp
     mealRows,
     itemRows,
     activityRows,
+    placeRows,
   ] = await Promise.all([
     db
       .select({
@@ -102,6 +104,7 @@ export async function exportUserData(db: AppDb, userId: string): Promise<UserExp
         fatG: diaryEntries.fatG,
         logSource: diaryEntries.logSource,
         aiRequestId: diaryEntries.aiRequestId,
+        placeId: diaryEntries.placeId,
         createdAt: diaryEntries.createdAt,
       })
       .from(diaryEntries)
@@ -168,6 +171,16 @@ export async function exportUserData(db: AppDb, userId: string): Promise<UserExp
       .from(activities)
       .where(eq(activities.userId, userId))
       .orderBy(asc(activities.startedAt)),
+    db
+      .select({
+        id: places.id,
+        name: places.name,
+        lastUsedAt: places.lastUsedAt,
+        createdAt: places.createdAt,
+      })
+      .from(places)
+      .where(eq(places.userId, userId))
+      .orderBy(asc(places.createdAt)),
   ]);
 
   const profile = profileRows[0];
@@ -212,13 +225,18 @@ export async function exportUserData(db: AppDb, userId: string): Promise<UserExp
       startedAt: iso(a.startedAt),
       createdAt: iso(a.createdAt),
     })),
+    places: placeRows.map((pl) => ({
+      ...pl,
+      lastUsedAt: isoOrNull(pl.lastUsedAt),
+      createdAt: iso(pl.createdAt),
+    })),
     aiRequests: aiRows.map((r) => ({ ...r, createdAt: iso(r.createdAt) })),
   };
 }
 
 /**
  * Deletes the user row. Every table with user data references users with ON DELETE CASCADE
- * (sessions, accounts, profiles, diary_entries, favorites, saved_meals → saved_meal_items, activities, ai_requests – checked by a test
+ * (sessions, accounts, profiles, diary_entries, favorites, saved_meals → saved_meal_items, activities, places, ai_requests – checked by a test
  * against the real migrations), so one statement removes everything atomically.
  * Returns false if the user did not exist.
  */

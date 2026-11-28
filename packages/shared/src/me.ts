@@ -96,6 +96,8 @@ export const UserExport = z.object({
       fatG: z.number(),
       logSource: z.string(),
       aiRequestId: z.nullable(z.string()),
+      /** Beta "canteen": the saved place. Additive: format version stays 1. */
+      placeId: z.nullable(z.string()),
       createdAt: z.string(),
     }),
   ),
@@ -127,6 +129,15 @@ export const UserExport = z.object({
       durationS: z.number(),
       kcal: z.nullable(z.number()),
       source: z.string(),
+      createdAt: z.string(),
+    }),
+  ),
+  /** Saved places (beta "canteen"). Additive: format version stays 1. */
+  places: z.array(
+    z.object({
+      id: z.string(),
+      name: z.string(),
+      lastUsedAt: z.nullable(z.string()),
       createdAt: z.string(),
     }),
   ),

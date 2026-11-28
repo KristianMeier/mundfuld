@@ -7,6 +7,7 @@ Prioritet: **P1** = før appen vises til nogen · **P2** = før porteføljen er 
 ---
 
 ## 0. Ryd op efter testen
+
 - [ ] Slet testindgangene fra lørdag 28. nov., frokost (rugbrød, leverpostej, kaffe, letmælk – 273 kcal). De blev oprettet under gennemgangen.
 
 ---
@@ -52,6 +53,7 @@ Claude Code har bygget nogle ting anderledes end SPEC.md. Det kan være fine val
 ## 4. Det der virker (testet 28. nov.)
 
 Bare til orientering – ingen handling.
+
 - Dagbog med dato-navigation, kcal tilbage, protein/kulhydrat/fedt og fire måltider
 - "Log mad" med fire faner: Tal, Foto, Foto + tale, Skriv
 - Tekst-logning: "2 rugbrød med leverpostej og en kop kaffe med mælk" → 4 korrekte FCDB-varer, note om antagelser, 273 kcal
@@ -104,7 +106,9 @@ AI-logning med foto og tale er ikke længere unikt – MyFitnessPal, Lifesum, Lo
 Rækkefølgen er den anbefalede byggerækkefølge. Hver feature er færdig, når alle acceptkriterier er opfyldt og testet. Grundregel fra SPEC.md gælder stadig: **AI'en må aldrig opfinde næringsværdier.**
 
 ### 8.1 "Hvor kommer tallet fra?" – P2 · indsats S
+
 Gør grounding-princippet synligt for brugeren.
+
 - [ ] Et lille ⓘ-ikon ved næringsværdier (review-skærm, dagbogsdialog, søgeresultat, stregkodevisning) åbner et kildekort.
 - [ ] FCDB-vare: viser "Den Danske Fødevaredatabase v6.1 (DTU)", FoodID, fødevaregruppe og link til https://doi.org/10.11583/DTU.32312844.
 - [ ] Open Food Facts-vare: viser stregkode, link til produktsiden på openfoodfacts.org, tidspunkt for seneste opslag (`fetched_at`) og teksten "Data er indtastet af frivillige – tjek gerne pakken".
@@ -113,6 +117,7 @@ Gør grounding-princippet synligt for brugeren.
 - [ ] Tilgængeligt: kortet kan åbnes og lukkes med tastatur og har et beskrivende navn til skærmlæsere.
 
 ### 8.2 Ret med stemmen eller tekst på review-skærmen – P2 · indsats M
+
 - [ ] Knap "Ret med stemme" (+ tekstfelt) på review-skærmen. Eksempler: "nej, det var sødmælk", "kun én skive", "fjern kaffen", "tilføj en banan".
 - [ ] Backend: nyt endpoint `POST /api/log/refine` med den nuværende liste + rettelsen. Claude returnerer en **ændringsliste** via tool use (`update_quantity`, `replace_item`, `remove_item`, `add_item`) – ikke en ny liste fra bunden.
 - [ ] `replace_item`/`add_item` matches mod FCDB/OFF med samme matching som `/api/log/parse`. Claude vælger aldrig næringsværdier.
@@ -121,7 +126,9 @@ Gør grounding-princippet synligt for brugeren.
 - [ ] Mindst 10 nye eval-cases for rettelser i `evals/cases.jsonl`.
 
 ### 8.3 Engelsk sprog – P2 · indsats S–M
+
 Så udenlandske rekrutterer kan prøve appen.
+
 - [ ] Sprogvælger (Dansk/English) i Indstillinger **og** på login/demo-siden. Valget gemmes i profilen (og localStorage for ikke-loggede brugere).
 - [ ] Runtime-oversættelse (fx Transloco) – ikke en separat build pr. sprog. Alle tekster flyttes fra `da.ts` til oversættelsesfiler.
 - [ ] Fødevarenavne: brug FCDB's engelske navn (`name_en`), når sproget er engelsk; fallback til dansk.
@@ -131,7 +138,9 @@ Så udenlandske rekrutterer kan prøve appen.
 - [ ] Demo-tilstanden kan startes direkte på engelsk (fx `/demo?lang=en`).
 
 ### 8.4 Sammenligning med De officielle Kostråd – P2 · indsats M
+
 Den stærkeste danske vinkel – ingen udenlandsk konkurrent har det.
+
 - [ ] **Hent kostrådene fra den officielle kilde** (Fødevarestyrelsen, altomkost.dk) og gem de anbefalede mængder i en config-fil med kilde og dato. **Opfind ingen grænseværdier** – vis udvikleren tallene, før de bruges.
 - [ ] Afgræns til de kostråd, der kan beregnes ud fra FCDB's fødevaregrupper (fx fuldkorn, fisk, grøntsager og frugt). Dokumentér mapping fra FCDB-fødevaregrupper til kostråd i koden.
 - [ ] Ny visning under Historik: "Ugen og kostrådene" med neutrale bjælker (ingen rød farve, ingen "du har fejlet").
@@ -140,6 +149,7 @@ Den stærkeste danske vinkel – ingen udenlandsk konkurrent har det.
 - [ ] Vises kun, når der er logget mindst 4 dage i ugen (ellers "For få dage til at sige noget").
 
 ### 8.5 Flere måltider og tidspunkter i én besked – P3 · indsats S
+
 - [ ] Claude returnerer pr. vare et valgfrit `date_offset` (0 = i dag, −1 = i går) og `meal`, udledt af ord som "i går aftes", "til morgenmad", "i frokost".
 - [ ] Review-skærmen grupperer varerne efter dag/måltid, og hver gruppe kan flyttes.
 - [ ] Uden tidsangivelse bruges den valgte dato og måltid som i dag.
@@ -147,34 +157,42 @@ Den stærkeste danske vinkel – ingen udenlandsk konkurrent har det.
 - [ ] Eval-cases med tidsangivelser.
 
 ### 8.6 Fælles aftensmad – P3 · indsats M
+
 - [ ] Brugere kan forbinde sig som "husstand" via et invitationslink (begge skal acceptere).
 - [ ] Ved gem af et måltid: "Del med [navn]". Modtageren får måltidet som forslag i sin dagbog og retter sin egen portion, før det gemmes. Intet gemmes i en andens dagbog uden accept.
 - [ ] Forbindelsen kan fjernes når som helst. Privatlivspolitikken opdateres.
 
 ### 8.7 Opskrift → portion – P3 · indsats M
+
 (Var tidligere i fase 2.)
+
 - [ ] Indsæt opskrift som tekst (link er valgfrit og kun hvis siden kan hentes lovligt).
 - [ ] Claude udtrækker ingredienser + mængder + antal portioner; hver ingrediens matches mod FCDB/OFF og vises i en review-liste som ved logning.
 - [ ] Næring pr. portion = summen af ingredienser ÷ portioner. Gemmes som gemt måltid.
 
 ### 8.8 Kantine-tilstand – P3 · indsats S
-- [ ] Valgfri knap "Kantine/buffet" på Foto-fanen, der tilføjer kontekst til prompten (typiske danske kantineretter, buffet-portioner).
-- [ ] Brugeren kan gemme en kantine som sted; varer logget fra stedet vises først under "Seneste" næste gang.
+
+- [x] Valgfri knap "Kantine/buffet" på Foto-fanen, der tilføjer kontekst til prompten (typiske danske kantineretter, buffet-portioner).
+- [x] Brugeren kan gemme en kantine som sted; varer logget fra stedet vises først under "Seneste" næste gang.
 
 ### 8.9 Del til Mundfuld (Web Share Target) – P3 · indsats M
+
 - [ ] PWA-manifestet registrerer Mundfuld som delingsmål for billeder, så man kan dele et madbillede fra galleriet direkte til Foto-fanen.
 - [ ] **Verificér browserunderstøttelse før bygning** (forventet: Android/Chrome med installeret PWA; iOS Safari understøtter det formentlig ikke). Skjul funktionen, hvor den ikke virker.
 
 ### 8.10 "Hvad mangler jeg i dag?" – P3 · indsats S
+
 - [ ] Når proteinmålet ikke er nået: 3 forslag fra FCDB (og brugerens egne favoritter) med høj protein pr. kcal, der passer inden for de resterende kalorier.
 - [ ] Tallene beregnes i backenden fra FCDB. Claude må kun formulere teksten.
 - [ ] Ingen forslag, hvis der ikke er kalorier tilbage – aldrig opfordring til at spise mindre.
 
 ### 8.11 Offentlig side "Sådan virker AI'en" – P3 · indsats S
+
 - [ ] Side på `/saadan-virker-det` (linket fra login og README) med: flowdiagram, grounding-princippet, seneste eval-resultater (indlæses fra `evals/results`), eksempler på svære cases og kendte begrænsninger.
 - [ ] Findes på dansk og engelsk (afhænger af 8.3).
 
 ### 8.12 Log uden net – P3 · indsats M
+
 - [ ] Når der ikke er net: tekst og komprimerede billeder lægges i en kø (IndexedDB) med besked "Gemt – sendes, når du er online".
 - [ ] Køen sendes automatisk, når nettet er tilbage, og brugeren får review-skærmen som normalt.
 - [ ] Tale kræver net (Scribe) – vis det tydeligt.

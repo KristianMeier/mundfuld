@@ -8,6 +8,7 @@ import {
   nutritionForGrams,
 } from '@mundfuld/shared';
 import { BarcodeService } from '../../core/api/barcode.service';
+import { PlaceService } from '../../core/api/places.service';
 import { ProfileService } from '../../core/api/profile.service';
 import { DiaryService, FoodService } from '../../core/api/diary.service';
 import { SavedMealsService } from '../../core/api/saved-meals.service';
@@ -60,7 +61,7 @@ describe('Search', () => {
     vi.useFakeTimers();
     foods.search.mockReset().mockResolvedValue([leverpostej]);
     foods.favorites.mockReset().mockResolvedValue([]);
-    foods.recent.mockReset().mockResolvedValue([leverpostej]);
+    foods.recent.mockReset().mockResolvedValue({ items: [leverpostej], fromPlace: 0 });
     foods.detail.mockReset().mockResolvedValue(detail);
     add.mockReset().mockResolvedValue([]);
     searchOff.mockReset().mockResolvedValue([]);
@@ -184,7 +185,10 @@ describe('Search', () => {
   });
 
   it('refuses foods with incomplete nutrition', async () => {
-    foods.recent.mockResolvedValue([{ ...leverpostej, per100g: { ...per100g, protein: null } }]);
+    foods.recent.mockResolvedValue({
+      items: [{ ...leverpostej, per100g: { ...per100g, protein: null } }],
+      fromPlace: 0,
+    });
     const { el, settle } = await setup();
     (el.querySelector('section ul button') as HTMLButtonElement).click();
     await settle();
@@ -294,6 +298,51 @@ describe('Search', () => {
       await settle();
       expect(el.querySelector('[role=alert]')).toBeNull();
       expect(saved.list).toHaveBeenCalledTimes(2);
+    });
+  });
+
+  describe('beta "canteen"', () => {
+    const PLACE = '77777777-7777-4777-8777-777777777777';
+    const rugbrod: FoodSummary = {
+      ...leverpostej,
+      id: '22222222-2222-4222-8222-222222222222',
+      name: 'Rugbrød',
+    };
+
+    afterEach(() => profile.set(null));
+
+    it('shows the active place’s foods first under their own heading', async () => {
+      profile.set({ betaFeatures: ['canteen'] });
+      const places = TestBed.inject(PlaceService);
+      places.places.set([{ id: PLACE, name: 'Kantinen', lastUsedAt: null }]);
+      places.loaded.set(true);
+      places.activeId.set(PLACE);
+      foods.recent.mockImplementation((id?: string | null) =>
+        Promise.resolve(
+          id === PLACE
+            ? { items: [rugbrod, leverpostej], fromPlace: 1 }
+            : { items: [leverpostej, rugbrod], fromPlace: 0 },
+        ),
+      );
+      const { el, settle } = await setup();
+      expect(foods.recent).toHaveBeenCalledWith(PLACE);
+      const atPlace = el.querySelector('[data-testid=recent-at-place]');
+      expect(atPlace?.textContent).toContain(da.canteen.recentAt('Kantinen'));
+      expect(atPlace?.textContent).toContain('Rugbrød');
+      expect(atPlace?.textContent).not.toContain('Leverpostej');
+
+      const select = el.querySelector<HTMLSelectElement>('[data-testid=recent-place]')!;
+      select.value = '';
+      select.dispatchEvent(new Event('change'));
+      await settle();
+      expect(foods.recent).toHaveBeenLastCalledWith(null);
+      expect(el.querySelector('[data-testid=recent-at-place]')).toBeNull();
+    });
+
+    it('asks for the plain list without the switch', async () => {
+      const { el } = await setup();
+      expect(foods.recent).toHaveBeenCalledWith();
+      expect(el.querySelector('[data-testid=recent-place]')).toBeNull();
     });
   });
 });

@@ -26,7 +26,7 @@ import {
   transcribeLog,
 } from '../services/log-parse.js';
 import type { AudioInput, Transcriber } from '../services/scribe.js';
-import { userHasBeta } from '../services/beta.js';
+import { userBetaFeatures, userHasBeta } from '../services/beta.js';
 import { REFINE_FORBIDDEN, refineLog } from '../services/log-refine.js';
 
 /** Burst limit on /api/log per user (SPEC.md 11); the daily limit is counted in the database. */
@@ -262,7 +262,13 @@ export function logRouter(
         if (imageFile && audioFile && imageFile.size + audioFile.size > LOG_UPLOAD_MAX_BYTES) {
           throw new LogError(413, 'PAYLOAD_TOO_LARGE', IMAGE_MESSAGES.together);
         }
-        input = { ...parsed.data, ...(audio ? { audio } : {}), ...(image ? { image } : {}) };
+        const { canteen, ...fields } = parsed.data;
+        input = {
+          ...fields,
+          ...(audio ? { audio } : {}),
+          ...(image ? { image } : {}),
+          ...(canteen === 'true' && image ? { canteen: true } : {}),
+        };
       } catch (err) {
         sendLogError(res, err);
         return;
@@ -279,7 +285,10 @@ export function logRouter(
       const d = deps(res);
       const userId = userIdOf(res.locals);
       // Beta "multiMeal": time words move items to other days/meals only with the switch on.
-      if (await userHasBeta(d.db, userId, 'multiMeal')) input = { ...input, multiMeal: true };
+      const beta = await userBetaFeatures(d.db, userId);
+      if (beta.includes('multiMeal')) input = { ...input, multiMeal: true };
+      // Beta "canteen": the photo tabs' "Kantine/buffet" toggle only counts with the switch on.
+      if (input.canteen && !beta.includes('canteen')) input = { ...input, canteen: false };
       res.json(await parseLog(d, userId, input));
     } catch (err) {
       sendLogError(res, err);

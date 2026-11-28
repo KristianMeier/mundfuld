@@ -61,6 +61,8 @@ type Case = {
   allow?: string[];
   /** Beta "multiMeal": parse with the switch on (time words → dateOffset/meal per item). */
   multiMeal?: boolean;
+  /** Beta "canteen" (TODO 8.8): photo with the "Kantine/buffet" toggle on (lunch). */
+  canteen?: boolean;
   /** Local time sent to Claude (default 2026-11-26T12:40, photos 18:30). */
   localTime?: string;
 };
@@ -189,9 +191,10 @@ async function runCase(
       ...(image ? { image } : {}),
       // Photo cases are dinner plates; text cases were written for lunch.
       localTime: c.localTime ?? (isPhoto(c.mode) ? '2026-11-26T18:30' : '2026-11-26T12:40'),
-      meal: isPhoto(c.mode) ? 'dinner' : 'lunch',
+      meal: isPhoto(c.mode) && !c.canteen ? 'dinner' : 'lunch',
       mealChosenByUser: false,
       ...(c.multiMeal ? { multiMeal: true } : {}),
+      ...(c.canteen ? { canteen: true } : {}),
     });
     // Skipped items (grams outside 1–2000) count as missing.
     const { items } = await matchParsedItems(db, r.output, { multiMeal: c.multiMeal === true });

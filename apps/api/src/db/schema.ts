@@ -292,10 +292,13 @@ export const diaryEntries = pgTable(
     logSource: text('log_source').notNull(),
     /** Set when the entry came from an AI parse (review screen, M4). */
     aiRequestId: uuid('ai_request_id').references(() => aiRequests.id, { onDelete: 'set null' }),
+    /** Beta "canteen": the saved place (canteen) the entry was logged at, if any. */
+    placeId: uuid('place_id').references(() => places.id, { onDelete: 'set null' }),
     createdAt: timestamp('created_at', tz).defaultNow().notNull(),
   },
   (t) => [
     index('diary_entries_user_date_idx').on(t.userId, t.date),
+    index('diary_entries_place_idx').on(t.placeId),
     check('diary_entries_meal_ck', sql`${t.meal} in ('breakfast', 'lunch', 'dinner', 'snack')`),
     check(
       'diary_entries_log_source_ck',
@@ -393,5 +396,28 @@ export const activities = pgTable(
     check('activities_duration_ck', sql`${t.durationS} between 1 and 172800`),
     check('activities_kcal_ck', sql`${t.kcal} between 0 and 15000`),
     check('activities_sport_ck', sql`char_length(${t.sport}) between 1 and 40`),
+  ],
+);
+
+// ---------------------------------------------------------------------------
+// Places (beta "canteen", TODO 8.8): a canteen the user saved by name. Entries logged there
+// carry place_id, so "Seneste" can show that place's foods first next time.
+// ---------------------------------------------------------------------------
+
+export const places = pgTable(
+  'places',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    name: text('name').notNull(),
+    /** Last time entries were saved with this place (newest first in the list). */
+    lastUsedAt: timestamp('last_used_at', tz),
+    createdAt: timestamp('created_at', tz).defaultNow().notNull(),
+  },
+  (t) => [
+    unique('places_user_name_uq').on(t.userId, t.name),
+    check('places_name_ck', sql`char_length(${t.name}) between 1 and 60`),
   ],
 );

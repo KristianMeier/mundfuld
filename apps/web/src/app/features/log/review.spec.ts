@@ -3,6 +3,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { type FoodCandidate, type ParseResult, nutritionForGrams } from '@mundfuld/shared';
+import { PlaceService } from '../../core/api/places.service';
 import { ProfileService } from '../../core/api/profile.service';
 import { DiaryService, FoodService } from '../../core/api/diary.service';
 import { LogService } from '../../core/api/log.service';
@@ -219,6 +220,22 @@ describe('Review', () => {
       items: [{ foodId: ID.rugbrod, grams: 90, unit: 'skive', unitCount: 2, logSource: 'text' }],
     });
     expect(navigate).toHaveBeenCalled();
+  });
+
+  it('beta "canteen": saves with the place and moves it to the top', async () => {
+    const PLACE = '77777777-7777-4777-8777-777777777777';
+    const places = TestBed.inject(PlaceService);
+    places.places.set([
+      { id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', name: 'Hjemme', lastUsedAt: null },
+      { id: PLACE, name: 'Kantinen', lastUsedAt: null },
+    ]);
+    const { button, settle, fixture } = await render();
+    fixture.componentRef.setInput('placeId', PLACE);
+    await settle();
+    button(da.review.save)!.click();
+    await settle();
+    expect(add).toHaveBeenCalledWith(expect.objectContaining({ placeId: PLACE }));
+    expect(places.places()[0]).toMatchObject({ id: PLACE, lastUsedAt: expect.any(String) });
   });
 
   it('shows a friendly empty state with "Prøv igen" and "Søg manuelt"', async () => {

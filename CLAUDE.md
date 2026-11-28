@@ -151,6 +151,12 @@ Angular 22 (apps/web) · Express 5 + TypeScript (apps/api) · Neon Postgres (Fra
 - `multiMeal` (8.5): kun med kontakten sender parse `multiMeal` → `REPORT_FOOD_ITEMS_MULTI_SCHEMA` + `MULTI_MEAL_INSTRUCTION` i brugerbeskeden (systemprompten og det normale schema er uændrede). `itemWhen` renser offset (0…−7; længere tilbage → i dag + note). `ParseItem.dateOffset?/meal?`; `NewEntriesInput.items[].date?/meal?`. Offset regnes fra i dag; offset 0 = valgt dato. Web: review grupperes (`groupRows`), grupper kan flyttes. Evals: `tid-*` med `multiMeal: true` (17/17 dag/måltid, $0,045).
 - `whatsMissing` (8.10): `GET /api/suggestions/protein?date=` → `ProteinSuggestions` (status + tal; tekst fra `da.whatsMissing`, intet Claude-kald). Kandidater = `PROTEIN_FOODS` (FCDB FoodIDs + portion) og favoritter med ≥ 0,1 g protein/kcal; portioner krympes til resterende kcal (≥ halv portion). Ingen kcal tilbage → `no_room`, ingen forslag. Testdata `test/fixtures/protein-foods.json` (rigtige FCDB-rækker).
 
+## Beta "canteen" (TODO 8.8 Kantine-tilstand)
+- Beslutninger: `docs/decisions/beta-canteen.md`. Migration `0010_canteen_places` (tabellen `places` + `diary_entries.place_id` ON DELETE SET NULL) – **ikke kørt mod Neon endnu**.
+- Foto-fanerne: kontakten "Kantine/buffet" → multipart `canteen=true` → `CANTEEN_INSTRUCTION` i brugerbeskeden (kun med billede + beta-kontakten; systemprompten er uændret).
+- `GET/POST /api/places`, `DELETE /api/places/:id` (POST/DELETE 403 uden kontakten; maks. `PLACES_MAX` 20). `POST /api/diary/entries { placeId? }` (eget sted, ellers 404; sætter `last_used_at`). `GET /api/foods/recent?placeId=` → `{ items, fromPlace }` med stedets varer først. Med i eksporten (`places`, `diaryEntries[].placeId`) og `me.test.ts`.
+- Web: `PlaceService` (aktivt sted kun i hukommelsen; det senest brugte vælges, når kontakten slås til), `photo-log.ts` (kontakt, stedvalg, "Gem nyt sted", slet), søgesiden "Seneste fra <sted>" + "Vis seneste fra". Evals: `kantine-*`.
+
 ## Database og data
 - Én Neon-database (`mundfuld-db`, Frankfurt) deles af lokal udvikling og produktion.
 - FCDB-felter = deklarationskolonnerne (kcal 359, protein 317, kulhydrat 318, fedt 141, fibre 168, sukker 245, salt 327); resten i `foods.extra`. Godkendt af Kristian.
