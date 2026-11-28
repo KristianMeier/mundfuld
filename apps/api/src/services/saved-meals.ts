@@ -111,6 +111,19 @@ export async function createSavedMeal(
   if (source.length === 0) {
     throw new SavedMealError(400, 'EMPTY_MEAL', 'Måltidet er tomt – der er ikke noget at gemme.');
   }
+  return insertSavedMeal(db, userId, input.name, source);
+}
+
+/**
+ * Inserts a saved meal with its items (in this order), after the per-user limit check. Shared by
+ * "Gem som måltid" and beta "recipes" (POST /api/recipes).
+ */
+export async function insertSavedMeal(
+  db: AppDb,
+  userId: string,
+  name: string,
+  source: { foodId: string; grams: number; unit: string | null; unitCount: number | null }[],
+): Promise<SavedMeal> {
   const existing = await db
     .select({ id: savedMeals.id })
     .from(savedMeals)
@@ -125,7 +138,7 @@ export async function createSavedMeal(
 
   const [meal] = await db
     .insert(savedMeals)
-    .values({ userId, name: input.name })
+    .values({ userId, name })
     .returning({ id: savedMeals.id });
   const id = (meal as { id: string }).id;
   try {

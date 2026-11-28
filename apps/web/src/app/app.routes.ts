@@ -22,6 +22,13 @@ export const routes: Routes = [
     loadComponent: () => import('./features/log/log').then((m) => m.Log),
   },
   {
+    // Beta "recipes" (TODO 8.7); the page itself says how to switch it on.
+    path: 'opskrift',
+    canActivate: [authGuard, onboardedGuard],
+    title: 'Opskrift – Mundfuld.app',
+    loadComponent: () => import('./features/recipes/recipe').then((m) => m.Recipe),
+  },
+  {
     path: 'barcode',
     canActivate: [authGuard, onboardedGuard],
     title: 'Scan stregkode – Mundfuld.app',

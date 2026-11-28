@@ -258,9 +258,19 @@ export const SEARCH_DEBOUNCE_MS = 250;
           }
           @if (!pickMode()) {
             <section aria-labelledby="saved-title" data-testid="saved-meals">
-              <h2 id="saved-title" class="muted mb-2 px-1 text-sm font-semibold">
-                {{ t.savedMeals.title }}
-              </h2>
+              <div class="mb-2 flex items-center justify-between gap-2 px-1">
+                <h2 id="saved-title" class="muted text-sm font-semibold">
+                  {{ t.savedMeals.title }}
+                </h2>
+                @if (recipesOn()) {
+                  <a
+                    class="btn-quiet min-h-11 text-sm"
+                    routerLink="/opskrift"
+                    data-testid="add-recipe"
+                    ><app-icon name="utensils" [size]="16" />{{ t.recipes.entry }}</a
+                  >
+                }
+              </div>
               @if (savedMeals().length) {
                 <ul class="card divide-y divide-[var(--color-line)] overflow-hidden p-0">
                   @for (m of savedMeals(); track m.id) {
@@ -356,6 +366,8 @@ export class Search {
   private readonly profiles = inject(ProfileService);
   /** Beta "sources": ⓘ on the chosen food. */
   protected readonly sourcesOn = computed(() => hasBetaFeature(this.profiles.profile(), 'sources'));
+  /** Beta "recipes": "Tilføj opskrift" next to the saved meals. */
+  protected readonly recipesOn = computed(() => hasBetaFeature(this.profiles.profile(), 'recipes'));
   private readonly drafts = inject(ReviewDraftService);
 
   readonly dato = input<string | undefined>();

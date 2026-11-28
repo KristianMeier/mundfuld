@@ -79,7 +79,7 @@ export function parseRequestErrorMessage(
  * memory is per instance, so this only dampens bursts; the real limit is the database reservation
  * in parseLog().
  */
-function perMinuteLimiter(limit: number): RequestHandler {
+export function perMinuteLimiter(limit: number): RequestHandler {
   return rateLimit({
     windowMs: 60_000,
     limit,
