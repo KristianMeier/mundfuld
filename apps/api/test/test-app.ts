@@ -7,6 +7,7 @@ import type { AppDb } from '../src/services/food-search.js';
 import { type Transcriber, createMockTranscriber } from '../src/services/scribe.js';
 import type { OffClient } from '../src/services/off.js';
 import type { SocialProvidersConfig } from '../src/services/social-auth.js';
+import type { HouseholdLimits } from '../src/routes/household.js';
 import { fixtureOffClient } from './off.js';
 import { createTestDb } from './test-db.js';
 
@@ -28,6 +29,8 @@ export type TestAppOptions = {
   socialProviders?: SocialProvidersConfig;
   /** CRON_SECRET for the cron routes (default: none, so they refuse everything). */
   cronSecret?: string;
+  /** Household rate limits (default: high, so tests are not stopped by them). */
+  household?: HouseholdLimits;
 };
 
 /** Full app on an in-memory database with real Better Auth. */
@@ -59,6 +62,11 @@ export async function createTestApp(opts: TestAppOptions = {}): Promise<{
     demoPerIpPerHour: opts.demoPerIpPerHour ?? 1000,
     demoMaxPerHour: opts.demoMaxPerHour ?? 1000,
     cronSecret: () => opts.cronSecret,
+    household: opts.household ?? {
+      invitationsPerHour: 1000,
+      tokenChecksPerHour: 1000,
+      sharesPerHour: 1000,
+    },
   });
   return { app, db, close };
 }

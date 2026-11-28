@@ -71,6 +71,13 @@
       "when": 1795868142954,
       "tag": "0009_beta_features_activities",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1795881521310,
+      "tag": "0011_household",
+      "breakpoints": true
     }
   ]
 }

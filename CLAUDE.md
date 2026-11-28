@@ -151,6 +151,15 @@ Angular 22 (apps/web) · Express 5 + TypeScript (apps/api) · Neon Postgres (Fra
 - `multiMeal` (8.5): kun med kontakten sender parse `multiMeal` → `REPORT_FOOD_ITEMS_MULTI_SCHEMA` + `MULTI_MEAL_INSTRUCTION` i brugerbeskeden (systemprompten og det normale schema er uændrede). `itemWhen` renser offset (0…−7; længere tilbage → i dag + note). `ParseItem.dateOffset?/meal?`; `NewEntriesInput.items[].date?/meal?`. Offset regnes fra i dag; offset 0 = valgt dato. Web: review grupperes (`groupRows`), grupper kan flyttes. Evals: `tid-*` med `multiMeal: true` (17/17 dag/måltid, $0,045).
 - `whatsMissing` (8.10): `GET /api/suggestions/protein?date=` → `ProteinSuggestions` (status + tal; tekst fra `da.whatsMissing`, intet Claude-kald). Kandidater = `PROTEIN_FOODS` (FCDB FoodIDs + portion) og favoritter med ≥ 0,1 g protein/kcal; portioner krympes til resterende kcal (≥ halv portion). Ingen kcal tilbage → `no_room`, ingen forslag. Testdata `test/fixtures/protein-foods.json` (rigtige FCDB-rækker).
 
+## Fælles aftensmad (beta `household`, TODO 8.6)
+- Beslutninger: `docs/decisions/beta-household.md`. Migration `0011_household` (kun nye tabeller) – **ikke kørt mod Neon endnu** (kan blive omnummereret ved merge).
+- Tabeller: `households`, `household_members` (PK `user_id` → én husstand pr. bruger), `household_invitations` (kun `token_hash`), `shared_meals` (+ `shared_meal_items`). Alle med `ON DELETE CASCADE`, med i eksporten og i `me.test.ts`.
+- `/api/household` (`routes/household.ts`, `services/household.ts`): invitér (beta, maks 3 aktive links, 7 dage, engangs), forhåndsvis/accept med `{ token }` i body (link = `/husstand#<token>`), forlad (virker uden beta), del (`{ date, meal, toUserIds }` – serveren kopierer afsenderens egen dagbog til medlemmer af samme husstand), indgående forslag, accept med egne gram (via `addEntries`, `logSource 'repeat'`), slet (kun afsender/modtager). Forslag udløber efter 3 dage. Maks 6 medlemmer. Demo-brugere: 403.
+- Kun fornavn til andre (`householdFirstName` i shared; navn = emailens lokale del → "Mundfuld-bruger"). Aldrig email.
+- Rate limits (`AppDeps.household`; tests sætter dem højt): 10 links/time, 30 token-tjek/time, 30 delinger/time pr. bruger.
+- Cron `transcript-cleanup` sletter også udløbne links/forslag og husstande med < 2 medlemmer.
+- Web: `features/household/` (Indstillinger-sektion, `/husstand`, "Del"-dialog og forslag i dagbogen). Appen har ikke UI endnu.
+
 ## Database og data
 - Én Neon-database (`mundfuld-db`, Frankfurt) deles af lokal udvikling og produktion.
 - FCDB-felter = deklarationskolonnerne (kcal 359, protein 317, kulhydrat 318, fedt 141, fibre 168, sukker 245, salt 327); resten i `foods.extra`. Godkendt af Kristian.

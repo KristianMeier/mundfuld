@@ -109,6 +109,11 @@ describe('GET /api/cron/transcript-cleanup', () => {
       model: 'fake',
     });
     expect(rows.find((r) => r.id === inserted[1]?.id)?.transcript).toBe('ny');
-    expect((await cron('/api/cron/transcript-cleanup')).body).toEqual({ clearedTranscripts: 0 });
+    expect((await cron('/api/cron/transcript-cleanup')).body).toEqual({
+      clearedTranscripts: 0,
+      expiredInvitations: 0,
+      expiredSharedMeals: 0,
+      emptyHouseholds: 0,
+    });
   });
 });

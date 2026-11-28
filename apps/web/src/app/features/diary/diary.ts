@@ -32,11 +32,23 @@ import { type Amount, AmountPicker } from '../../shared/ui/amount-picker';
 import { Icon } from '../../shared/ui/icon';
 import { SourceInfo } from '../../shared/ui/source-info';
 import { WhatsMissing } from './whats-missing';
+import { ShareMealDialog } from '../household/share-meal-dialog';
+import { SharedMeals } from '../household/shared-meals';
 
 /** The diary (SPEC.md F3): one day, four meals, totals against optional targets. */
 @Component({
   selector: 'app-diary',
-  imports: [FormsModule, RouterLink, DaNumberPipe, AmountPicker, Icon, SourceInfo, WhatsMissing],
+  imports: [
+    FormsModule,
+    RouterLink,
+    DaNumberPipe,
+    AmountPicker,
+    Icon,
+    SourceInfo,
+    WhatsMissing,
+    SharedMeals,
+    ShareMealDialog,
+  ],
   template: `
     <main class="page-wide">
       <div class="lg:grid lg:grid-cols-[360px_minmax(0,1fr)] lg:items-start lg:gap-10">
@@ -251,6 +263,10 @@ import { WhatsMissing } from './whats-missing';
               </div>
             }
 
+            @if (householdOn()) {
+              <app-shared-meals (saved)="onSharedSaved($event)" />
+            }
+
             @if (whatsMissingOn() && d.targets.protein !== null) {
               <app-whats-missing [date]="date()" [day]="d" (added)="refresh(date())" />
             }
@@ -405,6 +421,17 @@ import { WhatsMissing } from './whats-missing';
                       >
                         <app-icon name="bookmark" [size]="16" />{{ t.savedMeals.saveAs }}
                       </button>
+                      @if (householdOn()) {
+                        <button
+                          type="button"
+                          class="btn-quiet text-[15px] font-medium"
+                          [attr.aria-label]="t.household.shareMealLabel(t.diary.meals[meal])"
+                          (click)="openShare(meal)"
+                          [attr.data-testid]="'share-meal-' + meal"
+                        >
+                          <app-icon name="users" [size]="16" />{{ t.household.shareMeal }}
+                        </button>
+                      }
                     }
                   </div>
                 </div>
@@ -422,6 +449,10 @@ import { WhatsMissing } from './whats-missing';
         </div>
       </div>
     </main>
+
+    @if (householdOn()) {
+      <app-share-meal-dialog (shared)="onShared($event)" />
+    }
 
     <dialog
       #saveMealDialog
@@ -585,6 +616,10 @@ export class Diary {
   /** Beta "whatsMissing": protein suggestions under the plate. */
   protected readonly whatsMissingOn = computed(() =>
     hasBetaFeature(this.profiles.profile(), 'whatsMissing'),
+  );
+  /** Beta "household": suggestions from the household and "Del" under each meal. */
+  protected readonly householdOn = computed(() =>
+    hasBetaFeature(this.profiles.profile(), 'household'),
   );
   /** Beta "sources": ⓘ in the entry dialog. */
   protected readonly sourcesOn = computed(() => hasBetaFeature(this.profiles.profile(), 'sources'));
@@ -771,6 +806,24 @@ export class Diary {
       this.closeEdit();
       this.error.set(apiErrorMessage(err));
     }
+  }
+
+  private readonly shareDialog = viewChild(ShareMealDialog);
+
+  protected openShare(meal: Meal): void {
+    void this.shareDialog()?.open(this.date(), meal);
+  }
+
+  /** "Del" sent the meal as a suggestion to the chosen members. */
+  protected onShared(message: string): void {
+    this.status.set(message);
+    this.notice.set(message);
+  }
+
+  /** A household suggestion was saved into this user's own diary. */
+  protected onSharedSaved(message: string): void {
+    this.notice.set(message);
+    void this.refresh(this.date());
   }
 
   protected openSaveMeal(meal: Meal): void {

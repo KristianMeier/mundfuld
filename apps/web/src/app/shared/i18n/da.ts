@@ -514,6 +514,10 @@ export const da = {
         title: 'Hvad mangler jeg i dag?',
         description: 'Forslag med meget protein, når proteinmålet ikke er nået.',
       },
+      household: {
+        title: 'Fælles aftensmad',
+        description: 'Del et måltid med din husstand – hver især retter sin egen portion.',
+      },
     },
     saved: 'Gemt ✓',
   },
@@ -599,6 +603,82 @@ export const da = {
     add: (name: string) => `Tilføj ${name}`,
     source: 'Tallene kommer fra FCDB (DTU) og dine favoritter. Forslagene er kun idéer.',
   },
+  /** Beta "household" (TODO 8.6 "Fælles aftensmad"): settings, invitation page, diary. */
+  household: {
+    title: 'Husstand',
+    intro:
+      'Del et måltid med dem, du spiser sammen med. De får det som et forslag og retter selv deres portion, før det gemmes i deres dagbog.',
+    loading: 'Henter husstanden…',
+    none: 'Du er ikke i en husstand endnu. Inviter en, du spiser sammen med.',
+    alone: 'Der er ingen andre i husstanden lige nu. Inviter en, du spiser sammen med.',
+    members: 'Medlemmer',
+    me: (name: string) => `${name} (dig)`,
+    invite: 'Lav invitationslink',
+    inviting: 'Laver link…',
+    linkLabel: 'Invitationslink',
+    linkHint: (date: string) =>
+      `Send linket til den, du vil invitere. Det virker én gang og udløber ${date}. Den anden skal selv acceptere.`,
+    copy: 'Kopiér link',
+    copied: 'Linket er kopieret ✓',
+    share: 'Del link',
+    shareText: 'Vil du dele aftensmad med mig i Mundfuld?',
+    openLinks: (n: number) => (n === 1 ? '1 ubrugt link' : `${n} ubrugte links`),
+    linkExpires: (date: string) => `Udløber ${date}`,
+    revoke: 'Træk tilbage',
+    revoked: 'Linket er trukket tilbage',
+    leave: 'Forlad husstanden',
+    leaveConfirm:
+      'Vil du forlade husstanden? Forslag, der venter, fjernes, og I kan ikke længere dele måltider.',
+    left: 'Du har forladt husstanden',
+    shown: 'De andre i husstanden ser kun dit fornavn – aldrig din email.',
+    // Invitation page (/husstand#<token>)
+    joinTitle: 'Invitation til fælles aftensmad',
+    joinText: (name: string, count: number) =>
+      count > 1
+        ? `${name} inviterer dig med i en husstand med ${count} personer i Mundfuld.`
+        : `${name} inviterer dig til at dele aftensmad i Mundfuld.`,
+    joinWhat:
+      'Når I er i samme husstand, kan I sende måltider til hinanden som forslag. Intet gemmes i din dagbog, før du selv har rettet portionen og trykket gem. De andre ser kun dit fornavn. Du kan forlade husstanden når som helst under Indstillinger.',
+    accept: 'Ja, deltag',
+    decline: 'Nej tak',
+    joined: 'Du er nu med i husstanden ✓',
+    declined: 'Du har sagt nej tak. Linket er ikke brugt.',
+    noToken: 'Linket mangler en del. Bed om et nyt link.',
+    loginFirst: 'Log ind eller opret en konto, og åbn så linket igen.',
+    toLogin: 'Log ind',
+    toSignup: 'Opret konto',
+    toDiary: 'Gå til dagbogen',
+    // Diary: share a meal
+    shareMeal: 'Del',
+    shareMealLabel: (meal: string) => `Del ${meal.toLowerCase()} med husstanden`,
+    shareTitle: (meal: string) => `Del ${meal.toLowerCase()}`,
+    shareText2:
+      'Måltidet sendes som et forslag. Den anden retter selv sin portion, før det gemmes.',
+    shareWith: 'Del med',
+    shareSend: 'Send forslag',
+    shareCancel: 'Annuller',
+    shareNone: 'Vælg mindst én.',
+    shared: (names: string) => `Sendt til ${names} ✓`,
+    // Diary: incoming suggestions
+    suggestionsTitle: 'Forslag fra din husstand',
+    suggestionFrom: (name: string, meal: string, day: string) =>
+      `${name} har delt ${meal.toLowerCase()} ${day}`,
+    suggestionHint: 'Ret til din egen portion. Fjern fluebenet ved det, du ikke fik.',
+    grams: 'gram',
+    gramsLabel: (food: string) => `Gram ${food}`,
+    include: (food: string) => `Tag ${food} med`,
+    portion: 'Portion',
+    portionLabel: (factor: string) => `${factor} portion`,
+    saveTo: 'Gem i',
+    save: 'Gem i min dagbog',
+    saving: 'Gemmer…',
+    saved: 'Gemt i din dagbog ✓',
+    dismiss: 'Nej tak',
+    dismissed: 'Forslaget er fjernet',
+    expires: (date: string) => `Forsvinder ${date}`,
+    nothingSelected: 'Vælg mindst én vare.',
+    gramsInvalid: 'Skriv et antal gram mellem 1 og 5.000 ved hver vare.',
+  },
   /** Activities in the diary (beta "garmin", SPEC.md 15.1). Shared wording with the app. */
   activity: {
     title: 'Aktivitet',
@@ -655,6 +735,7 @@ export const da = {
           'Din kostdagbog: hvad du har spist, hvor meget, hvornår og næringsværdierne for det.',
           'Dine valg: mål for kalorier og protein (hvis du har sat dem), favoritter, gemte måltider, indstillingen “Send automatisk” og hvilke beta-features du har slået til.',
           'Hvis du slår “Garmin-aktivitet” til og tilføjer en .FIT-fil: dato, starttidspunkt, sportsgren, varighed og kalorier for hver aktivitet. Filen læses på din egen telefon eller computer – GPS-spor, puls og alt andet i filen sendes aldrig til os.',
+          'Hvis du slår “Fælles aftensmad” til og er med i en husstand: hvem der er med i husstanden, dine invitationslinks (kun som et hash) og de måltider, du har delt eller fået delt, indtil de er gemt, afvist eller udløbet.',
           'Det, du skriver eller siger, når du logger mad med AI (som tekst), plus tekniske oplysninger om kaldet (fx hvor lang tid det tog). Teksten slettes automatisk efter 30 dage.',
           'Login-sessioner: tidspunkt, IP-adresse og browser, så du kan forblive logget ind og vi kan opdage misbrug.',
         ],
@@ -672,8 +753,20 @@ export const da = {
         id: 'hvorfor',
         title: 'Hvorfor – og vores grundlag',
         items: [
-          'Vi bruger dine data til én ting: at vise dig din egen kostdagbog og hjælpe dig med at logge mad.',
+          'Vi bruger dine data til én ting: at vise dig din egen kostdagbog og hjælpe dig med at logge mad – og, hvis du selv vælger det, at dele et måltid med din husstand.',
           'Hvad du spiser, kan sige noget om dit helbred. Derfor behandler vi det kun med dit udtrykkelige samtykke, som du giver, når du opretter kontoen. Du kan til enhver tid trække det tilbage ved at slette din konto.',
+        ],
+      },
+      {
+        id: 'husstand',
+        title: 'Fælles aftensmad (husstand)',
+        items: [
+          'Funktionen er frivillig. Du kommer kun med i en husstand, hvis du selv trykker “Ja, deltag” på et invitationslink. Linket virker én gang og udløber efter 7 dage.',
+          'De andre i husstanden ser kun dit fornavn – aldrig din email, dine mål, din dagbog eller noget andet om dig.',
+          'Når du trykker “Del” på et måltid, får de personer, du vælger, varerne og mængderne fra det måltid som et forslag. Det er det eneste fra din dagbog, de kan se.',
+          'Intet gemmes i en andens dagbog, før personen selv har rettet portionen og trykket gem. Det, der gemmes, er deres egne data. Forslag, der ikke bliver gemt, slettes efter 3 dage.',
+          'Du kan forlade husstanden når som helst under Indstillinger. Så slettes de forslag, der venter til eller fra dig, og dine ubrugte links. Sletter du kontoen, sker det samme.',
+          'Demo-konti kan ikke være med i en husstand.',
         ],
       },
       {
@@ -701,6 +794,7 @@ export const da = {
         items: [
           'Din konto og dagbog gemmes, indtil du sletter kontoen.',
           'Teksten fra AI-logninger (det, du skrev eller sagde) slettes efter 30 dage.',
+          'Delte måltider, der ikke er gemt, slettes efter 3 dage, og ubrugte invitationslinks efter 7 dage.',
           'Prøver du demoen, slettes demo-kontoen og alle dens data efter 24 timer.',
         ],
       },

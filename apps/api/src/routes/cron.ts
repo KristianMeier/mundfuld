@@ -2,6 +2,7 @@ import { timingSafeEqual } from 'node:crypto';
 import { type RequestHandler, Router } from 'express';
 import { apiError } from '@mundfuld/shared';
 import type { AppDb } from '../services/food-search.js';
+import { purgeExpiredHouseholdData } from '../services/household.js';
 import { deleteExpiredDemoUsers, purgeOldTranscripts } from '../services/retention.js';
 
 /**
@@ -36,7 +37,9 @@ export function cronRouter(getDb: () => AppDb, getSecret: () => string | undefin
   });
 
   router.get('/transcript-cleanup', async (_req, res) => {
-    res.json({ clearedTranscripts: await purgeOldTranscripts(getDb()) });
+    // Daily retention job: AI transcripts after 30 days, expired household links/suggestions.
+    const clearedTranscripts = await purgeOldTranscripts(getDb());
+    res.json({ clearedTranscripts, ...(await purgeExpiredHouseholdData(getDb())) });
   });
 
   return router;

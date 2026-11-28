@@ -130,6 +130,32 @@ export const UserExport = z.object({
       createdAt: z.string(),
     }),
   ),
+  /** Beta "household": my membership (no other member's data). Additive: version stays 1. */
+  household: z.nullable(z.object({ householdId: z.string(), joinedAt: z.string() })),
+  /** My invitation links (never the token – only its hash is stored). */
+  householdInvitations: z.array(
+    z.object({ id: z.string(), createdAt: z.string(), expiresAt: z.string() }),
+  ),
+  /** Meals I shared ("sent") or that were shared with me ("received") and still wait. */
+  sharedMeals: z.array(
+    z.object({
+      id: z.string(),
+      direction: z.enum(['sent', 'received']),
+      date: z.string(),
+      meal: z.string(),
+      createdAt: z.string(),
+      expiresAt: z.string(),
+      items: z.array(
+        z.object({
+          foodId: z.string(),
+          foodName: z.string(),
+          grams: z.number(),
+          unit: z.nullable(z.string()),
+          unitCount: z.nullable(z.number()),
+        }),
+      ),
+    }),
+  ),
   aiRequests: z.array(
     z.object({
       id: z.string(),

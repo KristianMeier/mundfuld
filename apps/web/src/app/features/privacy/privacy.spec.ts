@@ -45,6 +45,15 @@ describe('Privacy', () => {
     expect(text).toMatch(/Billeder og lydoptagelser gemmes aldrig/);
   });
 
+  it('says what a household shares: first name and the meals you choose, never email', () => {
+    const text = render().textContent ?? '';
+    expect(text).toContain('Fælles aftensmad (husstand)');
+    expect(text).toMatch(/ser kun dit fornavn – aldrig din email/);
+    expect(text).toMatch(/Intet gemmes i en andens dagbog/);
+    expect(text).toContain('3 dage');
+    expect(text).toContain('Demo-konti kan ikke være med i en husstand');
+  });
+
   it('has one h1 and a heading per section, and links back to login when logged out', () => {
     const el = render();
     expect(el.querySelectorAll('h1')).toHaveLength(1);

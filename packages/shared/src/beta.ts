@@ -5,7 +5,14 @@ import * as z from 'zod/mini';
  * profiles.beta_features. A feature's UI only appears when its switch is on. Removing a key
  * here is safe: the server drops unknown keys when it reads the profile.
  */
-export const BETA_FEATURES = ['garmin', 'sources', 'refine', 'multiMeal', 'whatsMissing'] as const;
+export const BETA_FEATURES = [
+  'garmin',
+  'sources',
+  'refine',
+  'multiMeal',
+  'whatsMissing',
+  'household',
+] as const;
 export const BetaFeature = z.enum(BETA_FEATURES);
 export type BetaFeature = z.infer<typeof BetaFeature>;
 

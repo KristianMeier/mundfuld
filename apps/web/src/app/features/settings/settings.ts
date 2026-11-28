@@ -20,6 +20,7 @@ import { da } from '../../shared/i18n/da';
 import { ThemeSwitcher } from '../../shared/ui/theme-switcher';
 import { Icon } from '../../shared/ui/icon';
 import { ReviewDraftService } from '../log/review-draft';
+import { HouseholdSettings } from '../household/household-settings';
 
 /**
  * Settings and data (SPEC.md F11): targets, "Send automatisk", theme, export, account
@@ -27,7 +28,7 @@ import { ReviewDraftService } from '../log/review-draft';
  */
 @Component({
   selector: 'app-settings',
-  imports: [RouterLink, ThemeSwitcher, Icon],
+  imports: [RouterLink, ThemeSwitcher, Icon, HouseholdSettings],
   styles: `
     dialog::backdrop {
       background: rgb(0 0 0 / 0.4);
@@ -108,6 +109,10 @@ import { ReviewDraftService } from '../log/review-draft';
         </div>
         <p class="muted mt-2 px-1 text-sm">{{ beta.hint }}</p>
       </section>
+
+      @if (betaOn('household')) {
+        <app-household-settings />
+      }
 
       <section aria-labelledby="theme-h">
         <h2 id="theme-h" class="sr-only">{{ t.themeTitle }}</h2>
@@ -272,6 +277,7 @@ export class Settings {
     refine: 'mic',
     multiMeal: 'clock',
     whatsMissing: 'target',
+    household: 'users',
   };
   protected readonly savingBeta = signal(false);
 

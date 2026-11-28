@@ -18,6 +18,7 @@ import { savedMealsRouter } from './routes/saved-meals.js';
 import { enabledProviders } from './services/social-auth.js';
 import { activitiesRouter } from './routes/activities.js';
 import { suggestionsRouter } from './routes/suggestions.js';
+import { type HouseholdLimits, householdRouter } from './routes/household.js';
 import { type FoodParser, parserFromEnv } from './services/claude.js';
 import type { AppDb } from './services/food-search.js';
 import { DEFAULT_AI_DAILY_LIMIT } from './services/log-parse.js';
@@ -48,6 +49,8 @@ export type AppDeps = {
   demoMaxPerHour?: number;
   /** Vercel Cron secret (env CRON_SECRET). Unset = cron endpoints refuse every request. */
   cronSecret?: () => string | undefined;
+  /** Rate limits on household invitations and sharing (beta "household"). */
+  household?: HouseholdLimits;
 };
 
 function positiveInt(value: string | undefined, fallback: number): number {
@@ -117,6 +120,7 @@ export function createApp(deps: AppDeps = defaultDeps()): Express {
   api.use('/saved-meals', authed, savedMealsRouter(deps.db));
   api.use('/activities', authed, activitiesRouter(deps.db));
   api.use('/suggestions', authed, suggestionsRouter(deps.db));
+  api.use('/household', authed, householdRouter(deps.db, deps.household));
   // Export, delete and the consent endpoint must work before a Google/Apple user has consented.
   api.use(
     '/me',

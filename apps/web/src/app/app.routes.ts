@@ -53,6 +53,13 @@ export const routes: Routes = [
     loadComponent: () => import('./features/privacy/privacy').then((m) => m.Privacy),
   },
   {
+    // Household invitation link (beta "household"): /husstand#<token>. No guard: a
+    // logged-out user is asked to log in and open the link again (the token stays in the #).
+    path: 'husstand',
+    title: 'Invitation – Mundfuld.app',
+    loadComponent: () => import('./features/household/join').then((m) => m.HouseholdJoin),
+  },
+  {
     path: 'onboarding',
     canActivate: [authGuard],
     title: 'Kom i gang – Mundfuld.app',

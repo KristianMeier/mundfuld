@@ -5,6 +5,7 @@ import type { Activity, DiaryDay, DiaryEntry, Profile } from '@mundfuld/shared';
 import { ActivityFileError, ActivityService } from '../../core/api/activity.service';
 import { DiaryService, FoodService } from '../../core/api/diary.service';
 import { ProfileService } from '../../core/api/profile.service';
+import { HouseholdService } from '../../core/api/household.service';
 import { SavedMealsService } from '../../core/api/saved-meals.service';
 import { AuthService } from '../../core/auth/auth.service';
 import { formatDayDa } from '../../shared/format/date';
@@ -64,6 +65,11 @@ const run: Activity = {
 describe('Diary', () => {
   const day = vi.fn();
   const saveFromDiary = vi.fn();
+  const householdApi = {
+    get: vi.fn(async () => ({ household: null, invitations: [] })),
+    incoming: vi.fn(async () => []),
+    share: vi.fn(),
+  };
   const activityApi = {
     day: vi.fn(),
     add: vi.fn(),
@@ -102,6 +108,7 @@ describe('Diary', () => {
         { provide: ActivityService, useValue: activityApi },
         { provide: AuthService, useValue: { signOut: vi.fn() } },
         { provide: SavedMealsService, useValue: { saveFromDiary } },
+        { provide: HouseholdService, useValue: householdApi },
       ],
     }).compileComponents();
     const fixture = TestBed.createComponent(Diary);
@@ -332,6 +339,22 @@ describe('Diary', () => {
       expect(el.querySelector('[data-testid=notice]')?.textContent).toContain(
         da.savedMeals.saved('Min morgenmad'),
       );
+    });
+  });
+
+  describe('beta "household"', () => {
+    it('shows nothing about the household when the beta feature is off', async () => {
+      householdApi.incoming.mockClear();
+      const el = await render(dayWith(null, [bread]));
+      expect(el.querySelector('[data-testid=share-meal-breakfast]')).toBeNull();
+      expect(householdApi.incoming).not.toHaveBeenCalled();
+    });
+
+    it('offers "Del" on meals with entries and loads suggestions', async () => {
+      const el = await render(dayWith(null, [bread]), { betaFeatures: ['household'] });
+      expect(el.querySelector('[data-testid=share-meal-breakfast]')).not.toBeNull();
+      expect(el.querySelector('[data-testid=share-meal-lunch]')).toBeNull();
+      expect(householdApi.incoming).toHaveBeenCalled();
     });
   });
 });
