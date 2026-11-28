@@ -11,6 +11,7 @@ export default tseslint.config(
       '**/.angular/**',
       '**/coverage/**',
       '.vercel/**',
+      '.worktrees/**',
       // React Native app with its own toolchain (not an npm workspace): npm --prefix apps/mobile run check
       'apps/mobile/**',
     ],
