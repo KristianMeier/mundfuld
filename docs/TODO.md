@@ -153,9 +153,9 @@ Den stærkeste danske vinkel – ingen udenlandsk konkurrent har det.
 
 ### 8.7 Opskrift → portion – P3 · indsats M
 (Var tidligere i fase 2.)
-- [ ] Indsæt opskrift som tekst (link er valgfrit og kun hvis siden kan hentes lovligt).
-- [ ] Claude udtrækker ingredienser + mængder + antal portioner; hver ingrediens matches mod FCDB/OFF og vises i en review-liste som ved logning.
-- [ ] Næring pr. portion = summen af ingredienser ÷ portioner. Gemmes som gemt måltid.
+- [x] Indsæt opskrift som tekst (link er valgfrit og kun hvis siden kan hentes lovligt). Kun tekst – link er ikke bygget (beta `recipes`, `docs/decisions/beta-recipes.md`).
+- [x] Claude udtrækker ingredienser + mængder + antal portioner; hver ingrediens matches mod FCDB/OFF og vises i en review-liste som ved logning.
+- [x] Næring pr. portion = summen af ingredienser ÷ portioner. Gemmes som gemt måltid.
 
 ### 8.8 Kantine-tilstand – P3 · indsats S
 - [ ] Valgfri knap "Kantine/buffet" på Foto-fanen, der tilføjer kontekst til prompten (typiske danske kantineretter, buffet-portioner).

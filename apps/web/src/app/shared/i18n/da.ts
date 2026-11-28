@@ -408,6 +408,45 @@ export const da = {
     empty:
       'Ingen gemte måltider endnu. Tryk “Gem som måltid” under et måltid i dagbogen for at logge det igen med ét tryk.',
   },
+  /** Beta "recipes" (TODO 8.7): paste a recipe → a saved meal with one serving. */
+  recipes: {
+    title: 'Opskrift → portion',
+    entry: 'Tilføj opskrift',
+    intro:
+      'Indsæt en opskrift som tekst. AI’en finder ingredienserne og mængderne, og tallene kommer fra fødevaredatabasen. Intet er gemt, før du trykker “Gem”.',
+    textLabel: 'Opskriften',
+    textPlaceholder:
+      'fx\nLasagne til 4 personer\n500 g hakket oksekød\n1 løg\n1 dåse hakkede tomater\n…',
+    textHint: 'Kopiér ingredienslisten og gerne antal personer. Højst 6.000 tegn.',
+    textRequired: 'Indsæt opskriften som tekst (højst 6.000 tegn).',
+    find: 'Find ingredienserne',
+    finding: 'Læser opskriften…',
+    off: 'Slå “Opskrift → portion” til under Indstillinger → Beta-features for at bruge den.',
+    toSettings: 'Gå til Indstillinger',
+    reviewIntro: 'Tjek ingredienserne og antal portioner. Mængderne er for hele opskriften.',
+    nameLabel: 'Navn',
+    namePlaceholder: 'fx Lasagne',
+    nameRequired: 'Skriv et navn (højst 60 tegn).',
+    servingsLabel: 'Antal portioner',
+    servingsGuessed:
+      'Opskriften siger ikke, hvor mange den er til – ret antallet, hvis det er forkert.',
+    servingsInvalid: 'Skriv et helt tal fra 1 til 50.',
+    fewer: 'Færre portioner',
+    more: 'Flere portioner',
+    perServing: 'Pr. portion',
+    wholeRecipe: (kcal: string) => `Hele opskriften: ${kcal} kcal`,
+    save: 'Gem som måltid',
+    saving: 'Gemmer…',
+    saved: (name: string) => `Gemt som “${name}” ✓ Du finder den under “Gemte måltider”.`,
+    toSearch: 'Gå til Find mad',
+    another: 'Tilføj en opskrift mere',
+    tryAgain: 'Ret opskriften',
+    noIngredientsTitle: 'Vi fandt ingen ingredienser',
+    allRemoved: 'Du har fjernet alle ingredienser. Ret opskriften, og prøv igen.',
+    unmatched: (n: number) =>
+      `${n} ${n === 1 ? 'ingrediens' : 'ingredienser'} uden match bliver ikke gemt og tæller ikke med.`,
+    noMatchHint: 'Vælg et af forslagene, eller slet linjen. Linjer uden vare gemmes ikke.',
+  },
   /** Diary header links (M8). */
   nav: {
     label: 'Hovedmenu',
@@ -513,6 +552,11 @@ export const da = {
       whatsMissing: {
         title: 'Hvad mangler jeg i dag?',
         description: 'Forslag med meget protein, når proteinmålet ikke er nået.',
+      },
+      recipes: {
+        title: 'Opskrift → portion',
+        description:
+          'Indsæt en opskrift og gem én portion som måltid – AI’en finder ingredienserne.',
       },
     },
     saved: 'Gemt ✓',

@@ -3,11 +3,14 @@ import {
   AI_UNITS,
   type Meal,
   ParseToolInput,
+  RecipeToolInput,
+  type RecipeToolItem,
   REFINE_OPS,
   type RefineCurrentItem,
   RefineToolInput,
 } from '@mundfuld/shared';
 import { PARSE_FOOD_SYSTEM_PROMPT_DA } from '../prompts/parse-food.da.js';
+import { PARSE_RECIPE_SYSTEM_PROMPT_DA } from '../prompts/parse-recipe.da.js';
 import { REFINE_FOOD_SYSTEM_PROMPT_DA } from '../prompts/refine-food.da.js';
 
 /**
@@ -77,12 +80,19 @@ export type RefineMessageInput = {
 
 export type RefineCallResult = Omit<ParseCallResult, 'output'> & { output: RefineToolInput };
 
+/** Beta "recipes" (TODO 8.7): a pasted recipe. */
+export type RecipeMessageInput = { text: string };
+
+export type RecipeCallResult = Omit<ParseCallResult, 'output'> & { output: RecipeToolInput };
+
 /** Anything that can parse food text/images. Injected so tests never call the real API. */
 export interface FoodParser {
   readonly model: string;
   parse(input: ParseMessageInput): Promise<ParseCallResult>;
   /** Beta "refine": an edit list for the review list. Optional so simple fakes can omit it. */
   refine?(input: RefineMessageInput): Promise<RefineCallResult>;
+  /** Beta "recipes": ingredients, amounts and servings of a recipe. Optional like refine. */
+  parseRecipe?(input: RecipeMessageInput): Promise<RecipeCallResult>;
 }
 
 /** The subset of the Anthropic client we use (so tests can pass a fake). */
@@ -228,6 +238,45 @@ export const REPORT_REFINEMENTS_SCHEMA = {
   },
 } as const;
 
+/**
+ * The report_recipe schema (beta "recipes"): the report_food_items item shape (amounts for the
+ * whole recipe) plus servings and title. No nutrition fields; numbers are checked by Zod and
+ * the server (structured outputs does not support minimum/maximum).
+ */
+export const REPORT_RECIPE_SCHEMA = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['items'],
+  properties: {
+    title: { type: 'string', description: 'Opskriftens navn, hvis teksten har et.' },
+    servings: {
+      type: 'integer',
+      description: 'Antal portioner/personer opskriften er til. Udelad hvis det ikke står.',
+    },
+    items: {
+      type: 'array',
+      items: {
+        ...REPORT_FOOD_ITEMS_SCHEMA.properties.items.items,
+        properties: {
+          ...REPORT_FOOD_ITEMS_SCHEMA.properties.items.items.properties,
+          grams: {
+            type: 'number',
+            description: 'Samlet mængde i hele opskriften i gram (ml regnes som gram).',
+          },
+        },
+      },
+    },
+    note: {
+      type: 'string',
+      description: 'Kort dansk besked til brugeren om antagelser. Udelad hvis ingen.',
+    },
+    no_recipe_reason: {
+      type: 'string',
+      description: 'Udfyld kun hvis teksten ikke er en opskrift med ingredienser.',
+    },
+  },
+} as const;
+
 const INPUT_TYPE_DA: Record<InputType, string> = {
   text: 'tekst',
   voice: 'tale',
@@ -265,7 +314,7 @@ export function formatLocalTime(localTime: string): string {
 /** User text can never close the tag it is wrapped in (prompt injection, SPEC.md 11). */
 function sanitizeUserText(text: string): string {
   return text
-    .replace(/<\/?\s*(brugerinput|kontekst|instruktion|nuvaerende_liste)\s*>/gi, '')
+    .replace(/<\/?\s*(brugerinput|kontekst|instruktion|nuvaerende_liste|opskrift)\s*>/gi, '')
     .trim();
 }
 
@@ -342,6 +391,11 @@ export function buildRefineMessage(input: RefineMessageInput): Anthropic.Content
   return blocks;
 }
 
+/** The recipe user message: the pasted text as data. */
+export function buildRecipeMessage(input: RecipeMessageInput): Anthropic.ContentBlockParam[] {
+  return [{ type: 'text', text: `<opskrift>\n${sanitizeUserText(input.text)}\n</opskrift>` }];
+}
+
 export const CLAUDE_TIMEOUT_MS = 30_000;
 /** Don't start the single retry (SPEC.md 9.2.1) with less time than this left. */
 const MIN_RETRY_MS = 8_000;
@@ -379,6 +433,11 @@ function readJsonOutput<T>(message: Anthropic.Message, schema: Schema<T>): T | n
 /** Extracts and validates the JSON answer. Returns null on invalid output. */
 export function readParseOutput(message: Anthropic.Message): ParseToolInput | null {
   return readJsonOutput(message, ParseToolInput);
+}
+
+/** The same for a recipe answer (beta "recipes"). */
+export function readRecipeOutput(message: Anthropic.Message): RecipeToolInput | null {
+  return readJsonOutput(message, RecipeToolInput);
 }
 
 /** The same for a refine answer (beta "refine"). */
@@ -507,6 +566,15 @@ export function createClaudeParser(opts: {
         },
         readRefineOutput,
       ),
+    parseRecipe: (input) =>
+      run(
+        {
+          system: PARSE_RECIPE_SYSTEM_PROMPT_DA,
+          content: buildRecipeMessage(input),
+          schema: REPORT_RECIPE_SCHEMA,
+        },
+        readRecipeOutput,
+      ),
   };
 }
 
@@ -626,6 +694,40 @@ export function mockRefine(items: RefineCurrentItem[], correction: string): Refi
   return { edits: [], note: 'Testtilstand: rettelsen blev ikke forstået.' };
 }
 
+/**
+ * Deterministic recipe for MOCK_AI: "til N personer"/"N portioner" sets servings, "200 g ost"
+ * is 200 g, every other non-empty line is parsed like mockParse ("2 skiver rugbrød").
+ */
+export function mockRecipe(text: string): RecipeToolInput {
+  const lines = text
+    .split('\n')
+    .map((l) => l.trim().toLowerCase())
+    .filter(Boolean);
+  let servings: number | null = null;
+  const items = lines.flatMap((line): RecipeToolItem[] => {
+    const s = /(\d+)\s*(?:personer|pers\.?|portioner)(?:\s|$)/.exec(line);
+    if (s?.[1]) {
+      servings = Number(s[1]);
+      return [];
+    }
+    const grams = /^(\d+(?:[.,]\d+)?)\s*(?:g|gram|ml)\s+(.+)$/.exec(line);
+    if (grams?.[1] && grams[2]) {
+      const g = Number(grams[1].replace(',', '.'));
+      return [{ name_da: grams[2], grams: g, confidence: 'high' as const }];
+    }
+    return mockParse(line).items.map((i) => ({
+      name_da: i.name_da,
+      grams: i.grams,
+      unit: i.unit ?? null,
+      unit_count: i.unit_count ?? null,
+      confidence: i.confidence,
+    }));
+  });
+  return items.length
+    ? { servings, items, note: 'Testtilstand: mængderne er gættet.' }
+    : { servings, items: [], no_recipe_reason: 'Testtilstand: ingen ingredienser fundet.' };
+}
+
 export function createMockParser(): FoodParser {
   return {
     model: 'mock',
@@ -652,6 +754,9 @@ export function createMockParser(): FoodParser {
         inputTokens: 0,
         outputTokens: 0,
       };
+    },
+    async parseRecipe(input) {
+      return { output: mockRecipe(input.text), model: 'mock', inputTokens: 0, outputTokens: 0 };
     },
   };
 }

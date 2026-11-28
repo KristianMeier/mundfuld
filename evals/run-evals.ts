@@ -28,6 +28,7 @@ import { detectImageType } from '../apps/api/src/services/image.js';
 import { matchParsedItems } from '../apps/api/src/services/log-parse.js';
 import { type Transcriber, transcriberFromEnv } from '../apps/api/src/services/scribe.js';
 import { cropPngTop } from './png-crop.js';
+import { type RecipeCase, recipeReport, runRecipeCase } from './recipes.js';
 import { type RefineCase, refineReport, runRefineCase } from './refine.js';
 
 type Expect = {
@@ -97,10 +98,12 @@ const fromRoot = (p: string) => fileURLToPath(new URL(`../${p}`, import.meta.url
 const allCases = readFileSync(here('./cases.jsonl'), 'utf8')
   .split('\n')
   .filter((l) => l.trim())
-  .map((l) => JSON.parse(l) as Case | RefineCase);
-const cases = allCases.filter((c): c is Case => c.mode !== 'refine');
+  .map((l) => JSON.parse(l) as Case | RefineCase | RecipeCase);
+const cases = allCases.filter((c): c is Case => c.mode !== 'refine' && c.mode !== 'recipe');
 /** Beta "refine" cases (evals/refine.ts). */
 const refineCases = allCases.filter((c): c is RefineCase => c.mode === 'refine');
+/** Beta "recipes" cases (evals/recipes.ts). */
+const recipeCases = allCases.filter((c): c is RecipeCase => c.mode === 'recipe');
 
 const args = process.argv.slice(2);
 const modeArg = args.find((a) => a.startsWith('--mode='));
@@ -110,6 +113,7 @@ const pick = (c: { id: string; mode: string }) =>
   (!only.length || only.includes(c.id)) && (!modes || modes.includes(c.mode));
 const selected = cases.filter(pick);
 const selectedRefine = refineCases.filter(pick);
+const selectedRecipes = recipeCases.filter(pick);
 const isPhoto = (m: InputType) => m === 'photo' || m === 'photo_voice';
 
 function loadImage(c: Case): NonNullable<ParseMessageInput['image']> {
@@ -438,16 +442,22 @@ function report(results: CaseResult[], model: string): string {
 if (process.env['MOCK_AI'] === 'true') throw new Error('Evals need the real model: unset MOCK_AI');
 const parser = parserFromEnv();
 const db = createDb() as unknown as AppDb;
-console.log(`Running ${selected.length + selectedRefine.length} cases against ${parser.model}…`);
+console.log(
+  `Running ${selected.length + selectedRefine.length + selectedRecipes.length} cases against ${parser.model}…`,
+);
 // Created on first use, so text-only runs don't need ELEVENLABS_API_KEY.
 let scribe: Transcriber | undefined;
 const transcriber = () => (scribe ??= transcriberFromEnv());
 const results = await pool(selected, 4, (c) => runCase(db, parser, transcriber, c));
 const refineResults = await pool(selectedRefine, 4, (c) => runRefineCase(db, parser, c));
+const recipeResults = await pool(selectedRecipes, 4, (c) => runRecipeCase(db, parser, c));
 const md = [
   ...(results.length ? [report(results, parser.model)] : [`# AI-evals ${localDate()}`, '']),
   ...(refineResults.length
     ? [refineReport(refineResults, costUsd(refineResults, parser.model), parser.model)]
+    : []),
+  ...(recipeResults.length
+    ? [recipeReport(recipeResults, costUsd(recipeResults, parser.model), parser.model)]
     : []),
 ].join('\n');
 if (only.length) console.log(md);

@@ -272,6 +272,7 @@ export class Settings {
     refine: 'mic',
     multiMeal: 'clock',
     whatsMissing: 'target',
+    recipes: 'utensils',
   };
   protected readonly savingBeta = signal(false);
 

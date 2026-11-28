@@ -15,6 +15,7 @@ import { profileRouter } from './routes/profile.js';
 import { cronRouter } from './routes/cron.js';
 import { demoRouter } from './routes/demo.js';
 import { savedMealsRouter } from './routes/saved-meals.js';
+import { recipesRouter } from './routes/recipes.js';
 import { enabledProviders } from './services/social-auth.js';
 import { activitiesRouter } from './routes/activities.js';
 import { suggestionsRouter } from './routes/suggestions.js';
@@ -127,6 +128,17 @@ export function createApp(deps: AppDeps = defaultDeps()): Express {
     '/log',
     authed,
     logRouter(deps.db, deps.parser, deps.transcriber, {
+      daily: deps.aiDailyLimit,
+      demo: deps.demoAiLimit ?? DEFAULT_DEMO_AI_LIMIT,
+      ...(deps.aiPerMinuteLimit ? { perMinute: deps.aiPerMinuteLimit } : {}),
+    }),
+  );
+
+  // Beta "recipes" (TODO 8.7): counts in the same AI limit as /log.
+  api.use(
+    '/recipes',
+    authed,
+    recipesRouter(deps.db, deps.parser, {
       daily: deps.aiDailyLimit,
       demo: deps.demoAiLimit ?? DEFAULT_DEMO_AI_LIMIT,
       ...(deps.aiPerMinuteLimit ? { perMinute: deps.aiPerMinuteLimit } : {}),
