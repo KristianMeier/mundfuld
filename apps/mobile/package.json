@@ -11,7 +11,8 @@
     "test": "jest",
     "export:check": "expo export --platform ios --output-dir dist/ios",
     "doctor": "npx --yes expo-doctor@latest",
-    "check": "npm run typecheck && npm test && npm run export:check"
+    "check": "npm run typecheck && npm test && npm run export:check",
+    "eas-build-pre-install": "npm install -g npm@11.17.0"
   },
   "dependencies": {
     "@better-auth/expo": "^1.7.28",
