@@ -305,7 +305,9 @@ export function PhotoPanel({ withVoice, meal, onParsed, onBusyChange }: Props) {
       ) : (
         <Card gap={16} style={styles.hero}>
           <IconWell icon="camera" size={56} />
-          <T style={styles.center}>{withVoice ? da.aiLog.photo.introVoice : da.aiLog.photo.intro}</T>
+          <T style={styles.center}>
+            {withVoice ? da.aiLog.photo.introVoice : da.aiLog.photo.intro}
+          </T>
           <Button
             label={da.aiLog.photo.takePhoto}
             icon="camera"

@@ -2,6 +2,7 @@ import type { ParseResult } from '@mundfuld/shared';
 import { Slot } from 'expo-router';
 import { fireEvent, renderRouter, screen, waitFor } from 'expo-router/testing-library';
 import LogScreen from '@/app/log';
+import LoginScreen from '@/app/login';
 import SignupScreen from '@/app/signup';
 import { da } from '@/i18n/da';
 import type { AuthService, SignUpInput } from '@/lib/auth';
@@ -9,11 +10,14 @@ import { SessionProvider } from '@/lib/session';
 
 const user = { id: 'u1', name: 'Sofie', email: 'sofie@example.com' };
 
-function fakeAuth(signedIn: boolean): AuthService & { signUp: jest.Mock } {
+function fakeAuth(
+  signedIn: boolean,
+): AuthService & { signUp: jest.Mock; signIn: jest.Mock; startDemo: jest.Mock } {
   return {
     getSession: jest.fn(async () => (signedIn ? user : null)),
     signIn: jest.fn(async () => user),
     signUp: jest.fn(async (_input: SignUpInput) => user),
+    startDemo: jest.fn(async (_localDate: string) => user),
     signOut: jest.fn(async () => undefined),
     getCookie: jest.fn(async () => 'better-auth.session_token=abc'),
   };
@@ -63,6 +67,23 @@ describe('sign-up screen', () => {
         isAdult: true,
       }),
     );
+  });
+});
+
+describe('login screen', () => {
+  it('demo / demo starts a fresh demo instead of signing in', async () => {
+    const auth = fakeAuth(false);
+    await renderRouter(
+      { _layout: layout(auth), login: LoginScreen, index: () => null },
+      { initialUrl: '/login' },
+    );
+    await fireEvent.changeText(screen.getByLabelText(da.auth.email), 'demo');
+    await fireEvent.changeText(screen.getByLabelText(da.auth.password), 'demo');
+    await fireEvent.press(screen.getByRole('button', { name: da.auth.loginButton }));
+    await waitFor(() =>
+      expect(auth.startDemo).toHaveBeenCalledWith(expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/)),
+    );
+    expect(auth.signIn).not.toHaveBeenCalled();
   });
 });
 

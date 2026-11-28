@@ -33,14 +33,7 @@ import { Icon, type IconName, Mark } from './icon';
 
 // --- text -----------------------------------------------------------------------------------
 
-export type Tone =
-  | 'ink'
-  | 'muted'
-  | 'accent'
-  | 'danger'
-  | 'accentInk'
-  | 'plateInk'
-  | 'plateMuted';
+export type Tone = 'ink' | 'muted' | 'accent' | 'danger' | 'accentInk' | 'plateInk' | 'plateMuted';
 
 function toneColor(colors: Palette, tone: Tone): string {
   switch (tone) {
@@ -299,11 +292,18 @@ export function IconWell({
 }) {
   const { colors } = useTheme();
   const bg =
-    tone === 'danger' ? colors.dangerSoft : tone === 'muted' ? colors.surfaceSunken : colors.accentSoft;
+    tone === 'danger'
+      ? colors.dangerSoft
+      : tone === 'muted'
+        ? colors.surfaceSunken
+        : colors.accentSoft;
   const fg = tone === 'danger' ? colors.danger : tone === 'muted' ? colors.inkMuted : colors.accent;
   return (
     <View
-      style={[styles.well, { width: size, height: size, borderRadius: size * 0.3, backgroundColor: bg }]}
+      style={[
+        styles.well,
+        { width: size, height: size, borderRadius: size * 0.3, backgroundColor: bg },
+      ]}
     >
       <Icon name={icon} size={Math.round(size * 0.55)} color={fg} />
     </View>
@@ -358,9 +358,7 @@ export function Button({
   }[variant];
   const off = !!(disabled || busy);
   const alignSelf = (align ?? (variant === 'quiet' ? 'start' : 'stretch')) as
-    | 'stretch'
-    | 'start'
-    | 'center';
+    'stretch' | 'start' | 'center';
   return (
     <Pressable
       accessibilityRole={accessibilityRole}
@@ -389,10 +387,7 @@ export function Button({
       ) : icon ? (
         <Icon name={icon} size={20} color={look.fg} />
       ) : null}
-      <Text
-        style={[TEXT.bodyStrong, { color: look.fg }, styles.buttonText]}
-        numberOfLines={2}
-      >
+      <Text style={[TEXT.bodyStrong, { color: look.fg }, styles.buttonText]} numberOfLines={2}>
         {label}
       </Text>
     </Pressable>
@@ -612,11 +607,7 @@ export function Stepper({
         inputMode="decimal"
         selectTextOnFocus
         testID={testID}
-        style={[
-          styles.stepperInput,
-          font(700),
-          { color: invalid ? colors.danger : colors.ink },
-        ]}
+        style={[styles.stepperInput, font(700), { color: invalid ? colors.danger : colors.ink }]}
       />
       <IconButton icon="plus" label={moreLabel} onPress={onMore} variant="raised" size={44} />
     </View>
@@ -687,7 +678,12 @@ export function Segmented<V extends string>({
             {icons.length ? (
               <View style={styles.segmentIcons}>
                 {icons.map((ic) => (
-                  <Icon key={ic} name={ic} size={icons.length > 1 ? 18 : 20} color={selected ? colors.accent : fg} />
+                  <Icon
+                    key={ic}
+                    name={ic}
+                    size={icons.length > 1 ? 18 : 20}
+                    color={selected ? colors.accent : fg}
+                  />
                 ))}
               </View>
             ) : null}
@@ -756,7 +752,9 @@ export function ChipGroup<V extends string>({
                 pressedStyle(state),
               ]}
             >
-              {selected ? <Icon name="check" size={16} color={colors.accent} strokeWidth={2.5} /> : null}
+              {selected ? (
+                <Icon name="check" size={16} color={colors.accent} strokeWidth={2.5} />
+              ) : null}
               <Text style={[TEXT.smallStrong, { color: selected ? colors.accent : colors.ink }]}>
                 {o.label}
               </Text>
@@ -861,11 +859,7 @@ export function ListRow({
       ) : null}
       {right}
       {onPress && !right ? (
-        <Icon
-          name={external ? 'externalLink' : 'chevronRight'}
-          size={18}
-          color={colors.inkMuted}
-        />
+        <Icon name={external ? 'externalLink' : 'chevronRight'} size={18} color={colors.inkMuted} />
       ) : null}
     </>
   );
@@ -1061,7 +1055,15 @@ const styles = StyleSheet.create({
     padding: 4,
     gap: 4,
   },
-  stepperInput: { flex: 1, minWidth: 0, width: '100%', fontSize: 22, textAlign: 'center', minHeight: 44, padding: 0 },
+  stepperInput: {
+    flex: 1,
+    minWidth: 0,
+    width: '100%',
+    fontSize: 22,
+    textAlign: 'center',
+    minHeight: 44,
+    padding: 0,
+  },
   segments: { flexDirection: 'row', borderRadius: RADIUS.control, padding: 4, gap: 4 },
   segment: {
     flex: 1,

@@ -20,3 +20,14 @@ export const DemoStartResponse = z.object({
   entries: z.number(),
 });
 export type DemoStartResponse = z.infer<typeof DemoStartResponse>;
+
+/**
+ * The shared demo login: typing "demo" / "demo" on the login screen starts a fresh demo user
+ * (the same as "Prøv uden at oprette konto"). There is no account with these credentials, so
+ * nobody shares data; app reviewers can use it as the review login.
+ */
+export const DEMO_LOGIN = { username: 'demo', password: 'demo' } as const;
+
+export function isDemoLogin(username: string, password: string): boolean {
+  return username.trim().toLowerCase() === DEMO_LOGIN.username && password === DEMO_LOGIN.password;
+}

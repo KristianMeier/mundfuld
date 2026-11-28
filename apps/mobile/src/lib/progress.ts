@@ -10,7 +10,10 @@ export function fraction(value: number, target: number | null | undefined): numb
 }
 
 /** The SVG stroke for a ring arc: dash length on a circle of radius r (starting at 12 o'clock). */
-export function ringArc(radius: number, progress: number): { circumference: number; dash: number; gap: number } {
+export function ringArc(
+  radius: number,
+  progress: number,
+): { circumference: number; dash: number; gap: number } {
   const circumference = 2 * Math.PI * radius;
   const p = Math.max(0, Math.min(1, progress));
   const dash = circumference * p;

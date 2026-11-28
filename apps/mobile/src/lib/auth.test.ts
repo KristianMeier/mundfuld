@@ -11,6 +11,7 @@ function fakeClient(overrides: Partial<BetterAuthLike> = {}): BetterAuthLike {
     signUp: { email: jest.fn(async () => ({ data: { user }, error: null })) },
     signOut: jest.fn(async () => ({})),
     getCookie: jest.fn(async () => 'better-auth.session_token=abc'),
+    $fetch: jest.fn(async () => ({ data: { entries: 40 }, error: null })),
     ...overrides,
   };
 }
@@ -72,6 +73,26 @@ describe('createAuthService', () => {
       },
     });
     await expect(createAuthService(client).signOut()).resolves.toBeUndefined();
+  });
+
+  it('starts a demo through the Expo plugin fetch, then reads the new session', async () => {
+    const client = fakeClient();
+    await expect(
+      createAuthService(client, 'https://api.test').startDemo('2026-11-28'),
+    ).resolves.toEqual(user);
+    expect(client.$fetch).toHaveBeenCalledWith('https://api.test/api/demo/start', {
+      method: 'POST',
+      body: { localDate: '2026-11-28' },
+    });
+    const busy = fakeClient({
+      $fetch: async () => ({
+        data: null,
+        error: { status: 503, error: { message: 'Demoen er meget brugt lige nu.' } },
+      }),
+    });
+    await expect(createAuthService(busy).startDemo('2026-11-28')).rejects.toThrow(
+      'Demoen er meget brugt lige nu.',
+    );
   });
 
   it('returns the stored cookie header', async () => {

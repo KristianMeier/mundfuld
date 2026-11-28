@@ -229,6 +229,7 @@ const auth: AuthService = {
   getSession: async () => ({ id: 'u1', name: 'Sofie', email: 'sofie@example.com' }),
   signIn: async () => ({ id: 'u1', name: 'Sofie', email: 'sofie@example.com' }),
   signUp: async () => ({ id: 'u1', name: 'Sofie', email: 'sofie@example.com' }),
+  startDemo: async () => ({ id: 'u1', name: 'Sofie', email: 'sofie@example.com' }),
   signOut: async () => undefined,
   getCookie: async () => 'better-auth.session_token=abc',
 };

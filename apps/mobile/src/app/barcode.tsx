@@ -363,7 +363,11 @@ export default function BarcodeScreen() {
                 return (
                   <View
                     key={n.key}
-                    style={[styles.nutrient, styles.nutrientBorder, { borderTopColor: colors.line }]}
+                    style={[
+                      styles.nutrient,
+                      styles.nutrientBorder,
+                      { borderTopColor: colors.line },
+                    ]}
                   >
                     <T
                       variant="small"

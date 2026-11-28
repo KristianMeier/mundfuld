@@ -407,7 +407,10 @@ function ReviewLine({
                     onPress={() => onChoose(alt)}
                     style={({ pressed }) => [
                       styles.alt,
-                      i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderColor: colors.line },
+                      i > 0 && {
+                        borderTopWidth: StyleSheet.hairlineWidth,
+                        borderColor: colors.line,
+                      },
                       pressed && { backgroundColor: colors.surfaceSunken },
                     ]}
                   >
@@ -455,7 +458,13 @@ const styles = StyleSheet.create({
   },
   chevron: { paddingTop: 2 },
   lineHead: { flexDirection: 'row', gap: SPACE.s, alignItems: 'flex-start' },
-  metaRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: SPACE.s, marginTop: -8 },
+  metaRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: SPACE.s,
+    marginTop: -8,
+  },
   amountChip: {
     flexDirection: 'row',
     alignItems: 'center',

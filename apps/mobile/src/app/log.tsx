@@ -95,7 +95,7 @@ export default function LogScreen() {
       />
       {mode === 'voice' ? (
         <VoicePanel
-        meal={meal}
+          meal={meal}
           onParsed={(r) => showResult(r, 'voice')}
           onWriteInstead={(t) => {
             if (t) setText(t);
@@ -108,7 +108,7 @@ export default function LogScreen() {
         <PhotoPanel
           key={mode}
           withVoice={mode === 'photoVoice'}
-        meal={meal}
+          meal={meal}
           onParsed={showResult}
           onBusyChange={setLocked}
         />
@@ -116,7 +116,7 @@ export default function LogScreen() {
         <TextPanel
           text={text}
           onTextChange={setText}
-        meal={meal}
+          meal={meal}
           onParsed={(r) => showResult(r, 'text')}
           onBusyChange={setLocked}
         />

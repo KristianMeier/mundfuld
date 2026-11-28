@@ -214,7 +214,12 @@ export default function SettingsScreen() {
         <T variant="smallStrong" tone="muted" accessibilityRole="header" style={styles.groupTitle}>
           {t.themeTitle}
         </T>
-        <Segmented options={THEMES} value={preference} onChange={setPreference} label={da.theme.label} />
+        <Segmented
+          options={THEMES}
+          value={preference}
+          onChange={setPreference}
+          label={da.theme.label}
+        />
       </View>
 
       <ListGroup title={t.dataTitle}>
@@ -246,7 +251,12 @@ export default function SettingsScreen() {
         <Card gap={SPACE.s}>
           <T variant="caption" testID="fcdb-attribution">
             {`${t.fcdbCitation} `}
-            <T variant="caption" tone="accent" accessibilityRole="link" onPress={() => open(t.fcdbDoi)}>
+            <T
+              variant="caption"
+              tone="accent"
+              accessibilityRole="link"
+              onPress={() => open(t.fcdbDoi)}
+            >
               {t.fcdbDoi}
             </T>
             {` – ${t.licensedUnder} `}
@@ -261,7 +271,12 @@ export default function SettingsScreen() {
             .
           </T>
           <T variant="caption" testID="off-attribution">
-            <T variant="caption" tone="accent" accessibilityRole="link" onPress={() => open(t.offUrl)}>
+            <T
+              variant="caption"
+              tone="accent"
+              accessibilityRole="link"
+              onPress={() => open(t.offUrl)}
+            >
               {t.offText}
             </T>
             {' ('}

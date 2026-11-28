@@ -49,7 +49,9 @@ export function AmountEditor({ name, per100g, units, initial, onChange }: Props)
   const options = [{ unit: 'g', grams: 1 }, ...units].map((u) => ({
     value: u.unit,
     label:
-      u.unit === 'g' ? unitName('g', 1) : `${unitName(u.unit, 1)} (${formatDa(u.grams)} ${da.units.g})`,
+      u.unit === 'g'
+        ? unitName('g', 1)
+        : `${unitName(u.unit, 1)} (${formatDa(u.grams)} ${da.units.g})`,
   }));
 
   return (

@@ -24,14 +24,7 @@ export function font(weight: Weight = 400): Pick<TextStyle, 'fontFamily'> {
 export const TABULAR: TextStyle = { fontVariant: ['tabular-nums'] };
 
 export type TextVariant =
-  | 'display'
-  | 'title'
-  | 'heading'
-  | 'body'
-  | 'bodyStrong'
-  | 'small'
-  | 'smallStrong'
-  | 'caption';
+  'display' | 'title' | 'heading' | 'body' | 'bodyStrong' | 'small' | 'smallStrong' | 'caption';
 
 /** The type scale (size / line / weight / tracking); tracking in px from the em values. */
 export const TEXT: Record<TextVariant, TextStyle> = {

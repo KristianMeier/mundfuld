@@ -19,7 +19,7 @@ import { ThemeProvider, useTheme } from '@/theme/use-theme';
 
 void SplashScreen.preventAutoHideAsync();
 
-const authService = createAuthService(authClient);
+const authService = createAuthService(authClient, API_URL);
 
 /** Figtree 400–800 under the names src/theme/type.ts uses (bundled TTFs, no network). */
 const FONTS = {

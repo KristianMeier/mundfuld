@@ -1,6 +1,7 @@
 import { Component, inject, input, signal } from '@angular/core';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
+import { isDemoLogin } from '@mundfuld/shared';
 import { AuthService } from '../../core/auth/auth.service';
 import { localDateString } from '../../shared/format/date';
 import { da } from '../../shared/i18n/da';
@@ -136,8 +137,22 @@ export class Login {
   }
 
   protected async submit(): Promise<void> {
-    this.submitted.set(true);
     this.error.set(null);
+    const raw = this.form.getRawValue();
+    // demo / demo: a fresh demo user instead of a real account (used as the app review login).
+    if (isDemoLogin(raw.email, raw.password)) {
+      this.busy.set(true);
+      try {
+        await this.auth.startDemo(localDateString());
+        await this.router.navigateByUrl('/');
+      } catch (e) {
+        this.error.set(e instanceof Error ? e.message : da.common.genericError);
+      } finally {
+        this.busy.set(false);
+      }
+      return;
+    }
+    this.submitted.set(true);
     if (this.form.invalid) return;
     this.busy.set(true);
     try {

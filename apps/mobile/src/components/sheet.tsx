@@ -54,7 +54,13 @@ export function Sheet({
               <T variant="heading" accessibilityRole="header" style={styles.title}>
                 {title}
               </T>
-              <IconButton icon="close" label={da.common.close} onPress={onClose} variant="soft" size={36} />
+              <IconButton
+                icon="close"
+                label={da.common.close}
+                onPress={onClose}
+                variant="soft"
+                size={36}
+              />
             </View>
             {children}
           </ScrollView>

@@ -6,12 +6,13 @@ import { Login } from './login';
 
 describe('Login – demo (F12)', () => {
   const startDemo = vi.fn();
+  const signIn = vi.fn();
 
   beforeEach(async () => {
     startDemo.mockReset().mockResolvedValue(undefined);
     await TestBed.configureTestingModule({
       imports: [Login],
-      providers: [provideRouter([]), { provide: AuthService, useValue: { startDemo } }],
+      providers: [provideRouter([]), { provide: AuthService, useValue: { startDemo, signIn } }],
     }).compileComponents();
     vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
   });
@@ -50,5 +51,26 @@ describe('Login – demo (F12)', () => {
     await click();
     expect(el.querySelector('[role=alert]')?.textContent).toContain('Demoen er meget brugt');
     expect(TestBed.inject(Router).navigateByUrl).not.toHaveBeenCalled();
+  });
+
+  it('"demo" / "demo" in the login form starts a fresh demo instead of signing in', async () => {
+    const fixture = TestBed.createComponent(Login);
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    for (const [id, value] of [
+      ['email', 'demo'],
+      ['password', 'demo'],
+    ] as const) {
+      const input = el.querySelector<HTMLInputElement>('#' + id)!;
+      input.value = value;
+      input.dispatchEvent(new Event('input'));
+    }
+    el.querySelector('form')!.dispatchEvent(new Event('submit'));
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(startDemo).toHaveBeenCalledWith(expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/));
+    expect(signIn).not.toHaveBeenCalled();
+    expect(el.querySelector('[role=alert]')).toBeNull();
+    expect(TestBed.inject(Router).navigateByUrl).toHaveBeenCalledWith('/');
   });
 });

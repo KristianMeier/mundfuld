@@ -16,6 +16,8 @@ type SessionState = {
   signIn(email: string, password: string): Promise<void>;
   signUp(input: SignUpInput): Promise<void>;
   signOut(): Promise<void>;
+  /** F12: demo / demo on the login screen – a fresh demo user. */
+  startDemo(localDate: string): Promise<void>;
   api: ApiClient;
 };
 
@@ -76,6 +78,11 @@ export function SessionProvider({ auth, baseUrl, fetch: fetchImpl, children }: P
       signOut,
       async signIn(email, password) {
         const u = await auth.signIn(email, password);
+        await refreshCookie();
+        setUser(u);
+      },
+      async startDemo(localDate) {
+        const u = await auth.startDemo(localDate);
         await refreshCookie();
         setUser(u);
       },

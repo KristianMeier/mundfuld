@@ -4,17 +4,32 @@ import { StyleSheet, View } from 'react-native';
 import { Alert, BrandMark, Button, Card, Screen, T, TextField } from '@/components/ui';
 import { da } from '@/i18n/da';
 import { looksLikeEmail } from '@/lib/auth-errors';
+import { localDateString } from '@/lib/format';
 import { useSession } from '@/lib/session';
+import { isDemoLogin } from '@mundfuld/shared';
 import { SPACE } from '@/theme/tokens';
 
 export default function LoginScreen() {
-  const { signIn } = useSession();
+  const { signIn, startDemo } = useSession();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
   async function submit() {
+    // demo / demo: a fresh demo user instead of a real account (the app review login).
+    if (isDemoLogin(email, password)) {
+      setError(null);
+      setBusy(true);
+      try {
+        await startDemo(localDateString());
+      } catch (err) {
+        setError(err instanceof Error ? err.message : da.common.genericError);
+      } finally {
+        setBusy(false);
+      }
+      return;
+    }
     if (!looksLikeEmail(email)) return setError(da.auth.errors.email);
     if (!password) return setError(da.auth.errors.required);
     setError(null);

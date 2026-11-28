@@ -43,6 +43,7 @@ export const da = {
       invalidLogin: 'Forkert email eller kodeord.',
       tooMany: 'For mange forsøg. Vent lidt og prøv igen.',
     },
+    demoFailed: 'Demoen kunne ikke starte. Prøv igen om lidt.',
   },
   diary: {
     today: 'I dag',

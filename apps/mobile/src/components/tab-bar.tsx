@@ -33,13 +33,25 @@ export function TabBar({ state, descriptors, emitter, navigateToTab, insets }: B
         accessibilityState={{ selected: focused }}
         testID={`tab-${route.name}`}
         onPress={() => {
-          const event = emitter.emit({ type: 'tabPress', target: route.key, canPreventDefault: true });
+          const event = emitter.emit({
+            type: 'tabPress',
+            target: route.key,
+            canPreventDefault: true,
+          });
           if (!focused && !event.defaultPrevented) navigateToTab(route.key);
         }}
         style={({ pressed }) => [styles.item, pressed && styles.pressed]}
       >
-        <Icon name={ICON_FOR[route.name] ?? 'diary'} size={24} color={color} strokeWidth={focused ? 2.25 : 1.75} />
-        <Text style={[focused ? TEXT.caption : TEXT.caption, styles.label, { color }]} numberOfLines={1}>
+        <Icon
+          name={ICON_FOR[route.name] ?? 'diary'}
+          size={24}
+          color={color}
+          strokeWidth={focused ? 2.25 : 1.75}
+        />
+        <Text
+          style={[focused ? TEXT.caption : TEXT.caption, styles.label, { color }]}
+          numberOfLines={1}
+        >
           {label}
         </Text>
       </Pressable>
@@ -60,7 +72,10 @@ export function TabBar({ state, descriptors, emitter, navigateToTab, insets }: B
         ]}
       >
         <Icon name="plus" size={20} color={colors.accentInk} strokeWidth={2.5} />
-        <Text style={[TEXT.caption, styles.pillLabel, { color: colors.accentInk }]} numberOfLines={1}>
+        <Text
+          style={[TEXT.caption, styles.pillLabel, { color: colors.accentInk }]}
+          numberOfLines={1}
+        >
           {da.tabs.log}
         </Text>
       </Pressable>

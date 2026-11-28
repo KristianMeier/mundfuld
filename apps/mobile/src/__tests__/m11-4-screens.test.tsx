@@ -61,6 +61,7 @@ function fakeAuth(): AuthService & { signOut: jest.Mock } {
     getSession: jest.fn(async () => user),
     signIn: jest.fn(async () => user),
     signUp: jest.fn(async () => user),
+    startDemo: jest.fn(async () => user),
     signOut: jest.fn(async () => undefined),
     getCookie: jest.fn(async () => 'better-auth.session_token=abc'),
   };

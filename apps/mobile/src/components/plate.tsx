@@ -40,7 +40,10 @@ export function Plate({ day, onEditGoals }: { day: DiaryDay; onEditGoals: () => 
             </Ring>
             <View style={styles.side}>
               <Stat label={da.diary.eatenLabel} value={`${formatDa(eaten, 0)} ${da.units.kcal}`} />
-              <Stat label={da.diary.targetLabel} value={`${formatDa(target, 0)} ${da.units.kcal}`} />
+              <Stat
+                label={da.diary.targetLabel}
+                value={`${formatDa(target, 0)} ${da.units.kcal}`}
+              />
             </View>
           </>
         ) : (
@@ -96,11 +99,7 @@ function Ring({ progress, children }: { progress: number; children: React.ReactN
   const { dash, gap } = ringArc(r, progress);
   return (
     <View style={styles.ring}>
-      <Svg
-        width={RING}
-        height={RING}
-        style={StyleSheet.absoluteFill}
-      >
+      <Svg width={RING} height={RING} style={StyleSheet.absoluteFill}>
         <Circle
           cx={RING / 2}
           cy={RING / 2}

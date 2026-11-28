@@ -28,13 +28,7 @@ export function Icon({
     const svg = iconSvg(name, size, color, stroke).replace(/ (aria-hidden|focusable)="[^"]*"/g, '');
     return filled ? svg.replace('fill="none"', `fill="${color}"`) : svg;
   }, [name, size, color, stroke, filled]);
-  return (
-    <SvgXml
-      xml={xml}
-      width={size}
-      height={size}
-    />
-  );
+  return <SvgXml xml={xml} width={size} height={size} />;
 }
 
 /** The Mundfuld mark (docs/brand/mark.svg): a speech bubble with a bite out of it. */
@@ -43,11 +37,5 @@ const MARK =
 
 export function Mark({ size, color }: { size: number; color: string }) {
   const xml = useMemo(() => MARK.split('COLOR').join(color), [color]);
-  return (
-    <SvgXml
-      xml={xml}
-      width={size}
-      height={size}
-    />
-  );
+  return <SvgXml xml={xml} width={size} height={size} />;
 }

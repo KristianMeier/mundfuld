@@ -87,7 +87,12 @@ export function RecordButton({
         {busy ? (
           <ActivityIndicator color={colors.accentInk} size="large" />
         ) : (
-          <Icon name={recording ? 'stop' : 'mic'} size={36} color={colors.accentInk} strokeWidth={2} />
+          <Icon
+            name={recording ? 'stop' : 'mic'}
+            size={36}
+            color={colors.accentInk}
+            strokeWidth={2}
+          />
         )}
       </View>
       <T variant="bodyStrong" style={styles.center}>
