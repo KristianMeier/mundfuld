@@ -157,6 +157,9 @@ Angular 22 (apps/web) · Express 5 + TypeScript (apps/api) · Neon Postgres (Fra
 - Søgning: `f_unaccent(lower(...))` + pg_trgm (`apps/api/src/services/food-search.ts`). Håndskrevne synonymer vælger standardvaren for et ord og fjerner automatiske synonymer for samme ord.
 - Tests bruger PGlite med de rigtige migrationer og `apps/api/test/fixtures/fcdb-sample.json` (rigtige FCDB-rækker – opfind ikke værdier).
 - FCDB mangler almindelige frikadeller (svin/kalv) og brun sovs – relevant for AI-matching i M4.
+- `data/portion-units.da.csv` har kolonnen `source` (SPEC.md 9.2 eller en OFF-stregkode med pakningsstørrelse). FCDB har selv ingen portionsvægte – tilføj kun enheder med en rigtig kilde.
+- "pålæg til 2 skiver ≈ 35 g": `isToppingSlice` (`packages/shared/src/units.ts`, FCDB-grupper i `TOPPING_CATEGORIES`) – kun ordlyd, grammene er de samme. `category` følger med på `FoodCandidate` og `DiaryEntry`. Web: `unitCountText` i `shared/format/units.ts`.
+- Næringsværdier under 1 g vises med 2 decimaler (`formatNutrientGrams`/`nutrientGrams`-pipe), fx salt 0,15 g.
 - Test søgning med dansk tegn fra Git Bash: brug `%C3%A6` (æ), `%C3%B8` (ø), `%C3%A5` (å) i URL'en; Windows-curl ødelægger æøå i argumenter.
 
 ## Mobilapp (M11, trin 11.1–11.4 bygget)

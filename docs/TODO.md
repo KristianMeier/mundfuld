@@ -18,7 +18,8 @@ Claude Code har bygget nogle ting anderledes end SPEC.md. Det kan være fine val
 - [ ] **P1 – Onboarding og beregnede mål (F2) mangler.** Appen spørger ikke om køn, alder, højde, vægt eller aktivitetsniveau – man skriver selv kcal og protein. Privatlivssiden siger det med vilje ("Vi spørger ikke om din vægt …").
   - Mulighed A: Behold (simplere og mere privat) → opdatér SPEC.md, så den passer.
   - Mulighed B: Byg onboarding som i SPEC (BMR/TDEE, makroer, sikkerhedsgrænser) → opdatér privatlivssiden.
-- [ ] **P1 – Sikkerhedsgrænse på kaloriemål.** Uanset valget ovenfor: tjek hvad der sker, hvis man skriver fx 600 kcal under "Dine mål". SPEC kræver, at appen aldrig foreslår under 1.200/1.500 kcal og viser en venlig tekst.
+- [x] **P1 – Sikkerhedsgrænse på kaloriemål.** Uanset valget ovenfor: tjek hvad der sker, hvis man skriver fx 600 kcal under "Dine mål". SPEC kræver, at appen aldrig foreslår under 1.200/1.500 kcal og viser en venlig tekst.
+  - *28. nov.:* Var allerede på plads: web viser "Vi tillader ikke et mål under 1.200 kcal …" ved feltet og gemmer intet; API svarer 400 med dansk besked; databasen har et check (1.200–6.000). Nu med tests for 600 kcal, og fejlteksten er koblet til feltet (`aria-describedby`).
 - [ ] **P2 – Mål for kulhydrat og fedt.** Dagbogen viser kun mål for protein (`9,8 / 128 g`). Kulhydrat og fedt vises uden mål. SPEC F3 ønsker tre bjælker med spist/mål. Beslut: tilføj mål eller drop det bevidst.
 - [ ] **P2 – Vægt (F9) mangler helt.** Ingen side til at logge vægt og ingen graf. Hænger sammen med beslutningen om onboarding. Uden vægt kan adaptivt kalorieforbrug (fase 2) ikke bygges.
 
@@ -26,10 +27,14 @@ Claude Code har bygget nogle ting anderledes end SPEC.md. Det kan være fine val
 
 ## 2. Fejl og forbedringer fundet i testen
 
-- [ ] **P1 – Salt afrundes forkert.** Thise Bio-Skyr har `salt_100g: 0.15` i Open Food Facts, men appen viser "Salt 0,2 g". Vis salt med 2 decimaler (eller afrund ikke værdier under 1 g til 1 decimal).
-- [ ] **P2 – Enhed på pålæg.** Leverpostej vises som "2 skiver ≈ 35 g". "Skiver" passer til brød, ikke pålæg. Fx "pålæg til 2 skiver ≈ 35 g" eller "2 portioner".
-- [ ] **P2 – Portionsenheder for almindelige FCDB-varer.** Skyr fra FCDB har kun generiske enheder (gram, spsk, tsk, kop, glas). Tilføj fx "bæger (450 g)" for skyr, "stk" for æg osv. i `portion_units`. (OFF-varer får allerede "pakke (400 g)" – godt.)
-- [ ] **P2 – Tilgængelighed i Indstillinger.** Flere knapper og links ser ud til at mangle tilgængelige navne (fx linket til "Ret mål", knapperne under "Dine data" og linket til Privatliv), og kontakten "Send automatisk" læses som "on". Tjek med en skærmlæser eller axe DevTools.
+- [x] **P1 – Salt afrundes forkert.** Thise Bio-Skyr har `salt_100g: 0.15` i Open Food Facts, men appen viser "Salt 0,2 g". Vis salt med 2 decimaler (eller afrund ikke værdier under 1 g til 1 decimal).
+  - *28. nov. (web):* Næringstabellerne (stregkode, kildekort) viser værdier under 1 g med 2 decimaler (`formatNutrientGrams`). Appen mangler endnu.
+- [x] **P2 – Enhed på pålæg.** Leverpostej vises som "2 skiver ≈ 35 g". "Skiver" passer til brød, ikke pålæg. Fx "pålæg til 2 skiver ≈ 35 g" eller "2 portioner".
+  - *28. nov. (web):* "pålæg til 2 skiver ≈ 35 g" for FCDB-grupperne i `TOPPING_CATEGORIES` (`packages/shared/src/units.ts`); API'et sender `category` på kandidater og dagbogsindgange. Ost og fisk beholder "skiver". Appen mangler endnu.
+- [x] **P2 – Portionsenheder for almindelige FCDB-varer.** Skyr fra FCDB har kun generiske enheder (gram, spsk, tsk, kop, glas). Tilføj fx "bæger (450 g)" for skyr, "stk" for æg osv. i `portion_units`. (OFF-varer får allerede "pakke (400 g)" – godt.)
+  - *28. nov.:* "bæger (450 g)" for "Skyr, 0.2 % fedt" (kilde: Arla Skyr Natur 450 g i OFF). "stk" (60 g) for de fire rå hønseæg fandtes allerede. CSV'en har nu en `source`-kolonne; flere enheder kun med en rigtig kilde (FCDB selv har ingen portionsvægte).
+- [x] **P2 – Tilgængelighed i Indstillinger.** Flere knapper og links ser ud til at mangle tilgængelige navne (fx linket til "Ret mål", knapperne under "Dine data" og linket til Privatliv), og kontakten "Send automatisk" læses som "on". Tjek med en skærmlæser eller axe DevTools.
+  - *28. nov. (web):* Eksplicitte navne (`aria-labelledby`) og beskrivelser (`aria-describedby`) på links og knapper; kontakterne har `for`/`id`, navn og `aria-checked`. Testet i `a11y.spec.ts` – ikke prøvet med en rigtig skærmlæser.
 - [ ] **P2 – Kontakt i privatlivspolitikken.** Der står "skriv via supportlinket, når det er klar". Tilføj en kontakt-e-mail (fx projekt-mailen) før appen deles.
 
 ---
@@ -94,6 +99,7 @@ AI-logning med foto og tale er ikke længere unikt – MyFitnessPal, Lifesum, Lo
 
 - [ ] **P1 – Beslut om `FCDB_6.1_Dataset.xlsx` skal committes** (tilladt under CC BY 4.0 med kildeangivelse i `data/README.md`) eller gitignores.
 - [ ] **P1 – Tjek at `OFF_BASE_URL` peger på produktion** (`https://world.openfoodfacts.org`) på Vercel, og staging (`.net`) lokalt.
+  - *28. nov.:* Lokalt er det `.net` ✓. På Vercel findes `OFF_BASE_URL` kun i Production og er hemmelig, så værdien kan ikke læses – tjek den selv i Vercel-dashboardet (eller sæt den igen). Preview har ingen `OFF_BASE_URL`, så stregkode virker ikke på preview-deploys.
 - [ ] **P2 – Opdatér SPEC.md,** så den passer til beslutningerne i afsnit 1 (ellers bygger Claude Code videre efter den gamle plan).
 - [ ] **P3 – Ny FCDB-version:** DTU opdaterer ca. to gange om året (v6.2 er annonceret). Kør importen igen, når den kommer.
 
