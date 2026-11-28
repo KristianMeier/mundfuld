@@ -10,6 +10,14 @@ export function formatDa(n: number, maxDecimals = 1): string {
   return frac ? `${sign}${withDots},${frac}` : `${sign}${withDots}`;
 }
 
+/**
+ * Grams of a nutrient (protein, salt …): one decimal, but two below 1 g so small amounts are
+ * not rounded away ("Salt 0,15 g", not "0,2 g"). Same as the web's formatNutrientGrams.
+ */
+export function formatNutrientGrams(n: number): string {
+  return formatDa(n, Math.abs(n) < 1 ? 2 : 1);
+}
+
 /** Local calendar date as YYYY-MM-DD (diary dates are local, SPEC.md 7). */
 export function localDateString(d = new Date()): string {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;

@@ -8,14 +8,7 @@ import {
   hasBetaFeature,
   mealForTime,
 } from '@mundfuld/shared';
-import {
-  type Href,
-  Link,
-  Stack,
-  router,
-  useFocusEffect,
-  useLocalSearchParams,
-} from 'expo-router';
+import { type Href, Link, Stack, router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
 import {
@@ -44,6 +37,7 @@ import {
 } from '@/components/ui';
 import { da } from '@/i18n/da';
 import { type MenuAction, showActions } from '@/lib/action-menu';
+import { OfflineQueueSection } from '@/components/offline-queue-list';
 import { pickActivityFile } from '@/lib/activity-file';
 import { entryAmountText } from '@/lib/amount';
 import { addDays, dateParam } from '@/lib/dates';
@@ -381,7 +375,11 @@ export default function DiaryScreen() {
         />
       </Stack.Toolbar>
 
-      <Screen refreshing={loading && day !== null} onRefresh={() => void load(date)} gap={SPACE.xxl}>
+      <Screen
+        refreshing={loading && day !== null}
+        onRefresh={() => void load(date)}
+        gap={SPACE.xxl}
+      >
         <GestureDetector gesture={dayFling}>
           <View style={styles.top} collapsable={false}>
             <View style={styles.dayRow}>
@@ -470,6 +468,9 @@ export default function DiaryScreen() {
             }
           />
         ) : null}
+
+        {/* Beta "offline": logs made without net, waiting to be checked and saved. */}
+        <OfflineQueueSection />
 
         {day && garmin ? (
           <ListGroup
@@ -577,7 +578,6 @@ export default function DiaryScreen() {
               );
             })
           : null}
-
       </Screen>
 
       <Sheet
@@ -701,7 +701,11 @@ function EntryRow({
     <Link href={href} asChild>
       <Link.Trigger>{swipeable}</Link.Trigger>
       <Link.Menu>
-        <Link.MenuAction title={t.editAmount} icon={sf('pencil')} onPress={() => router.push(href)} />
+        <Link.MenuAction
+          title={t.editAmount}
+          icon={sf('pencil')}
+          onPress={() => router.push(href)}
+        />
         <Link.Menu title={t.moveTo} icon={sf('move')}>
           {MEAL_ORDER.filter((m) => m !== e.meal).map((m) => (
             <Link.MenuAction key={m} title={da.diary.meals[m]} onPress={() => onMoveTo(m)} />

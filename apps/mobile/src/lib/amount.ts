@@ -1,4 +1,4 @@
-import { type PortionUnit, gramsFromUnit } from '@mundfuld/shared';
+import { type PortionUnit, gramsFromUnit, isToppingSlice } from '@mundfuld/shared';
 import { da } from '@/i18n/da';
 import { formatDa } from './format';
 
@@ -85,10 +85,18 @@ export function unitName(unit: string, count = 1): string {
   return da.unitNames.names[unit] ?? unit;
 }
 
-/** "2 skiver · 90 g" or "90 g" (as the web diary). */
-export function entryAmountText(e: Amount): string {
+/**
+ * "2 skiver", "0,5 kop" – or "pålæg til 2 skiver" for leverpostej and other toppings, where
+ * Claude's "skive" means slices of bread (isToppingSlice in shared). Wording only.
+ */
+export function unitCountText(unitCount: number, unit: string, category?: string | null): string {
+  const text = `${formatDa(unitCount)} ${unitName(unit, unitCount)}`;
+  return isToppingSlice(unit, category) ? da.units.toppingFor(text) : text;
+}
+
+/** "2 skiver · 90 g", "pålæg til 2 skiver · 35 g" or "90 g" (as the web diary). */
+export function entryAmountText(e: Amount & { category?: string | null }): string {
   const g = `${formatDa(e.grams)} ${da.units.g}`;
-  if (e.unit && e.unitCount)
-    return `${formatDa(e.unitCount)} ${unitName(e.unit, e.unitCount)} · ${g}`;
+  if (e.unit && e.unitCount) return `${unitCountText(e.unitCount, e.unit, e.category)} · ${g}`;
   return g;
 }

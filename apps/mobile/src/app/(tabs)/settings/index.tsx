@@ -42,8 +42,22 @@ const THEMES: Option<ThemePreference>[] = [
 ];
 const version = Constants.expoConfig?.version ?? null;
 /** Beta features the app has UI for (the others are web-only for now, so no switch here). */
-const APP_BETA_FEATURES = ['garmin'] as const satisfies readonly BetaFeature[];
-const BETA_ICONS: Record<(typeof APP_BETA_FEATURES)[number], IconName> = { garmin: 'activity' };
+const APP_BETA_FEATURES = [
+  'garmin',
+  'sources',
+  'refine',
+  'multiMeal',
+  'offline',
+  'canteen',
+] as const satisfies readonly BetaFeature[];
+const BETA_ICONS: Record<(typeof APP_BETA_FEATURES)[number], IconName> = {
+  garmin: 'activity',
+  sources: 'info',
+  refine: 'pencil',
+  multiMeal: 'calendar',
+  offline: 'wifiOff',
+  canteen: 'utensils',
+};
 /** A profile row before onboarding: no targets, defaults for the settings. */
 const EMPTY_PROFILE: Profile = {
   kcalTarget: null,
@@ -218,6 +232,11 @@ export default function SettingsScreen() {
               <Switch
                 accessibilityLabel={t.autoSend}
                 accessibilityHint={t.autoSendHint}
+                accessibilityRole="switch"
+                accessibilityState={{
+                  checked: autoSend,
+                  disabled: savingAutoSend || profile === null,
+                }}
                 value={autoSend}
                 disabled={savingAutoSend || profile === null}
                 onValueChange={(v) => void toggleAutoSend(v)}
@@ -250,6 +269,11 @@ export default function SettingsScreen() {
                 <Switch
                   accessibilityLabel={da.beta.features[f].title}
                   accessibilityHint={da.beta.features[f].description}
+                  accessibilityRole="switch"
+                  accessibilityState={{
+                    checked: hasBetaFeature(profile, f),
+                    disabled: savingBeta || profile === null,
+                  }}
                   value={hasBetaFeature(profile, f)}
                   disabled={savingBeta || profile === null}
                   onValueChange={(v) => void toggleBeta(f, v)}

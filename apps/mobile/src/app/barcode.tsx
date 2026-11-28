@@ -30,7 +30,9 @@ import {
 } from '@/components/ui';
 import { da } from '@/i18n/da';
 import { ApiError } from '@/lib/api';
-import { formatDa, localDateString } from '@/lib/format';
+import { SourceInfo } from '@/components/source-info';
+import { useBetaFlags } from '@/lib/beta-flags';
+import { formatDa, formatNutrientGrams, localDateString } from '@/lib/format';
 import { useSession } from '@/lib/session';
 import { RADIUS, SPACE } from '@/theme/tokens';
 import { font } from '@/theme/type';
@@ -63,6 +65,7 @@ function errorMessage(err: unknown): string {
 export default function BarcodeScreen() {
   const { api } = useSession();
   const { colors } = useTheme();
+  const sourcesOn = useBetaFlags().has('sources');
   const params = useLocalSearchParams<{ dato?: string; maaltid?: string }>();
   const parsedDate = IsoDate.safeParse(params.dato);
   const date = parsedDate.success ? parsedDate.data : localDateString();
@@ -342,15 +345,18 @@ export default function BarcodeScreen() {
                 {da.barcode.source}
               </T>
             </View>
-            <View>
-              <T variant="heading" accessibilityRole="header">
-                {product.food.name}
-              </T>
-              {product.food.brand || product.quantity ? (
-                <T variant="small" tone="muted">
-                  {[product.food.brand, product.quantity].filter((x) => !!x).join(' · ')}
+            <View style={styles.titleRow}>
+              <View style={styles.flex}>
+                <T variant="heading" accessibilityRole="header">
+                  {product.food.name}
                 </T>
-              ) : null}
+                {product.food.brand || product.quantity ? (
+                  <T variant="small" tone="muted">
+                    {[product.food.brand, product.quantity].filter((x) => !!x).join(' · ')}
+                  </T>
+                ) : null}
+              </View>
+              {sourcesOn ? <SourceInfo foodId={product.food.id} name={product.food.name} /> : null}
             </View>
 
             <View style={[styles.table, { borderColor: colors.line }]}>
@@ -378,7 +384,11 @@ export default function BarcodeScreen() {
                       {da.barcode.nutrients[n.key]}
                     </T>
                     <T variant="smallStrong" style={styles.tabular} testID={`n-${n.key}`}>
-                      {v === null ? da.barcode.missing : `${formatDa(v)} ${n.unit}`}
+                      {v === null
+                        ? da.barcode.missing
+                        : n.unit === 'g'
+                          ? `${formatNutrientGrams(v)} g`
+                          : `${formatDa(v)} ${n.unit}`}
                     </T>
                   </View>
                 );
@@ -450,6 +460,8 @@ export default function BarcodeScreen() {
 }
 
 const styles = StyleSheet.create({
+  flex: { flex: 1 },
+  titleRow: { flexDirection: 'row', alignItems: 'flex-start', gap: SPACE.s },
   center: { textAlign: 'center' },
   bold: font(700),
   tabular: { fontVariant: ['tabular-nums'] },

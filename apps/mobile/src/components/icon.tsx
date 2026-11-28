@@ -60,6 +60,8 @@ const SYMBOLS = {
   move: 'arrow.right.arrow.left',
   micCircle: 'mic.circle',
   books: 'books.vertical',
+  users: 'person.2',
+  wifiOff: 'wifi.slash',
 } as const satisfies Record<SharedIconName, SFSymbol> & Record<string, SFSymbol>;
 
 export type IconName = keyof typeof SYMBOLS;

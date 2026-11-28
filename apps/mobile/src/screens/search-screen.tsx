@@ -12,6 +12,9 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { AmountPicker } from '@/components/amount-picker';
 import { Icon, sf } from '@/components/icon';
+import { PlaceRecent } from '@/components/place-recent';
+import { SourceInfo } from '@/components/source-info';
+import { useBetaFlags } from '@/lib/beta-flags';
 import { MealChips } from '@/components/meal-chips';
 import {
   Alert,
@@ -65,6 +68,7 @@ const NATIVE_SEARCH = process.env.EXPO_OS !== 'web';
 export function SearchScreen({ mode }: { mode: SearchMode }) {
   const { api } = useSession();
   const { colors } = useTheme();
+  const sourcesOn = useBetaFlags().has('sources');
   const params = useLocalSearchParams<{ dato?: string; maaltid?: string }>();
   const date = mode === 'tab' ? localDateString() : dateParam(params.dato, localDateString());
   // Decided once: after a reload there is no handler, and the search saves as usual.
@@ -333,6 +337,7 @@ export function SearchScreen({ mode }: { mode: SearchMode }) {
                     {`${t.source[selected.source]} · ${formatDa(selected.per100g.kcal ?? 0, 0)} ${da.units.kcal} ${t.per100}`}
                   </T>
                 </View>
+                {sourcesOn ? <SourceInfo foodId={selected.id} name={selected.name} /> : null}
                 <IconButton
                   icon="star"
                   label={isFav(selected.id) ? t.removeFavorite : t.addFavorite}
@@ -487,6 +492,8 @@ export function SearchScreen({ mode }: { mode: SearchMode }) {
                     star
                   />
                 ) : null}
+                {/* Beta "canteen": the foods last logged at the chosen place. */}
+                <PlaceRecent onChoose={(i) => void choose(i)} />
                 {recent.length ? (
                   <FoodList title={t.recent} items={recent} onChoose={(i) => void choose(i)} />
                 ) : null}

@@ -3,7 +3,8 @@ import * as WebBrowser from 'expo-web-browser';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { SocialButtons } from '@/components/social-buttons';
-import { Alert, BrandMark, Button, Card, CheckRow, Screen, T, TextField } from '@/components/ui';
+import { BrandScreen } from '@/components/brand-screen';
+import { Alert, Button, CheckRow, TextField } from '@/components/ui';
 import { da } from '@/i18n/da';
 import { MIN_PASSWORD_LENGTH, looksLikeEmail } from '@/lib/auth-errors';
 import { useSession } from '@/lib/session';
@@ -50,43 +51,32 @@ export default function SignupScreen() {
   }
 
   return (
-    <Screen bare gap={SPACE.xl}>
-      <View style={styles.brand}>
-        <BrandMark size={56} />
-        <T variant="title" accessibilityRole="header" style={styles.center}>
-          {da.auth.signupTitle}
-        </T>
-        <T tone="muted" style={styles.center}>
-          {da.tagline}
-        </T>
-      </View>
+    <BrandScreen title={da.auth.signupTitle}>
       <SocialButtons consentNote />
-      <Card gap={SPACE.l}>
-        <TextField
-          label={da.auth.name}
-          value={name}
-          onChangeText={setName}
-          autoComplete="given-name"
-        />
-        <TextField
-          label={da.auth.email}
-          value={email}
-          onChangeText={setEmail}
-          autoCapitalize="none"
-          autoComplete="email"
-          keyboardType="email-address"
-          textContentType="username"
-        />
-        <TextField
-          label={da.auth.password}
-          hint={da.auth.passwordHint}
-          value={password}
-          onChangeText={setPassword}
-          secureTextEntry
-          autoComplete="new-password"
-          textContentType="newPassword"
-        />
-      </Card>
+      <TextField
+        label={da.auth.name}
+        value={name}
+        onChangeText={setName}
+        autoComplete="given-name"
+      />
+      <TextField
+        label={da.auth.email}
+        value={email}
+        onChangeText={setEmail}
+        autoCapitalize="none"
+        autoComplete="email"
+        keyboardType="email-address"
+        textContentType="username"
+      />
+      <TextField
+        label={da.auth.password}
+        hint={da.auth.passwordHint}
+        value={password}
+        onChangeText={setPassword}
+        secureTextEntry
+        autoComplete="new-password"
+        textContentType="newPassword"
+      />
       <View style={styles.checks}>
         <CheckRow label={da.auth.consent} checked={consent} onChange={setConsent} />
         <CheckRow label={da.auth.adult} checked={adult} onChange={setAdult} />
@@ -104,15 +94,12 @@ export default function SignupScreen() {
         label={da.auth.toLogin}
         variant="quiet"
         align="center"
-        accessibilityRole="link"
         onPress={() => router.replace('/login')}
       />
-    </Screen>
+    </BrandScreen>
   );
 }
 
 const styles = StyleSheet.create({
-  brand: { alignItems: 'center', gap: SPACE.s, paddingTop: SPACE.xl },
-  center: { textAlign: 'center' },
   checks: { gap: SPACE.s },
 });

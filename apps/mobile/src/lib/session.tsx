@@ -8,6 +8,8 @@ import {
   useState,
 } from 'react';
 import { type ApiClient, createApiClient } from './api';
+import { offlineQueue } from './offline-queue';
+import { placeStore } from './place-store';
 import type { SocialProvider } from '@mundfuld/shared';
 import type { AuthService, SessionUser, SignUpInput } from './auth';
 import type { SocialCredential } from './social';
@@ -61,6 +63,12 @@ export function SessionProvider({ auth, baseUrl, fetch: fetchImpl, children }: P
   }, [auth]);
 
   const signOut = useCallback(async () => {
+    // Beta "offline"/"canteen": the queued logs hold health data and the active place is
+    // per user – both go on logout and after account deletion (which signs out).
+    await offlineQueue()
+      .clear()
+      .catch(() => undefined);
+    placeStore.clear();
     await auth.signOut();
     setCookie('');
     setUser(null);

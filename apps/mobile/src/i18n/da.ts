@@ -87,10 +87,14 @@ export const da = {
       socialFailed: 'Det lykkedes ikke at logge ind med Google eller Apple. Prøv igen.',
       socialUnavailable:
         'Login med Google virker ikke i Expo Go. Brug email og kodeord, eller en build af appen.',
-      accountNotLinked:
-        'Der findes allerede en konto med den email. Log ind med email og kodeord.',
+      accountNotLinked: 'Der findes allerede en konto med den email. Log ind med email og kodeord.',
     },
     demoFailed: 'Demoen kunne ikke starte. Prøv igen om lidt.',
+    demoButton: 'Prøv uden at oprette konto',
+    demoStarting: 'Gør demoen klar…',
+    demoConsent:
+      'Demoen viser 14 dages eksempeldata og slettes efter 24 timer. Ved at starte den bekræfter du, at du er mindst 18 år, og at det, du selv logger, må behandles som beskrevet i privatlivspolitikken.',
+    brandHeadline: 'Sig, hvad du spiste. Mundfuld finder kalorierne.',
   },
   diary: {
     today: 'I dag',
@@ -122,6 +126,8 @@ export const da = {
     textPlaceholder: 'fx 2 rugbrød med leverpostej og en kop kaffe med mælk',
     textHint: 'Skriv mængder, hvis du kender dem. Du kan rette alt bagefter.',
     submit: 'Find maden',
+    /** The same button in the keyboard toolbar (its own name, so VoiceOver can tell them apart). */
+    submitKeyboard: 'Find maden fra tastaturet',
     tooLong: 'Skriv højst 1.000 tegn.',
     empty: 'Skriv hvad du har spist.',
     working: 'Finder varer i fødevaredatabasen…',
@@ -152,6 +158,8 @@ export const da = {
   units: {
     kcal: 'kcal',
     g: 'g',
+    /** "pålæg til 2 skiver" – leverpostej etc. on slices of bread (shared units.ts). */
+    toppingFor: (slices: string) => `pålæg til ${slices}`,
   },
 
   // --- M11 step 2: diary navigation/editing, search, goals, saved meals ---------------------
@@ -299,6 +307,7 @@ export const da = {
       portion: 'portion',
       håndfuld: 'håndfuld',
       pakke: 'pakke',
+      bæger: 'bæger',
     } as Record<string, string>,
     plural: {
       skive: 'skiver',
@@ -306,6 +315,7 @@ export const da = {
       portion: 'portioner',
       håndfuld: 'håndfulde',
       pakke: 'pakker',
+      bæger: 'bægre',
     } as Record<string, string>,
   },
   // --- end M11 step 2 ------------------------------------------------------------------------
@@ -366,8 +376,7 @@ export const da = {
     save: 'Gem i dagbogen',
     deniedTitle: 'Kameraet er slået fra',
     denied: 'Du har ikke givet Mundfuld.app lov til at bruge kameraet.',
-    deniedSettings:
-      'Åbn telefonens Indstillinger → Mundfuld.app → Kamera og vælg “Tillad”.',
+    deniedSettings: 'Åbn telefonens Indstillinger → Mundfuld.app → Kamera og vælg “Tillad”.',
     openSettings: 'Åbn Indstillinger',
     deniedManual: 'Du kan også skrive tallene under stregkoden herunder.',
     unitNames: {
@@ -381,6 +390,7 @@ export const da = {
       portion: 'portion',
       håndfuld: 'håndfuld',
       pakke: 'pakke',
+      bæger: 'bæger',
     } as Record<string, string>,
   },
   history: {
@@ -465,7 +475,8 @@ export const da = {
     disclaimerText: 'Tal med din læge, hvis du har en spiseforstyrrelse eller sygdom.',
     version: (v: string) => `Version ${v}`,
     versionRow: 'Version',
-    sourcesHint: 'Næringsværdierne kommer fra Fødevaredatabanken (DTU) og Open Food Facts – aldrig fra AI.',
+    sourcesHint:
+      'Næringsværdierne kommer fra Fødevaredatabanken (DTU) og Open Food Facts – aldrig fra AI.',
     fcdbDoiRow: 'Fødevaredatabanken (DOI)',
     fcdbLicenseRow: 'Licens: CC BY 4.0',
     offRow: 'Open Food Facts',
@@ -481,6 +492,29 @@ export const da = {
       garmin: {
         title: 'Garmin-aktivitet',
         description: 'Læg træning fra en .FIT-fil til dagens kaloriebudget.',
+      },
+      // Logging-side beta features (same wording as the web app).
+      sources: {
+        title: 'Hvor kommer tallet fra?',
+        description: 'Vis kilden (FCDB eller Open Food Facts) bag næringsværdierne med ⓘ.',
+      },
+      refine: {
+        title: 'Ret med stemme eller tekst',
+        description: 'Ret listen efter AI-logning, fx “nej, det var sødmælk” eller “fjern kaffen”.',
+      },
+      multiMeal: {
+        title: 'Flere måltider i én besked',
+        description: 'Forstå tidsord som “i går aftes” og “til morgenmad” og fordel varerne.',
+      },
+      offline: {
+        title: 'Log uden net',
+        description:
+          'Uden net gemmes tekst og billeder på enheden og sendes, når du er online igen.',
+      },
+      canteen: {
+        title: 'Kantine-tilstand',
+        description:
+          'Knap til billeder fra kantine eller buffet, og gem kantinen som sted, så dine retter derfra står først under Seneste.',
       },
     },
     saved: 'Gemt ✓',
@@ -542,6 +576,7 @@ export const da = {
         'Første gang beder telefonen om lov til at bruge mikrofonen. Lyden bruges kun til at skrive det ned og gemmes ikke.',
       start: 'Start optagelse',
       stop: 'Stop optagelse',
+      holdHint: 'Tryk for at starte og stoppe, eller hold knappen nede, mens du taler.',
       maxHint: (seconds: number) => `Højst ${seconds} sekunder.`,
       timerLabel: 'Optagetid',
       transcriptLabel: 'Det hørte vi – ret gerne',
@@ -624,6 +659,7 @@ export const da = {
         portion: 'portion',
         håndfuld: 'håndfuld',
         pakke: 'pakke',
+        bæger: 'bæger',
       } as Record<string, string>,
       plural: {
         skive: 'skiver',
@@ -631,8 +667,120 @@ export const da = {
         portion: 'portioner',
         håndfuld: 'håndfulde',
         pakke: 'pakker',
+        bæger: 'bægre',
       } as Record<string, string>,
     },
   },
   // --- end of M11 step 3 ---
+  // --- Beta logging features (sources, refine, multiMeal, canteen, offline) ------------------
+  // Wording copied from the web's da.sources / da.refine / da.multiMeal / da.canteen / da.offline.
+  /** Beta "sources" (TODO 8.1): the source card behind ⓘ. */
+  sources: {
+    open: (name: string) => `Hvor kommer tallet fra? ${name}`,
+    close: 'Luk kilde',
+    title: 'Hvor kommer tallet fra?',
+    loading: 'Henter kilden…',
+    fcdbName: (version: string) => `Den Danske Fødevaredatabase v${version} (DTU)`,
+    fcdbFoodId: 'FoodID',
+    fcdbGroup: 'Fødevaregruppe',
+    doi: 'Se datasættet (DOI)',
+    offName: 'Open Food Facts',
+    offBarcode: 'Stregkode',
+    offProduct: 'Se produktet på openfoodfacts.org',
+    offFetched: 'Senest hentet',
+    offVolunteers: 'Data er indtastet af frivillige – tjek gerne pakken.',
+    customName: 'Egen vare',
+    per100: 'Pr. 100 g ifølge kilden',
+    missing: 'Ikke oplyst i kilden',
+    nutrients: {
+      kcal: 'Energi',
+      protein: 'Protein',
+      carbs: 'Kulhydrat',
+      fat: 'Fedt',
+      fiber: 'Kostfibre',
+      sugar: 'Sukkerarter',
+      salt: 'Salt',
+    },
+    aiFound: 'AI’en fandt varen og mængden – tallene kommer fra kilden ovenfor.',
+  },
+  /** Beta "refine" (TODO 8.2): correct the review list with voice or text. */
+  refine: {
+    title: 'Ret listen',
+    label: 'Hvad skal rettes?',
+    placeholder: 'fx “nej, det var sødmælk”, “kun én skive” eller “tilføj en banan”',
+    submit: 'Ret listen',
+    voice: 'Ret med stemme',
+    stopVoice: 'Stop og ret',
+    working: 'Retter listen…',
+    undo: 'Fortryd',
+    undone: 'Rettelsen er fortrudt.',
+    changed: (n: number) =>
+      n === 0
+        ? 'Vi kunne ikke se, hvad der skulle rettes. Prøv at sige det på en anden måde.'
+        : n === 1
+          ? '1 ændring – den er markeret.'
+          : `${n} ændringer – de er markeret.`,
+    added: 'Tilføjet',
+    updated: 'Rettet',
+    replaced: 'Skiftet',
+    removed: (name: string) => `Fjernet: ${name}`,
+    tooLong: 'Skriv højst 500 tegn.',
+    empty: 'Skriv, hvad der skal rettes.',
+  },
+  /** Beta "multiMeal" (TODO 8.5): items on several days/meals in one message. */
+  multiMeal: {
+    groupTitle: (day: string, meal: string) => `${day} · ${meal}`,
+    day: 'Dag',
+    moveLabel: (group: string) => `Flyt ${group}`,
+    today: 'I dag',
+    yesterday: 'I går',
+    daysAgo: (n: number) => `For ${n} dage siden`,
+  },
+  /** Beta "canteen" (TODO 8.8): canteen/buffet photos and saved places. */
+  canteen: {
+    toggle: 'Kantine/buffet',
+    toggleHint:
+      'AI’en ved så, at det er en kantine- eller buffettallerken med typiske retter og portioner.',
+    place: 'Sted',
+    noPlace: 'Intet sted',
+    newPlace: 'Gem nyt sted',
+    newPlaceLabel: 'Navn på stedet',
+    newPlacePlaceholder: 'fx Kantinen på arbejdet',
+    savePlace: 'Gem sted',
+    saved: (name: string) => `Stedet ${name} er gemt og valgt.`,
+    cancel: 'Annullér',
+    deletePlace: (name: string) => `Slet stedet ${name}`,
+    deleted: (name: string) => `Stedet ${name} er slettet. Dine registreringer er der stadig.`,
+    placeHint: 'Det, du gemmer herfra, står først under Seneste, næste gang du vælger stedet.',
+    emptyName: 'Skriv et navn på stedet.',
+    recentAt: (name: string) => `Seneste fra ${name}`,
+    recentFilter: 'Vis seneste fra',
+    allPlaces: 'Alle steder',
+  },
+  /** Beta "offline" (TODO 8.12): text and photos logged without net. */
+  offline: {
+    queued: 'Gemt – sendes, når du er online',
+    offlineHint: 'Du er offline. Det, du logger, gemmes og sendes, når du er online igen.',
+    voiceNeedsNet:
+      'Tale kræver net, fordi optagelsen skrives ned på vores server. Skriv eller tag et billede i stedet – det sendes, når du er online igen.',
+    commentNeedsNet:
+      'Kommentaren kræver net. Tryk “Find maden uden kommentar” – billedet sendes, når du er online igen.',
+    writeInstead: 'Skriv i stedet',
+    title: 'Logget uden net',
+    count: (n: number) => (n === 1 ? '1 logning' : `${n} logninger`),
+    textItem: (text: string) => `“${text}”`,
+    photoItem: 'Billede',
+    waiting: 'Sendes, når du er online',
+    sending: 'Sender…',
+    ready: 'Klar – tjek og gem',
+    review: 'Tjek og gem',
+    retry: 'Prøv igen',
+    discard: 'Fjern',
+    discardLabel: (what: string) => `Fjern ${what}`,
+    reviewLabel: (what: string) => `Tjek og gem ${what}`,
+    rateLimited: (message: string) => `${message} Den bliver i køen.`,
+    notFound: 'Logningen findes ikke længere.',
+    hint: 'Intet gemmes i dagbogen, før du har tjekket listen.',
+  },
+  // --- end of beta logging features ---
 } as const;

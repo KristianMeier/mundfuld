@@ -163,7 +163,15 @@ beforeEach(() => {
 
 describe('barcode screen', () => {
   async function renderBarcode(route: Route, url = '/barcode?dato=2026-11-20&maaltid=lunch') {
-    const { calls, fetchImpl } = fakeFetch(route);
+    const { calls, fetchImpl: recorded } = fakeFetch(route);
+    // The screen reads the beta switches (GET /api/profile); answered here, not recorded.
+    const fetchImpl = (async (url: string, init?: RequestInit) =>
+      url.endsWith('/api/profile')
+        ? new Response(JSON.stringify({ profile: null }), {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' },
+          })
+        : recorded(url, init)) as unknown as typeof fetch;
     await renderRouter(
       { _layout: layout(fakeAuth(), fetchImpl), index: () => null, barcode: BarcodeScreen },
       { initialUrl: url },

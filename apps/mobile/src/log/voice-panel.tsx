@@ -5,6 +5,7 @@ import { Button, Card, T, TextField } from '@/components/ui';
 import { da } from '@/i18n/da';
 import { localTimeString } from '@/lib/format';
 import { useSession } from '@/lib/session';
+import { isNetworkError } from '@/lib/offline-queue';
 import { audioFile, deleteFile } from './media';
 import {
   LinkButton,
@@ -48,6 +49,8 @@ type Props = {
   onWriteInstead: (text?: string) => void;
   /** True while recording/sending, so the tabs can be locked. */
   onBusyChange?: (busy: boolean) => void;
+  /** Beta "offline": explain that voice needs the net instead of the generic network error. */
+  offlineOn?: boolean;
 };
 
 /**
@@ -55,7 +58,7 @@ type Props = {
  * /api/log/parse with the transcribe row's aiRequestId → review. Same flow and error handling
  * as the web's voice-log.ts.
  */
-export function VoicePanel({ meal, onParsed, onWriteInstead, onBusyChange }: Props) {
+export function VoicePanel({ meal, onParsed, onWriteInstead, onBusyChange, offlineOn }: Props) {
   const { api } = useSession();
   const recorder = useVoiceRecorder();
   const [busy, setBusy] = useState<'transcribing' | 'parsing' | null>(null);
@@ -70,6 +73,8 @@ export function VoicePanel({ meal, onParsed, onWriteInstead, onBusyChange }: Pro
   const aiRequestId = useRef<string | null>(null);
   const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
   const alive = useRef(true);
+  /** Hold to talk: the finger was lifted (stop as soon as the recording has started). */
+  const released = useRef(false);
   /** The profile's "Send automatisk" (Indstillinger): skip the transcript step when true. */
   const autoSend = useRef(false);
 
@@ -146,7 +151,8 @@ export function VoicePanel({ meal, onParsed, onWriteInstead, onBusyChange }: Pro
       text = res.transcript.trim();
     } catch (err) {
       if (!alive.current) return;
-      const { message, code } = errorInfo(err);
+      const { message: serverMessage, code } = errorInfo(err);
+      const message = offlineOn && isNetworkError(err) ? da.offline.voiceNeedsNet : serverMessage;
       const action =
         code === 'RATE_LIMITED'
           ? null
@@ -247,6 +253,18 @@ export function VoicePanel({ meal, onParsed, onWriteInstead, onBusyChange }: Pro
             recording={recording}
             label={recording ? da.aiLog.voice.stop : da.aiLog.voice.start}
             onPress={() => void toggle()}
+            onHoldStart={() => {
+              released.current = false;
+              void toggle().then(() => {
+                // Let go while the microphone was still starting: stop right away.
+                if (released.current) void recorder.stop();
+              });
+            }}
+            onHoldEnd={() => {
+              released.current = true;
+              void recorder.stop();
+            }}
+            hint={da.aiLog.voice.holdHint}
             disabled={
               busy !== null || recorder.state === 'requesting' || recorder.state === 'stopping'
             }

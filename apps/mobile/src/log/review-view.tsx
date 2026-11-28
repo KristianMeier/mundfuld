@@ -1,19 +1,37 @@
-import type { FoodCandidate, Meal, ParseResult, PortionUnit } from '@mundfuld/shared';
+import {
+  type FoodCandidate,
+  MEAL_ORDER,
+  type Meal,
+  type ParseResult,
+  type PortionUnit,
+} from '@mundfuld/shared';
 import { useRouter } from 'expo-router';
-import { type ReactNode, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Icon } from '@/components/icon';
 import { Alert, Button, Card, EmptyState, IconButton, Screen, T } from '@/components/ui';
 import { da } from '@/i18n/da';
-import { formatDa } from '@/lib/format';
+import { SourceInfo } from '@/components/source-info';
+import { showActions } from '@/lib/action-menu';
+import { useBetaFlags } from '@/lib/beta-flags';
+import { formatDa, formatDayDa, localDateString, localTimeString } from '@/lib/format';
+import { offlineQueue } from '@/lib/offline-queue';
 import {
   type AiLogSource,
   type Amount,
+  DAY_OPTIONS,
+  type RefineChangeKind,
+  type ReviewGroup,
   type ReviewRow,
   amountLabel,
   applyPick,
+  applyRefine,
   chooseAlternative,
   entriesFrom,
+  groupRows,
+  hasOwnTimes,
+  moveGroup,
+  refineItems,
   reviewTotals,
   rowNutrition,
   rowFromPick,
@@ -25,12 +43,28 @@ import { haptic } from '@/lib/haptics';
 import { startPick } from '@/lib/pick-store';
 import { useSession } from '@/lib/session';
 import { MIN_TOUCH, RADIUS, SPACE } from '@/theme/tokens';
+import { font } from '@/theme/type';
 import { useTheme } from '@/theme/use-theme';
 import { AmountEditor } from './amount-editor';
 import { MealPicker } from './meal-picker';
 import { errorInfo } from './parts';
+import {
+  RefinePanel,
+  type RefinePanelHandle,
+  RefineStatus,
+  type RefineSubmit,
+} from './refine-panel';
 
 type Open = 'none' | 'alternatives' | 'amount';
+
+/** How long a row changed by a correction stays highlighted (as on web). */
+export const REFINE_HIGHLIGHT_MS = 6000;
+
+const CHANGED_LABEL: Record<RefineChangeKind, string> = {
+  added: da.refine.added,
+  updated: da.refine.updated,
+  replaced: da.refine.replaced,
+};
 
 type Props = {
   result: ParseResult;
@@ -42,6 +76,8 @@ type Props = {
   onSaved: () => void;
   /** The screen header (title + back), rendered at the top of the scrolling content. */
   header: ReactNode;
+  /** Beta "canteen": the saved place the entries are logged at. */
+  placeId?: string | null;
 };
 
 /**
@@ -58,8 +94,24 @@ export function ReviewView({
   onRetry,
   onSaved,
   header,
+  placeId = null,
 }: Props) {
   const { api } = useSession();
+  const beta = useBetaFlags();
+  const sourcesOn = beta.has('sources');
+  const refineOn = beta.has('refine');
+  const [refining, setRefining] = useState(false);
+  const [changed, setChanged] = useState<Map<string, RefineChangeKind>>(new Map());
+  const [refineLines, setRefineLines] = useState<string[]>([]);
+  const [undoRows, setUndoRows] = useState<ReviewRow[] | null>(null);
+  const refinePanel = useRef<RefinePanelHandle>(null);
+  const highlightTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(
+    () => () => {
+      if (highlightTimer.current) clearTimeout(highlightTimer.current);
+    },
+    [],
+  );
   const [rows, setRows] = useState<ReviewRow[]>(() => rowsFrom(result));
   const [open, setOpen] = useState<Record<string, Open>>({});
   const [units, setUnits] = useState<Record<string, PortionUnit[]>>({});
@@ -121,14 +173,109 @@ export function ReviewView({
     setRows((rs) => rs.filter((r) => r.key !== row.key));
   }
 
+  // Beta "multiMeal": time words put items on other days/meals; the review groups them.
+  const grouped = beta.has('multiMeal') && hasOwnTimes(rows);
+
+  /** "I dag"/"I går"/"For 3 dage siden"; offset 0 is the chosen date. */
+  function dayLabel(offset: number): string {
+    if (offset === 0) {
+      return date === localDateString() ? da.multiMeal.today : capitalize(formatDayDa(date));
+    }
+    return offset === -1 ? da.multiMeal.yesterday : da.multiMeal.daysAgo(-offset);
+  }
+
+  function moveGroupTo(group: ReviewGroup, kind: 'day' | 'meal') {
+    haptic.selection();
+    const move = (to: { offset: number; meal: Meal }) =>
+      setRows((rs) => moveGroup(rs, group, meal, to));
+    if (kind === 'day') {
+      showActions(
+        `${da.multiMeal.moveLabel(group.label)}: ${da.multiMeal.day}`,
+        DAY_OPTIONS.map((o) => ({
+          label: dayLabel(o),
+          onPress: () => move({ offset: o, meal: group.meal }),
+        })),
+      );
+    } else {
+      showActions(
+        `${da.multiMeal.moveLabel(group.label)}: ${da.review.meal}`,
+        MEAL_ORDER.map((m) => ({
+          label: da.diary.meals[m],
+          onPress: () => move({ offset: group.offset, meal: m }),
+        })),
+      );
+    }
+  }
+
+  function highlight(next: Map<string, RefineChangeKind>) {
+    if (highlightTimer.current) clearTimeout(highlightTimer.current);
+    setChanged(next);
+    if (next.size) {
+      highlightTimer.current = setTimeout(() => setChanged(new Map()), REFINE_HIGHLIGHT_MS);
+    }
+  }
+
+  /** Beta "refine": sends the current rows + the correction and applies the edit list. */
+  async function refineWith(submit: RefineSubmit) {
+    if (refining) return;
+    const sent = rows;
+    setRefining(true);
+    setError(null);
+    try {
+      const res = await api.refine({
+        items: refineItems(sent),
+        correction: submit.text,
+        localTime: localTimeString(),
+        meal,
+        ...(submit.aiRequestId ? { aiRequestId: submit.aiRequestId } : {}),
+      });
+      const applied = applyRefine(sent, res, () => `refine-${nextKey.current++}`);
+      const lines = [da.refine.changed(res.changes.length)];
+      for (const name of applied.removed) lines.push(da.refine.removed(name));
+      for (const s of res.skipped) lines.push(skippedLabel(s));
+      if (res.note) lines.push(res.note);
+      if (res.changes.length) {
+        setUndoRows(sent);
+        setRows(applied.rows);
+        highlight(applied.changed);
+        refinePanel.current?.clear();
+        haptic.success();
+      }
+      setRefineLines(lines);
+    } catch (err) {
+      setRefineLines([errorInfo(err).message]);
+    } finally {
+      setRefining(false);
+    }
+  }
+
+  function undoRefine() {
+    if (!undoRows) return;
+    setRows(undoRows);
+    setUndoRows(null);
+    highlight(new Map());
+    setRefineLines([da.refine.undone]);
+  }
+
   async function save() {
-    const body = entriesFrom(rows, { date, meal, aiRequestId: result.aiRequestId, logSource });
+    const body = entriesFrom(rows, {
+      date,
+      meal,
+      aiRequestId: result.aiRequestId,
+      logSource,
+      perItem: grouped ? { today: localDateString() } : null,
+      placeId,
+    });
     if (!body) return setError(da.review.nothingToSave);
     setError(null);
     setBusy(true);
     try {
       await api.saveEntries(body);
       haptic.success();
+      // Beta "offline": a review that came from the queue is done now.
+      void offlineQueue()
+        .removeByAiRequestId(result.aiRequestId)
+        .catch(() => undefined);
       onSaved();
     } catch (err) {
       setError(errorInfo(err).message);
@@ -212,19 +359,49 @@ export function ReviewView({
             }
           />
         ) : (
-          rows.map((row) => (
-            <ReviewLine
-              key={row.key}
-              row={row}
-              open={open[row.key] ?? 'none'}
-              units={row.candidate ? units[row.candidate.foodId] : undefined}
-              onToggle={(panel) => void toggle(row, panel)}
-              onChoose={(alt) => choose(row, alt)}
-              onAmount={(a) => setAmount(row, a)}
-              onDelete={() => remove(row)}
-              onSearch={() => pick(row.key)}
-            />
-          ))
+          <>
+            <RefineStatus lines={refineLines} onUndo={undoRows ? undoRefine : null} />
+            {(grouped
+              ? groupRows(rows, meal, dayLabel)
+              : rows.map((row) => ({ row, header: null as ReviewGroup | null }))
+            ).map(({ row, header: group }) => (
+              <View key={row.key} style={styles.list}>
+                {group ? (
+                  <View style={styles.groupHead} testID="review-group">
+                    <T variant="heading" accessibilityRole="header" style={styles.flex}>
+                      {group.label}
+                    </T>
+                    <Button
+                      label={da.multiMeal.day}
+                      icon="calendar"
+                      variant="quiet"
+                      accessibilityLabel={`${da.multiMeal.moveLabel(group.label)}: ${da.multiMeal.day}`}
+                      onPress={() => moveGroupTo(group, 'day')}
+                    />
+                    <Button
+                      label={da.review.meal}
+                      icon="move"
+                      variant="quiet"
+                      accessibilityLabel={`${da.multiMeal.moveLabel(group.label)}: ${da.review.meal}`}
+                      onPress={() => moveGroupTo(group, 'meal')}
+                    />
+                  </View>
+                ) : null}
+                <ReviewLine
+                  row={row}
+                  open={open[row.key] ?? 'none'}
+                  units={row.candidate ? units[row.candidate.foodId] : undefined}
+                  sourcesOn={sourcesOn}
+                  changed={changed.get(row.key) ?? null}
+                  onToggle={(panel) => void toggle(row, panel)}
+                  onChoose={(alt) => choose(row, alt)}
+                  onAmount={(a) => setAmount(row, a)}
+                  onDelete={() => remove(row)}
+                  onSearch={() => pick(row.key)}
+                />
+              </View>
+            ))}
+          </>
         )}
 
         <Button
@@ -234,9 +411,13 @@ export function ReviewView({
           onPress={() => pick('new')}
         />
 
+        {refineOn && rows.length > 0 ? (
+          <RefinePanel ref={refinePanel} busy={refining} onRefine={(s) => void refineWith(s)} />
+        ) : null}
+
         {rows.length > 0 ? (
           <>
-            <MealPicker value={meal} onChange={onMealChange} />
+            {grouped ? null : <MealPicker value={meal} onChange={onMealChange} />}
             {unmatched > 0 ? (
               <T variant="caption" tone="muted">
                 {da.review.unmatched(unmatched)}
@@ -261,6 +442,8 @@ function ReviewLine({
   row,
   open,
   units,
+  sourcesOn,
+  changed,
   onToggle,
   onChoose,
   onAmount,
@@ -270,6 +453,8 @@ function ReviewLine({
   row: ReviewRow;
   open: Open;
   units: PortionUnit[] | undefined;
+  sourcesOn: boolean;
+  changed: RefineChangeKind | null;
   onToggle: (panel: Exclude<Open, 'none'>) => void;
   onChoose: (alt: FoodCandidate) => void;
   onAmount: (a: Amount | null) => void;
@@ -283,7 +468,22 @@ function ReviewLine({
   const showAlternatives = open === 'alternatives' || !c;
 
   return (
-    <Card gap={SPACE.s} style={!c ? { borderColor: colors.danger } : undefined}>
+    <Card
+      gap={SPACE.s}
+      style={
+        changed
+          ? { borderColor: colors.accent, backgroundColor: colors.accentSoft }
+          : !c
+            ? { borderColor: colors.danger }
+            : undefined
+      }
+      testID={changed ? `changed-${changed}` : undefined}
+    >
+      {changed ? (
+        <T variant="footnote" tone="accent" style={styles.bold}>
+          {CHANGED_LABEL[changed]}
+        </T>
+      ) : null}
       <View style={styles.lineHead}>
         <View style={styles.flex}>
           {c ? (
@@ -329,6 +529,7 @@ function ReviewLine({
           <T variant="caption" tone="muted">
             {sourceLabel(c)}
           </T>
+          {sourcesOn ? <SourceInfo foodId={c.foodId} name={c.name} aiFound /> : null}
           {row.needsReview ? (
             <View style={styles.badge}>
               <Icon name="question" size={15} color={colors.warning} />
@@ -361,7 +562,7 @@ function ReviewLine({
             ]}
           >
             <T variant="smallStrong" testID="amount">
-              {amountLabel(row.amount)}
+              {amountLabel(row.amount, c?.category)}
             </T>
             <Icon name={open === 'amount' ? 'check' : 'pencil'} size={16} color={colors.accent} />
           </Pressable>
@@ -447,8 +648,14 @@ function sourceLabel(c: FoodCandidate): string {
   return c.source === 'off' ? 'Open Food Facts' : c.source === 'fcdb' ? da.review.source : '';
 }
 
+function capitalize(s: string): string {
+  return s.charAt(0).toUpperCase() + s.slice(1);
+}
+
 const styles = StyleSheet.create({
   flex: { flex: 1 },
+  bold: font(600),
+  groupHead: { flexDirection: 'row', alignItems: 'center', gap: SPACE.s, marginTop: SPACE.s },
   flexShrink: { flexShrink: 1 },
   tabular: { fontVariant: ['tabular-nums'] },
   list: { gap: SPACE.l },
