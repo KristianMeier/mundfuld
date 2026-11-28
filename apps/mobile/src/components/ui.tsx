@@ -15,7 +15,7 @@ import {
   ActivityIndicator,
   type ColorValue,
   Image,
-  Platform,
+
   Pressable,
   type PressableStateCallbackType,
   RefreshControl,
@@ -42,8 +42,6 @@ import { Icon, type IconName, Mark } from './icon';
  * capsule buttons and the native segmented control. Screens are made from these so the whole
  * app follows the platform; only the plate (plate.tsx) carries its own look.
  */
-
-const IOS = Platform.OS === 'ios';
 
 // The library types the control as a class without React 19's JSX props.
 const SegmentedControl = SegmentedControlClass as unknown as ComponentType<SegmentedControlProps>;
@@ -369,7 +367,7 @@ export function pressedStyle({ pressed }: PressableStateCallbackType): ViewStyle
 }
 
 /**
- * Capsule buttons (iOS 26 / Material 3): primary = filled accent, secondary = tinted grey
+ * Capsule buttons (iOS 26): primary = filled accent, secondary = tinted grey
  * fill with accent text, quiet = plain accent text (never underlined), danger = red text.
  */
 export function Button({
@@ -677,8 +675,8 @@ export type Option<V extends string> = {
 };
 
 /**
- * The native segmented control (UISegmentedControl on iOS; the library's own control on
- * Android and web), tinted with the accent. Selection change = a selection haptic.
+ * The native segmented control (UISegmentedControl; the library draws its own in the web
+ * preview). Selection change = a selection haptic.
  * `role` is passed on for tests and screen readers (tab = screen switch, radio = setting).
  */
 export function Segmented<V extends string>({
@@ -711,7 +709,6 @@ export function Segmented<V extends string>({
       selectedIndex={index}
       enabled={!disabled}
       appearance={scheme}
-      {...(IOS ? {} : { tintColor: colors.accent, activeFontStyle: { color: colors.accentInk } })}
       style={styles.segmented}
       onChange={(e) => {
         const next = options[e.nativeEvent.selectedSegmentIndex];

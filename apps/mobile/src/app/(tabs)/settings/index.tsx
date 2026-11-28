@@ -11,7 +11,7 @@ import Constants from 'expo-constants';
 import { type Href, router, useFocusEffect } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
 import { useCallback, useState } from 'react';
-import { ActivityIndicator, Platform, Alert as RNAlert, StyleSheet, Switch, View } from 'react-native';
+import { ActivityIndicator, Alert as RNAlert, StyleSheet, Switch, View } from 'react-native';
 import type { IconName } from '@/components/icon';
 import { Sheet } from '@/components/sheet';
 import {
@@ -186,7 +186,6 @@ export default function SettingsScreen() {
 
   const switchColors = {
     trackColor: { true: colors.accent, false: colors.surfaceSunken },
-    thumbColor: Platform.OS === 'android' ? '#ffffff' : undefined,
   };
 
   return (

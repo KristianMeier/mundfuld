@@ -69,7 +69,7 @@ jest.mock('expo-document-picker', () => ({
 }));
 
 // --- DESIGN-APP.md native UI ------------------------------------------------------------------
-// SF Symbols / Material Symbols: an empty view (icons are decorative).
+// SF Symbols: an empty view (icons are decorative).
 jest.mock('expo-symbols', () => {
   const React = require('react');
   const { View } = require('react-native');
@@ -121,7 +121,6 @@ jest.mock('@react-native-community/datetimepicker', () => {
   return {
     __esModule: true,
     default: () => React.createElement(View, { testID: 'date-picker' }),
-    DateTimePickerAndroid: { open: () => undefined, dismiss: async () => true },
   };
 });
 // Swipe actions: render the row only (the same actions are in the edit sheet and menus).

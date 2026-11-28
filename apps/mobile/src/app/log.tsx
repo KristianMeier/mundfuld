@@ -1,8 +1,7 @@
 import { IsoDate, Meal, type ParseResult, mealForTime } from '@mundfuld/shared';
 import { Stack, router, useLocalSearchParams } from 'expo-router';
 import { DIARY_HREF } from '@/lib/routes';
-import { useCallback, useEffect, useState } from 'react';
-import { BackHandler } from 'react-native';
+import { useCallback, useState } from 'react';
 import { sf } from '@/components/icon';
 import { Header, Screen } from '@/components/ui';
 import { da } from '@/i18n/da';
@@ -59,18 +58,6 @@ export default function LogScreen() {
     if (review) setMode(MODE_FOR_SOURCE[review.source]);
     setReview(null);
   }, [review]);
-
-  // Android back button: from the review, go back to the input (like "Prøv igen") instead of
-  // leaving the screen. Elsewhere the default (back to the diary) applies; a running
-  // recording is stopped and deleted when the screen closes.
-  useEffect(() => {
-    if (!review) return;
-    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
-      retry();
-      return true;
-    });
-    return () => sub.remove();
-  }, [review, retry]);
 
   const closeButton = (
     <Stack.Toolbar placement="left">

@@ -161,19 +161,19 @@ Angular 22 (apps/web) · Express 5 + TypeScript (apps/api) · Neon Postgres (Fra
 - **Design (27. nov.):** `DESIGN.md` er fælles for web og app (tokens, Figtree, Lucide-ikoner i `packages/shared/src/icons.ts`). App: faner i `src/app/(tabs)/` (dagbog, historik, indstillinger; midterknappen "Log mad" åbner `/log`), `react-native-svg` + `@expo-google-fonts/figtree` (indlæses i `_layout.tsx`; `font(weight)` i `src/theme/type.ts` – brug aldrig `fontWeight`). Nye native moduler → nyt EAS-build. `src/lib/secure-store.ts` falder tilbage til localStorage på web, så `npx.cmd expo start --web` kan bruges til skærmbilleder. Butikstekster og tjekliste: `docs/app-store.md`. Web: `app-nav` (top-bar ≥ 768 px, tab-bar på telefon), `<app-icon>`, `<app-back-button>`.
 - Skærme: `index` (dagbog), `search` (inkl. pick-tilstand via `src/lib/pick-store.ts` til review'ets "Søg selv"), `goals`, `log` (+ `src/log/*`: tale, billede, review), `barcode`, `history`, `settings`. Tema-valg i `ThemeProvider` (`src/theme/use-theme.ts`, SecureStore-nøgle `mundfuld.theme`). Beslutninger: `docs/decisions/M11-2.md`, `M11-3.md`, `M11-4.md`.
 - Mål gemmes med `PUT /api/profile` (PATCH tager kun `autoSendTranscript`).
-- `app.json`: `expo-image-picker`/`expo-camera` skal have `microphonePermission` sat til teksten – `false` fjerner `RECORD_AUDIO` fra Android-manifestet (tale virker så ikke i en APK).
-- Bundle id/package `app.mundfuld` – permanent efter første butiksbuild; Kristian godkender før trin 11.5.
-- EAS-projekt `@kristianmeier/mundfuld` (27. nov.). Android-APK: `npx.cmd eas-cli@latest build -p android --profile preview`. iOS → TestFlight uden login: `npx.cmd eas-cli@latest workflow:run .eas/workflows/testflight.yml` (credentials og ASC API-nøgle ligger på EAS; `ascAppId` 6840032327 i `eas.json`). `.easignore` i roden holder uploaden lille.
+- **Kun iOS** (28. nov.): ingen `android`-blok i `app.json`, ingen Android-profil i `eas.json`, ingen `Platform.OS === 'android'`-grene; `export:check` bundler kun iOS. `platforms` er `ios` + `web` (web kun til skærmbilleder).
+- Bundle id `app.mundfuld` – permanent efter første butiksbuild; Kristian godkender før trin 11.5.
+- EAS-projekt `@kristianmeier/mundfuld` (27. nov.). iOS → TestFlight uden login: `npx.cmd eas-cli@latest workflow:run .eas/workflows/testflight.yml` (credentials og ASC API-nøgle ligger på EAS; `ascAppId` 6840032327 i `eas.json`). `.easignore` i roden holder uploaden lille.
 - **Ingen** `eas init`/`eas build`/`eas submit` uden Kristians accept (kræver Apple/Google-konto og opretter projekter eksternt). `eas.json` er kun konfiguration.
 
 ### Kommandoer (i `apps/mobile`, eller med `npm --prefix apps/mobile run …` fra roden)
-- `npx.cmd expo start` – start Metro; scan QR-koden med Expo Go (Android) eller iPhone-kameraet. Telefon og PC på samme Wi-Fi (Windows-firewall: tillad Node på private netværk). Ellers `npx.cmd expo start --tunnel`.
-- `npm run typecheck` · `npm test` (jest-expo) · `npm run export:check` (bundler Android + iOS med `expo export`) · `npm run check` (alle tre) · `npm run doctor` (expo-doctor).
+- `npx.cmd expo start` – start Metro; scan QR-koden med iPhone-kameraet. Telefon og PC på samme Wi-Fi (Windows-firewall: tillad Node på private netværk). Ellers `npx.cmd expo start --tunnel`.
+- `npm run typecheck` · `npm test` (jest-expo) · `npm run export:check` (bundler iOS med `expo export`) · `npm run check` (alle tre) · `npm run doctor` (expo-doctor).
 - Nye native pakker: `npx.cmd expo install <pakke>` (vælger SDK-kompatibel version).
 
 ### Prøv appen i Expo Go
 1. Første gang: `npm --prefix apps/mobile ci`, og `npx.cmd expo login` (Expo-kontoen `kristianmeier`).
-2. Installér **Expo Go** fra App Store / Google Play, åbn den, tryk på avataren øverst til højre og log ind med samme Expo-konto (påkrævet siden SDK 57).
-3. `cd apps/mobile` og `npx.cmd expo start`. Android: "Scan QR code" i Expo Go. iPhone: scan QR-koden med Kamera-appen.
+2. Installér **Expo Go** fra App Store, åbn den, tryk på avataren øverst til højre og log ind med samme Expo-konto (påkrævet siden SDK 57).
+3. `cd apps/mobile` og `npx.cmd expo start`. Scan QR-koden med Kamera-appen.
 4. Opret en konto (eller log ind med din web-konto) → dagbogen → "Log mad" → skriv fx "to rugbrød med leverpostej" → "Find maden" → "Gem i dagbogen". Det er produktionsdata (samme konto som på www.mundfuld.app) og tæller med i AI-grænsen.
-5. Siger Expo Go "incompatible SDK version", har butikken endnu ikke Expo Go til SDK 58 (sker især på iPhone) – brug Android-tabletten, eller vent på opdateringen. En dev build kræver Apple-kontoen (trin 11.5).
+5. Siger Expo Go "incompatible SDK version", har butikken endnu ikke Expo Go til SDK 58 – vent på opdateringen. En dev build kræver Apple-kontoen (trin 11.5).

@@ -9,7 +9,7 @@ import {
 } from '@mundfuld/shared';
 import { type Href, Stack, router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { BackHandler, Platform, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { AmountPicker } from '@/components/amount-picker';
 import { Icon, sf } from '@/components/icon';
 import { MealChips } from '@/components/meal-chips';
@@ -54,8 +54,8 @@ function leave() {
  */
 export type SearchMode = 'tab' | 'add' | 'pick';
 
-/** iOS has the native search field in the navigation bar; Android and web one in the page. */
-const NATIVE_SEARCH = Platform.OS === 'ios';
+/** The native search field in the navigation bar; the web preview gets one in the page. */
+const NATIVE_SEARCH = process.env.EXPO_OS !== 'web';
 
 /**
  * Manual search (SPEC.md F6): live search in our own database (FCDB + cached OFF), saved
@@ -127,18 +127,6 @@ export function SearchScreen({ mode }: { mode: SearchMode }) {
       if (pickMode) cancelPick();
     },
     [pickMode],
-  );
-
-  // Android back button: from the food detail go back to the list, not out of the screen.
-  useFocusEffect(
-    useCallback(() => {
-      if (!selected) return undefined;
-      const sub = BackHandler.addEventListener('hardwareBackPress', () => {
-        setSelected(null);
-        return true;
-      });
-      return () => sub.remove();
-    }, [selected]),
   );
 
   function onQuery(q: string) {

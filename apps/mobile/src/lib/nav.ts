@@ -5,10 +5,10 @@ import type { Palette } from '@/theme/tokens';
  * Native-stack header options shared by every stack (DESIGN-APP.md "Stack and headers"):
  * on iOS a transparent bar over the scrolling content (Liquid Glass scroll-edge effect on
  * iOS 26, a material blur before that), accent tint for the back button and bar items, no
- * hairline. On Android a flat Material top app bar on the page colour.
+ * hairline. The web preview gets a flat bar on the page colour.
  */
 export function headerOptions(colors: Palette) {
-  if (Platform.OS === 'ios') {
+  if (Platform.OS !== 'web') {
     const major = Number.parseInt(String(Platform.Version), 10);
     return {
       headerTransparent: true,

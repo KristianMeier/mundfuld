@@ -15,6 +15,7 @@ export const VOICE_RECORDING: RecordingOptions = {
   sampleRate: 44100,
   numberOfChannels: 1,
   bitRate: 64000,
+  // Required by expo-audio's RecordingOptions type; the app is iOS-only and never uses it.
   android: { outputFormat: 'mpeg4', audioEncoder: 'aac' },
   ios: {
     outputFormat: IOSOutputFormat.MPEG4AAC,
@@ -118,8 +119,8 @@ export type PickOutcome =
 
 /**
  * Opens the camera or the photo library. The camera needs the CAMERA permission (asked here,
- * with the Danish text from app.json). The library uses the system photo picker (PHPicker on
- * iOS, the Android photo picker), which needs no permission.
+ * with the Danish text from app.json). The library uses the system photo picker (PHPicker),
+ * which needs no permission.
  */
 export async function pickPhoto(source: 'camera' | 'library'): Promise<PickOutcome> {
   const options: ImagePicker.ImagePickerOptions = {

@@ -1,7 +1,7 @@
 import { Platform, type TextStyle } from 'react-native';
 
 /**
- * Type (DESIGN-APP.md): the system font (SF Pro on iOS, Roboto on Android) in the platform's
+ * Type (DESIGN-APP.md): the system font (SF Pro) in the iOS
  * text styles. React Native scales system-font text with Dynamic Type / the font-size setting
  * (allowFontScaling is on by default), so nothing here fixes a line height that would clip.
  * Numbers on the plate use SF Pro Rounded (`ui-rounded`) with tabular figures.
@@ -24,8 +24,8 @@ export function font(weight: Weight = 400): Pick<TextStyle, 'fontWeight'> {
 /** Numbers always line up (tabular figures). */
 export const TABULAR: TextStyle = { fontVariant: ['tabular-nums'] };
 
-/** SF Pro Rounded for the big numbers on the plate (iOS); the system font elsewhere. */
-export const ROUNDED: TextStyle = Platform.OS === 'ios' ? { fontFamily: 'ui-rounded' } : {};
+/** SF Pro Rounded for the big numbers on the plate (the web preview keeps the system font). */
+export const ROUNDED: TextStyle = Platform.OS === 'web' ? {} : { fontFamily: 'ui-rounded' };
 
 export type TextVariant =
   | 'display'

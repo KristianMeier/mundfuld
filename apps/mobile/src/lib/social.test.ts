@@ -23,28 +23,24 @@ describe('socialProvidersFor', () => {
   it('hides everything without env vars', () => {
     const none = resolveSocialConfig({});
     expect(socialProvidersFor(none, 'ios')).toEqual({ google: false, apple: false });
-    expect(socialProvidersFor(none, 'android')).toEqual({ google: false, apple: false });
   });
 
-  it('shows Apple only on iOS and Google on both', () => {
+  it('shows Apple and Google on iOS and nothing in the web preview', () => {
     expect(socialProvidersFor(full, 'ios')).toEqual({ google: true, apple: true });
-    expect(socialProvidersFor(full, 'android')).toEqual({ google: true, apple: false });
     expect(socialProvidersFor(full, 'web')).toEqual({ google: false, apple: false });
   });
 
-  it('shows Google on iOS only together with Apple (guideline 4.8)', () => {
+  it('shows Google only together with Apple (guideline 4.8)', () => {
     const noApple = resolveSocialConfig({
       googleWebClientId: 'web',
       googleIosClientId: 'ios.apps.googleusercontent.com',
     });
     expect(socialProvidersFor(noApple, 'ios')).toEqual({ google: false, apple: false });
-    expect(socialProvidersFor(noApple, 'android').google).toBe(true);
   });
 
   it('needs the iOS client id for Google on iOS', () => {
     const webOnly = resolveSocialConfig({ googleWebClientId: 'web' });
     expect(socialProvidersFor(webOnly, 'ios').google).toBe(false);
-    expect(socialProvidersFor(webOnly, 'android').google).toBe(true);
   });
 });
 

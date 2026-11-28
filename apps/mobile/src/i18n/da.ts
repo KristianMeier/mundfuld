@@ -361,7 +361,7 @@ export const da = {
     deniedTitle: 'Kameraet er slået fra',
     denied: 'Du har ikke givet Mundfuld.app lov til at bruge kameraet.',
     deniedSettings:
-      'Åbn telefonens Indstillinger → Mundfuld.app → Kamera (Android: Apps → Mundfuld.app → Tilladelser → Kamera) og vælg “Tillad”.',
+      'Åbn telefonens Indstillinger → Mundfuld.app → Kamera og vælg “Tillad”.',
     openSettings: 'Åbn Indstillinger',
     deniedManual: 'Du kan også skrive tallene under stregkoden herunder.',
     unitNames: {

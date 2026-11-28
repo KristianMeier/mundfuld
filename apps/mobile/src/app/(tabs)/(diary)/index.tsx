@@ -1,4 +1,4 @@
-import DateTimePicker, { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
+import DateTimePicker from '@react-native-community/datetimepicker';
 import {
   type ActivitiesDay,
   type DiaryDay,
@@ -54,7 +54,6 @@ import { MIN_TOUCH, SPACE } from '@/theme/tokens';
 import { useTheme } from '@/theme/use-theme';
 
 const t = da.diaryNav;
-const IOS = Platform.OS === 'ios';
 
 /** "2026-11-26" ↔ a local Date at noon (no time-zone edge cases for the picker). */
 function toDate(iso: string): Date {
@@ -228,16 +227,6 @@ export default function DiaryScreen() {
   const dayFling = useCompetingGestures(nextFling, prevFling);
 
   function openCalendar() {
-    if (Platform.OS === 'android') {
-      DateTimePickerAndroid.open({
-        value: toDate(date),
-        mode: 'date',
-        onChange: (e, picked) => {
-          if (e.type === 'set' && picked) goTo(toIso(picked));
-        },
-      });
-      return;
-    }
     setCalendarOpen((o) => !o);
   }
 
@@ -420,7 +409,7 @@ export default function DiaryScreen() {
                 onPress={() => goTo(addDays(date, 1))}
               />
             </View>
-            {calendarOpen && IOS ? (
+            {calendarOpen ? (
               <View style={[styles.calendar, { backgroundColor: colors.surfaceRaised }]}>
                 <DateTimePicker
                   value={toDate(date)}
@@ -589,9 +578,6 @@ export default function DiaryScreen() {
             })
           : null}
 
-        {Platform.OS !== 'ios' && !isEmpty ? (
-          <Button label={da.diary.logFood} icon="mic" onPress={openLog} testID="log-button" />
-        ) : null}
       </Screen>
 
       <Sheet
@@ -625,7 +611,7 @@ export default function DiaryScreen() {
 /**
  * One diary row: name (2 lines), amount, kcal trailing. Tap = "Ret mængde" (a form sheet),
  * swipe left = Slet, swipe right = Flyt, long press = the system context menu with the same
- * actions (iOS; Android keeps tap + swipe).
+ * actions.
  */
 function EntryRow({
   entry: e,
@@ -710,7 +696,7 @@ function EntryRow({
     </ReanimatedSwipeable>
   );
 
-  if (!IOS) return swipeable;
+  if (Platform.OS === 'web') return swipeable;
   return (
     <Link href={href} asChild>
       <Link.Trigger>{swipeable}</Link.Trigger>

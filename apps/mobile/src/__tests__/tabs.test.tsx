@@ -22,7 +22,7 @@ async function renderTabs(initialUrl = '/') {
 }
 
 /**
- * The native tab bar itself is UIKit/Material and not drawn by Jest; these tests check the
+ * The native tab bar itself is UIKit and not drawn by Jest; these tests check the
  * routes behind it: four tabs at /, /history, /search and /settings, and "Log mad" outside
  * the tabs at /log (a sheet in the root stack).
  */

@@ -3,9 +3,9 @@ import { type ColorValue, Platform, PlatformColor } from 'react-native';
 /**
  * Colour tokens. The app follows DESIGN-APP.md: the brand lives in two places only – the accent
  * tint and the spruce "plate" (with the macro colours from DESIGN.md) – and everything else is a
- * semantic system colour on iOS (`PlatformColor`), so light/dark mode, Increase Contrast and
- * Liquid Glass just work. Android and web keep the DESIGN.md hex values (same as
- * apps/web/src/styles.css); Material has no matching named colours.
+ * semantic iOS system colour (`PlatformColor`), so light/dark mode, Increase Contrast and
+ * Liquid Glass just work. The web preview (screenshots only) keeps the DESIGN.md hex values
+ * (same as apps/web/src/styles.css).
  */
 export type Palette = {
   /** Grouped page background (iOS systemGroupedBackground). */
@@ -84,7 +84,8 @@ function iosSystem(): Pick<Palette, Exclude<keyof Palette, keyof Brand>> {
   };
 }
 
-const IOS = Platform.OS === 'ios';
+/** The web preview (screenshots only) has no PlatformColor. */
+const IOS = Platform.OS !== 'web';
 
 export const light: Palette = {
   ...brandLight,
@@ -127,11 +128,11 @@ export const PLATE_MACROS = {
   fat: brandDark.fat,
 } as const;
 
-/** Touch targets are at least 44 (Apple HIG) / 48 (Material). */
+/** Touch targets are at least 44 (Apple HIG). */
 export const MIN_TOUCH = 44;
 
 /** Only the plate keeps its own radius; rows and sheets use the system's. */
-export const RADIUS = { plate: 28, card: IOS ? 22 : 16, control: IOS ? 12 : 12, pill: 999 } as const;
+export const RADIUS = { plate: 28, card: 22, control: 12, pill: 999 } as const;
 
 /** Spacing scale 4/8/12/16/20/24/32. The page gutter is the system list inset (16/20). */
 export const SPACE = { xs: 4, s: 8, m: 12, l: 16, xl: 20, xxl: 24, xxxl: 32 } as const;

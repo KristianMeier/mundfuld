@@ -12,7 +12,7 @@ import { Stack, router, useLocalSearchParams } from 'expo-router';
 import { DIARY_HREF } from '@/lib/routes';
 import * as WebBrowser from 'expo-web-browser';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { BackHandler, Linking, StyleSheet, View } from 'react-native';
+import { Linking, StyleSheet, View } from 'react-native';
 import { type BarcodeAmount, BarcodeAmountInput } from '@/components/barcode-amount';
 import { sf } from '@/components/icon';
 import { MealChips } from '@/components/meal-chips';
@@ -115,22 +115,6 @@ export default function BarcodeScreen() {
     setAmount(null);
     setError(null);
   }, []);
-
-  // Android back button: leave the camera or the product card before leaving the screen.
-  useEffect(() => {
-    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
-      if (scanning) {
-        setScanning(false);
-        return true;
-      }
-      if (view === 'result' || view === 'notFound') {
-        scanAgain();
-        return true;
-      }
-      return false;
-    });
-    return () => sub.remove();
-  }, [scanning, view, scanAgain]);
 
   async function toggleCamera() {
     if (scanning) {
