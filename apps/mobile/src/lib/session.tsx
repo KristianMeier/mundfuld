@@ -11,6 +11,7 @@ import { type ApiClient, createApiClient } from './api';
 import { diaryCache } from './diary-cache';
 import { diaryDateStore } from './diary-date-store';
 import { diaryEvents, withDiaryEvents } from './diary-events';
+import { historyCache } from './history-cache';
 import { offlineQueue } from './offline-queue';
 import { placeStore } from './place-store';
 import type { SocialProvider } from '@mundfuld/shared';
@@ -85,6 +86,8 @@ export function SessionProvider({ auth, baseUrl, fetch: fetchImpl, widget, child
       .catch(() => undefined);
     diaryEvents.clear();
     diaryDateStore.clear();
+    // Historik's remembered weeks/months (daily totals) are per user too.
+    historyCache.clear();
     widget?.clear();
     await auth.signOut();
     setCookie('');

@@ -108,7 +108,7 @@ describe('SocialButtons', () => {
     expect(screen.queryByText(da.auth.errors.socialFailed)).toBeNull();
   });
 
-  it('explains that Google needs a real build in Expo Go', async () => {
+  it('explains, without build jargon, when Google login is unavailable', async () => {
     const native = fakeNative({
       google: jest.fn(async () => {
         throw new SocialUnavailableError();

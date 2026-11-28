@@ -5,11 +5,13 @@ import { Alert as RNAlert, Text } from 'react-native';
 import BarcodeScreen from '@/app/barcode';
 import HistoryScreen from '@/app/(tabs)/history';
 import SettingsScreen from '@/app/(tabs)/settings';
+import ExtraFeaturesScreen from '@/app/(tabs)/settings/features';
 import SourcesScreen from '@/app/(tabs)/settings/sources';
 import { da } from '@/i18n/da';
 import type { AuthService } from '@/lib/auth';
 import { localDateString } from '@/lib/format';
-import { SessionProvider } from '@/lib/session';
+import { setHistoryCacheBackend } from '@/lib/history-cache';
+import { SessionProvider, useSession } from '@/lib/session';
 import { ThemeProvider, type ThemeStorage, useTheme } from '@/theme/use-theme';
 
 // --- native modules -------------------------------------------------------------------------
@@ -42,6 +44,22 @@ jest.mock('expo-camera', () => {
         };
       },
     ],
+  };
+});
+
+// The Tema menu (SwiftUI Picker from @expo/ui): a plain view that keeps the picker's props.
+jest.mock('@expo/ui/swift-ui', () => {
+  const { View } = jest.requireActual<typeof import('react-native')>('react-native');
+  return {
+    __esModule: true,
+    Host: ({ children }: { children?: unknown }) => children,
+    Picker: (props: { testID?: string; selection?: unknown; onSelectionChange?: unknown }) => (
+      <View
+        testID={props.testID}
+        {...{ selection: props.selection, onSelectionChange: props.onSelectionChange }}
+      />
+    ),
+    Text: () => null,
   };
 });
 
@@ -303,6 +321,16 @@ describe('barcode screen', () => {
 
 describe('history screen', () => {
   const monday = mondayOf(localDateString());
+  let stored: Map<string, string>;
+
+  beforeEach(() => {
+    stored = new Map();
+    setHistoryCacheBackend({
+      read: (id) => stored.get(id) ?? null,
+      write: (id, json) => void stored.set(id, json),
+      clear: () => stored.clear(),
+    });
+  });
 
   function week(from: string, target: number | null): HistoryResponse {
     const kcal = [2400, 1800, 0, 0, 0, 0, 0];
@@ -318,6 +346,26 @@ describe('history screen', () => {
     };
   }
 
+  /** Any range: the first and third day logged (1.500 / 2.500 kcal). */
+  function anyRange(from: string, to: string): HistoryResponse {
+    const days: HistoryResponse['days'] = [];
+    for (let d = from, i = 0; d <= to; d = addIsoDays(d, 1), i++) {
+      const k = i === 0 ? 1500 : i === 2 ? 2500 : 0;
+      days.push({
+        date: d,
+        entryCount: k ? 2 : 0,
+        totals: { kcal: k, protein: k ? 80 : 0, carbs: 0, fat: 0 },
+      });
+    }
+    return { from, to, targets: { kcal: 2000, protein: null }, days };
+  }
+
+  function historyRoute(c: Call) {
+    const from = /from=([\d-]+)/.exec(c.url)?.[1] ?? '';
+    const to = /to=([\d-]+)/.exec(c.url)?.[1] ?? '';
+    return c.url.startsWith('/api/history') ? { status: 200, body: anyRange(from, to) } : undefined;
+  }
+
   it('loads this week, averages over logged days only and shows the table and goal line', async () => {
     const { calls, fetchImpl } = fakeFetch((c) => {
       const from = /from=([\d-]+)/.exec(c.url)?.[1] ?? '';
@@ -329,13 +377,17 @@ describe('history screen', () => {
     );
 
     expect(await screen.findByTestId('avg-kcal')).toHaveTextContent('2.100');
-    expect(calls[0]?.url).toBe(`/api/history?from=${monday}&to=${addIsoDays(monday, 6)}`);
+    expect(calls.find((c) => c.url.startsWith('/api/history'))?.url).toBe(
+      `/api/history?from=${monday}&to=${addIsoDays(monday, 6)}`,
+    );
     expect(screen.getByTestId('avg-protein')).toHaveTextContent('100,5');
     expect(screen.getByText(da.history.averageBasis(2))).toBeTruthy();
     expect(screen.getByTestId('target-label')).toHaveTextContent('Dit mål: 2.000 kcal');
     expect(screen.getByTestId('target-line', { includeHiddenElements: true })).toBeTruthy();
     expect(screen.getAllByTestId('bar', { includeHiddenElements: true })).toHaveLength(2);
     expect(screen.getAllByTestId('bar-empty', { includeHiddenElements: true })).toHaveLength(5);
+    // Jest's window has fontScale 2 – an accessibility text size – so the kcal under the bars are hidden.
+    expect(screen.queryAllByTestId('bar-kcal', { includeHiddenElements: true })).toHaveLength(0);
     // No shame colours: only a neutral "over målet" for the 2.400 kcal day.
     expect(screen.getAllByText(da.history.overTarget)).toHaveLength(1);
     expect(screen.getAllByText(da.history.notLogged)).toHaveLength(5);
@@ -371,6 +423,73 @@ describe('history screen', () => {
     expect(await screen.findByText(da.history.emptyWeek)).toBeTruthy();
     expect(screen.queryByTestId('target-line', { includeHiddenElements: true })).toBeNull();
   });
+
+  it('switches to Måned: the calendar month, one table row per week, remembered next time', async () => {
+    const { calls, fetchImpl } = fakeFetch(historyRoute);
+    const first = `${localDateString().slice(0, 7)}-01`;
+    await renderRouter(
+      { _layout: layout(fakeAuth(), fetchImpl), index: () => null, history: HistoryScreen },
+      { initialUrl: '/history' },
+    );
+    await screen.findByTestId('avg-kcal');
+    await fireEvent.press(screen.getByRole('radio', { name: da.history.month }));
+
+    await waitFor(() => expect(calls.at(-1)?.url).toMatch(`/api/history?from=${first}&to=`));
+    const to = /to=([\d-]+)/.exec(calls.at(-1)?.url ?? '')?.[1] ?? '';
+    expect(to.slice(0, 7)).toBe(first.slice(0, 7));
+    expect(addIsoDays(to, 1).slice(8)).toBe('01'); // the month's last day
+    await waitFor(() => expect(screen.getByTestId('avg-kcal')).toHaveTextContent('2.000'));
+    expect(screen.getAllByTestId(/^week-/).length).toBeGreaterThanOrEqual(4);
+    expect(screen.getByRole('button', { name: da.history.nextMonth })).toBeDisabled();
+    const saved = JSON.parse(stored.get('u1') ?? '{}');
+    expect(saved.range).toBe('month');
+    expect(Object.keys(saved.periods)).toContain(`month:${first}`);
+  });
+
+  it('opens on the remembered range with its numbers before the API has answered', async () => {
+    const first = `${localDateString().slice(0, 7)}-01`;
+    const last = addIsoDays(`${addIsoDays(first, 40).slice(0, 8)}01`, -1);
+    stored.set(
+      'u1',
+      JSON.stringify({ range: 'month', periods: { [`month:${first}`]: anyRange(first, last) } }),
+    );
+    const never = (() => new Promise(() => undefined)) as unknown as typeof fetch;
+    await renderRouter(
+      { _layout: layout(fakeAuth(), never), index: () => null, history: HistoryScreen },
+      { initialUrl: '/history' },
+    );
+    expect(await screen.findByTestId('avg-kcal')).toHaveTextContent('2.000');
+    expect(screen.getByRole('radio', { name: da.history.month })).toBeSelected();
+  });
+
+  it('never shows a spinner: an unknown week shows its empty days dimmed while it loads', async () => {
+    const never = (() => new Promise(() => undefined)) as unknown as typeof fetch;
+    await renderRouter(
+      { _layout: layout(fakeAuth(), never), index: () => null, history: HistoryScreen },
+      { initialUrl: '/history' },
+    );
+    expect(await screen.findByTestId('history-body')).toHaveStyle({ opacity: 0.5 });
+    expect(screen.queryByText(da.common.loading)).toBeNull();
+    expect(screen.queryByText(da.history.emptyWeek)).toBeNull();
+    expect(screen.getAllByText(da.history.notLogged)).toHaveLength(7);
+  });
+
+  it('forgets the remembered weeks on logout', async () => {
+    stored.set('u1', JSON.stringify({ range: 'week', periods: {} }));
+    const auth = fakeAuth();
+    const { fetchImpl } = fakeFetch(() => undefined);
+    function Logout() {
+      const { signOut } = useSession();
+      return <Text onPress={() => void signOut()}>log ud</Text>;
+    }
+    await renderRouter(
+      { _layout: layout(auth, fetchImpl), index: Logout },
+      { initialUrl: '/' },
+    );
+    await fireEvent.press(await screen.findByText('log ud'));
+    await waitFor(() => expect(auth.signOut).toHaveBeenCalled());
+    expect(stored.size).toBe(0);
+  });
 });
 
 // --- settings -------------------------------------------------------------------------------
@@ -396,8 +515,13 @@ describe('settings screen', () => {
     };
   }
 
-  async function renderSettings(route: Route, storage = memoryStorage()) {
+  async function renderSettings(
+    route: Route,
+    storage = memoryStorage(),
+    sessionUser: typeof user & { isDemo?: boolean } = user,
+  ) {
     const auth = fakeAuth();
+    auth.getSession = jest.fn(async () => sessionUser);
     const { calls, fetchImpl } = fakeFetch(route);
     function ThemeProbe() {
       const { scheme } = useTheme();
@@ -418,13 +542,24 @@ describe('settings screen', () => {
         goals: () => null,
         settings: Screen,
         'settings/sources': SourcesScreen,
+        'settings/features': ExtraFeaturesScreen,
       },
       { initialUrl: '/settings' },
     );
     return { auth, calls, storage };
   }
 
-  it('shows goals and saves "Send automatisk" with PATCH', async () => {
+  /** The buttons of the last native alert, by label. */
+  function alertButtons(alert: jest.SpyInstance) {
+    const buttons = (alert.mock.calls.at(-1)?.[2] ?? []) as {
+      text: string;
+      style?: string;
+      onPress?: () => void;
+    }[];
+    return Object.fromEntries(buttons.map((b) => [b.text, b]));
+  }
+
+  it('shows goals and saves "Send automatisk" with PATCH – the switch is its own feedback', async () => {
     const { calls } = await renderSettings(
       settingsRoute((c) =>
         c.method === 'PATCH'
@@ -438,13 +573,14 @@ describe('settings screen', () => {
     expect(await screen.findByText('2.000 kcal pr. dag · 120 g protein pr. dag')).toBeTruthy();
 
     await fireEvent(screen.getByTestId('auto-send'), 'valueChange', true);
-    await waitFor(() => expect(screen.getByTestId('status')).toHaveTextContent(da.settings.saved));
+    await waitFor(() => expect(calls.some((c) => c.method === 'PATCH')).toBe(true));
     expect(calls.find((c) => c.method === 'PATCH')).toEqual({
       url: '/api/profile',
       method: 'PATCH',
       body: { autoSendTranscript: true },
     });
-    expect(screen.getByTestId('auto-send').props.value).toBe(true);
+    await waitFor(() => expect(screen.getByTestId('auto-send').props.value).toBe(true));
+    expect(screen.queryByTestId('status')).toBeNull();
   });
 
   it('pushes "Kilder og licenser" with the FCDB attribution verbatim and the dataset version', async () => {
@@ -459,7 +595,7 @@ describe('settings screen', () => {
     expect(mockOpenBrowser).toHaveBeenCalledWith(da.settings.fcdbLicenseUrl);
   });
 
-  it('has a Beta-features section and switches Garmin on with PATCH { betaFeatures }', async () => {
+  it('has one "Ekstra funktioner" row that pushes the switches; Garmin goes on with PATCH', async () => {
     const { calls } = await renderSettings(
       settingsRoute((c) =>
         c.method === 'PATCH'
@@ -467,20 +603,29 @@ describe('settings screen', () => {
           : undefined,
       ),
     );
-    expect(await screen.findByText(da.beta.title)).toBeTruthy();
-    expect(screen.getByText(da.beta.features.garmin.title)).toBeTruthy();
+    // No switches and no "beta" wording on the main list.
+    expect(
+      await screen.findByRole('button', { name: da.settings.betaRowLabel(0) }),
+    ).toBeTruthy();
+    expect(screen.queryByTestId('beta-garmin')).toBeNull();
+    expect(screen.queryByText(/beta/i)).toBeNull();
+
+    await fireEvent.press(screen.getByRole('button', { name: da.settings.betaRowLabel(0) }));
+    await waitFor(() => expect(screen).toHavePathname('/settings/features'));
+    expect(screen.getByText(da.beta.hint)).toBeTruthy();
     expect(screen.getByText(da.beta.features.garmin.description)).toBeTruthy();
     await waitFor(() => expect(screen.getByTestId('beta-garmin').props.disabled).toBeFalsy());
     expect(screen.getByTestId('beta-garmin').props.value).toBe(false);
 
     await fireEvent(screen.getByTestId('beta-garmin'), 'valueChange', true);
-    await waitFor(() => expect(screen.getByTestId('status')).toHaveTextContent(da.beta.saved));
+    await waitFor(() => expect(calls.some((c) => c.method === 'PATCH')).toBe(true));
     expect(calls.find((c) => c.method === 'PATCH')).toEqual({
       url: '/api/profile',
       method: 'PATCH',
       body: { betaFeatures: ['garmin'] },
     });
-    expect(screen.getByTestId('beta-garmin').props.value).toBe(true);
+    await waitFor(() => expect(screen.getByTestId('beta-garmin').props.value).toBe(true));
+    expect(screen.queryByText(/beta|afprøv/i)).toBeNull();
   });
 
   it('springs the switch back and shows the error when saving fails', async () => {
@@ -502,15 +647,16 @@ describe('settings screen', () => {
     expect(screen.getByTestId('auto-send').props.value).toBe(false);
   });
 
-  it('switches theme for the whole app and remembers the choice on the device', async () => {
+  it('switches theme from the Tema menu for the whole app and remembers it on the device', async () => {
     const storage = memoryStorage();
     await renderSettings(settingsRoute(), storage);
     await screen.findByText('2.000 kcal pr. dag · 120 g protein pr. dag');
     expect(screen.getByTestId('scheme')).toHaveTextContent('light');
-    await fireEvent.press(screen.getByRole('radio', { name: da.theme.dark }));
+    expect(screen.getByTestId('theme-menu').props.selection).toBe('system');
+    await fireEvent(screen.getByTestId('theme-menu'), 'selectionChange', 'dark');
     expect(screen.getByTestId('scheme')).toHaveTextContent('dark');
     await waitFor(() => expect(storage.value).toBe('dark'));
-    expect(screen.getByRole('radio', { name: da.theme.dark })).toBeSelected();
+    expect(screen.getByTestId('theme-menu').props.selection).toBe('dark');
   });
 
   it('loads a stored theme on start', async () => {
@@ -536,19 +682,24 @@ describe('settings screen', () => {
     expect(await screen.findByText(da.settings.exported)).toBeTruthy();
   });
 
-  it('deletes the account only after typing SLET, then signs out locally', async () => {
+  it('asks with a destructive alert before deleting the account, then signs out locally', async () => {
     const alert = jest.spyOn(RNAlert, 'alert').mockImplementation(() => undefined);
     const { auth, calls } = await renderSettings(
       settingsRoute((c) => (c.method === 'DELETE' ? { status: 204 } : undefined)),
     );
     await fireEvent.press(await screen.findByRole('button', { name: da.settings.deleteAccount }));
-    const confirm = await screen.findByRole('button', { name: da.settings.deleteConfirm });
-    expect(confirm).toBeDisabled();
-    await fireEvent.changeText(screen.getByLabelText(da.settings.deleteTypeLabel), 'slet');
-    expect(confirm).toBeDisabled();
-    await fireEvent.changeText(screen.getByLabelText(da.settings.deleteTypeLabel), ' SLET ');
-    await fireEvent.press(screen.getByRole('button', { name: da.settings.deleteConfirm }));
+    expect(alert).toHaveBeenCalledWith(
+      da.settings.deleteDialogTitle,
+      da.settings.deleteDialogText,
+      expect.any(Array),
+    );
+    const buttons = alertButtons(alert);
+    expect(buttons[da.settings.deleteCancel]?.style).toBe('cancel');
+    expect(buttons[da.settings.deleteConfirm]?.style).toBe('destructive');
+    // Nothing is deleted before the confirmation.
+    expect(calls.some((c) => c.method === 'DELETE')).toBe(false);
 
+    await act(async () => buttons[da.settings.deleteConfirm]?.onPress?.());
     await waitFor(() => expect(auth.signOut).toHaveBeenCalledTimes(1));
     expect(calls.find((c) => c.method === 'DELETE')).toEqual({
       url: '/api/me',
@@ -556,6 +707,38 @@ describe('settings screen', () => {
       body: { confirm: 'SLET' },
     });
     expect(alert).toHaveBeenCalledWith(da.settings.deleted);
+    alert.mockRestore();
+  });
+
+  it('signs a normal user out at once', async () => {
+    const alert = jest.spyOn(RNAlert, 'alert').mockImplementation(() => undefined);
+    const { auth, calls } = await renderSettings(settingsRoute());
+    await fireEvent.press(await screen.findByRole('button', { name: da.settings.logout }));
+    await waitFor(() => expect(auth.signOut).toHaveBeenCalledTimes(1));
+    expect(alert).not.toHaveBeenCalled();
+    expect(calls.some((c) => c.method === 'DELETE')).toBe(false);
+    alert.mockRestore();
+  });
+
+  it('asks a demo user before "Log ud" ends the demo, then deletes it and signs out', async () => {
+    const alert = jest.spyOn(RNAlert, 'alert').mockImplementation(() => undefined);
+    const { auth, calls } = await renderSettings(
+      settingsRoute((c) => (c.method === 'DELETE' ? { status: 204 } : undefined)),
+      memoryStorage(),
+      { ...user, isDemo: true },
+    );
+    await fireEvent.press(await screen.findByRole('button', { name: da.settings.logout }));
+    expect(alert).toHaveBeenCalledWith(
+      da.settings.demoLogoutTitle,
+      da.settings.demoLogoutText,
+      expect.any(Array),
+    );
+    expect(auth.signOut).not.toHaveBeenCalled();
+    const buttons = alertButtons(alert);
+    expect(buttons[da.settings.demoLogoutConfirm]?.style).toBe('destructive');
+    await act(async () => buttons[da.settings.demoLogoutConfirm]?.onPress?.());
+    await waitFor(() => expect(auth.signOut).toHaveBeenCalledTimes(1));
+    expect(calls.find((c) => c.method === 'DELETE')?.body).toEqual({ confirm: 'SLET' });
     alert.mockRestore();
   });
 

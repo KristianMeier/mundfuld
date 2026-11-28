@@ -26,7 +26,9 @@ import {
   ListGroup,
   ListRow,
   Loading,
+  type Option,
   Screen,
+  Segmented,
   T,
   TextField,
 } from '@/components/ui';
@@ -44,6 +46,16 @@ import { useTheme } from '@/theme/use-theme';
 
 const SEARCH_DEBOUNCE_MS = 250;
 const t = da.search;
+
+/** The empty-query view's scope control (DESIGN-APP.md "Søg"). */
+type Scope = 'all' | 'favorites' | 'saved';
+const SCOPES: Option<Scope>[] = [
+  { value: 'all', label: t.scopeAll },
+  { value: 'favorites', label: t.scopeFavorites },
+  { value: 'saved', label: t.scopeSaved },
+];
+/** Pick mode hands back one food, so no saved meals there. */
+const PICK_SCOPES = SCOPES.filter((s) => s.value !== 'saved');
 
 function leave() {
   if (router.canGoBack()) router.back();
@@ -80,6 +92,7 @@ export function SearchScreen({ mode }: { mode: SearchMode }) {
   });
 
   const [query, setQuery] = useState('');
+  const [scope, setScope] = useState<Scope>('all');
   const [results, setResults] = useState<FoodSummary[]>([]);
   const [searching, setSearching] = useState(false);
   const [offResults, setOffResults] = useState<FoodSummary[] | null>(null);
@@ -447,7 +460,13 @@ export function SearchScreen({ mode }: { mode: SearchMode }) {
                     onPress={() => void loadLists()}
                   />
                 ) : null}
-                {!pickMode ? (
+                <Segmented
+                  options={pickMode ? PICK_SCOPES : SCOPES}
+                  value={scope}
+                  onChange={setScope}
+                  label={t.scopeLabel}
+                />
+                {!pickMode && scope !== 'favorites' ? (
                   savedMeals.length ? (
                     <>
                       <MealChips value={meal} onChange={setMeal} label={t.meal} />
@@ -489,7 +508,7 @@ export function SearchScreen({ mode }: { mode: SearchMode }) {
                     </ListGroup>
                   )
                 ) : null}
-                {favorites.length ? (
+                {scope !== 'saved' && favorites.length ? (
                   <FoodList
                     title={t.favorites}
                     items={favorites}
@@ -497,12 +516,16 @@ export function SearchScreen({ mode }: { mode: SearchMode }) {
                     star
                   />
                 ) : null}
-                {/* Beta "canteen": the foods last logged at the chosen place. */}
-                <PlaceRecent onChoose={(i) => void choose(i)} />
-                {recent.length ? (
-                  <FoodList title={t.recent} items={recent} onChoose={(i) => void choose(i)} />
+                {scope === 'all' ? (
+                  <>
+                    {/* Beta "canteen": the foods last logged at the chosen place. */}
+                    <PlaceRecent onChoose={(i) => void choose(i)} />
+                    {recent.length ? (
+                      <FoodList title={t.recent} items={recent} onChoose={(i) => void choose(i)} />
+                    ) : null}
+                  </>
                 ) : null}
-                {!favorites.length && !recent.length ? (
+                {scope === 'saved' ? null : scope === 'all' && !favorites.length && !recent.length ? (
                   <EmptyState icon="search" title={t.emptyHint} text={t.emptyListsHint} />
                 ) : !favorites.length ? (
                   <T variant="footnote" tone="muted" style={styles.inset}>

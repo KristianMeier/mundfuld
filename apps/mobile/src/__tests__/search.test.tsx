@@ -75,6 +75,26 @@ describe('search screen', () => {
     expect(screen.getByText(t.noFavorites)).toBeTruthy();
   });
 
+  it('narrows the empty-query view with "Alt · Favoritter · Gemte måltider"', async () => {
+    await renderSearch(routes({ 'GET /api/favorites': { items: [rugbroedSummary] } }));
+    expect(await screen.findByText('Min morgenmad')).toBeTruthy();
+    expect(screen.getByText('Skyr, naturel')).toBeTruthy();
+    expect(screen.getByText('Rugbrød, fuldkorn')).toBeTruthy();
+
+    await fireEvent.press(screen.getByRole('radio', { name: t.scopeFavorites }));
+    expect(screen.getByText('Rugbrød, fuldkorn')).toBeTruthy();
+    expect(screen.queryByText('Min morgenmad')).toBeNull();
+    expect(screen.queryByText('Skyr, naturel')).toBeNull();
+
+    await fireEvent.press(screen.getByRole('radio', { name: t.scopeSaved }));
+    expect(screen.getByText('Min morgenmad')).toBeTruthy();
+    expect(screen.queryByText('Rugbrød, fuldkorn')).toBeNull();
+    expect(screen.queryByText('Skyr, naturel')).toBeNull();
+
+    await fireEvent.press(screen.getByRole('radio', { name: t.scopeAll }));
+    expect(screen.getByText('Skyr, naturel')).toBeTruthy();
+  });
+
   it('searches after a pause, then saves the chosen amount with logSource search', async () => {
     const calls = await renderSearch(routes());
     await searchAndOpen();

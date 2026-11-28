@@ -10,6 +10,8 @@ import { MIN_PASSWORD_LENGTH, looksLikeEmail } from '@/lib/auth-errors';
 import { useSession } from '@/lib/session';
 import { SPACE } from '@/theme/tokens';
 
+type FieldErrors = { name?: string; email?: string; password?: string };
+
 /** Sign-up with the same consent and 18+ checkboxes as the web (SPEC.md F1, 11). */
 export default function SignupScreen() {
   const { signUp } = useSession();
@@ -19,21 +21,28 @@ export default function SignupScreen() {
   const [consent, setConsent] = useState(false);
   const [adult, setAdult] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [busy, setBusy] = useState(false);
 
-  function validate(): string | null {
-    if (!name.trim()) return da.auth.errors.required;
-    if (!looksLikeEmail(email)) return da.auth.errors.email;
-    if (password.length < MIN_PASSWORD_LENGTH) return da.auth.errors.passwordShort;
-    if (!consent) return da.auth.errors.consentRequired;
-    if (!adult) return da.auth.errors.adultRequired;
-    return null;
+  /** Each problem is shown on its own field; the checkboxes' problems in the alert below. */
+  function validate(): { fields: FieldErrors; form: string | null } {
+    const fields: FieldErrors = {};
+    if (!name.trim()) fields.name = da.auth.errors.nameRequired;
+    if (!looksLikeEmail(email)) fields.email = da.auth.errors.email;
+    if (password.length < MIN_PASSWORD_LENGTH) fields.password = da.auth.errors.passwordShort;
+    const form = !consent
+      ? da.auth.errors.consentRequired
+      : !adult
+        ? da.auth.errors.adultRequired
+        : null;
+    return { fields, form };
   }
 
   async function submit() {
-    const problem = validate();
-    if (problem) return setError(problem);
-    setError(null);
+    const problems = validate();
+    setFieldErrors(problems.fields);
+    setError(problems.form);
+    if (Object.keys(problems.fields).length || problems.form) return;
     setBusy(true);
     try {
       await signUp({
@@ -58,11 +67,13 @@ export default function SignupScreen() {
         value={name}
         onChangeText={setName}
         autoComplete="given-name"
+        error={fieldErrors.name ?? null}
       />
       <TextField
         label={da.auth.email}
         value={email}
         onChangeText={setEmail}
+        error={fieldErrors.email ?? null}
         autoCapitalize="none"
         autoComplete="email"
         keyboardType="email-address"
@@ -73,6 +84,7 @@ export default function SignupScreen() {
         hint={da.auth.passwordHint}
         value={password}
         onChangeText={setPassword}
+        error={fieldErrors.password ?? null}
         secureTextEntry
         autoComplete="new-password"
         textContentType="newPassword"
@@ -94,7 +106,7 @@ export default function SignupScreen() {
         label={da.auth.toLogin}
         variant="quiet"
         align="center"
-        onPress={() => router.replace('/login')}
+        onPress={() => router.replace('/login?form=1')}
       />
     </BrandScreen>
   );
