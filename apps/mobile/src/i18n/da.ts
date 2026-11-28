@@ -482,6 +482,24 @@ export const da = {
         title: 'Garmin-aktivitet',
         description: 'Læg træning fra en .FIT-fil til dagens kaloriebudget.',
       },
+      whatsMissing: {
+        title: 'Hvad mangler jeg i dag?',
+        description: 'Forslag med meget protein, når proteinmålet ikke er nået.',
+      },
+      recipes: {
+        title: 'Opskrift → portion',
+        description:
+          'Indsæt en opskrift og gem én portion som måltid – AI’en finder ingredienserne.',
+      },
+      dietGuidelines: {
+        title: 'Ugen og kostrådene',
+        description:
+          'Sammenlign ugen i Historik med De officielle Kostråd: grønt, bælgfrugter, fisk, kød, mejeri og nødder.',
+      },
+      household: {
+        title: 'Fælles aftensmad',
+        description: 'Del et måltid med din husstand – hver især retter sin egen portion.',
+      },
     },
     saved: 'Gemt ✓',
   },
@@ -522,6 +540,203 @@ export const da = {
     removeLabel: (name: string) => `Fjern ${name.toLowerCase()}`,
     removed: 'Aktiviteten er fjernet',
   },
+  // --- Beta "whatsMissing", "dietGuidelines", "household", "recipes" (same wording as web) ---
+  /** Beta "whatsMissing" (TODO 8.10): protein suggestions in the diary. */
+  whatsMissing: {
+    title: 'Hvad mangler jeg i dag?',
+    show: 'Vis forslag',
+    hide: 'Skjul forslag',
+    loading: 'Finder forslag…',
+    intro: (protein: string, kcal: string | null) =>
+      kcal === null
+        ? `Du mangler ${protein} g protein for at nå dit mål. Her er forslag med meget protein:`
+        : `Du mangler ${protein} g protein, og der er ${kcal} kcal tilbage. Her er forslag med meget protein, der passer:`,
+    reached: 'Du har nået dit proteinmål i dag.',
+    noTarget: 'Sæt et proteinmål under Mål for at få forslag.',
+    noRoom: 'Der er ingen kalorier tilbage i dag, så vi har ingen forslag.',
+    none: 'Vi fandt ingen forslag, der passer til det, der er tilbage.',
+    favorite: 'Favorit',
+    item: (grams: string, kcal: string, protein: string) =>
+      `${grams} g · ${kcal} kcal · ${protein} g protein`,
+    add: (name: string) => `Tilføj ${name}`,
+    added: (name: string) => `${name} er tilføjet ✓`,
+    source: 'Tallene kommer fra FCDB (DTU) og dine favoritter. Forslagene er kun idéer.',
+  },
+  /** Beta "dietGuidelines" (TODO 8.4): the week in Historik vs De officielle Kostråd. */
+  dietGuidelines: {
+    title: 'Ugen og kostrådene',
+    loading: 'Henter ugen…',
+    intro: (days: number) =>
+      `Ifølge det, du har logget på ${days} dage, sammenlignet med De officielle Kostråd for voksne.`,
+    tooFewDays: 'For få dage til at sige noget',
+    tooFewDaysHint: (days: number, min: number) =>
+      days === 1
+        ? `Du har logget 1 dag i denne uge. Kostrådene vises, når du har logget mindst ${min} dage.`
+        : `Du har logget ${days} dage i denne uge. Kostrådene vises, når du har logget mindst ${min} dage.`,
+    names: {
+      vegetablesFruit: 'Grøntsager og frugt',
+      legumes: 'Bælgfrugter',
+      fish: 'Fisk',
+      fattyFish: 'Heraf fede fisk',
+      meat: 'Kød',
+      dairy: 'Mælkeprodukter',
+      cheese: 'Ost',
+      nuts: 'Nødder',
+      wholegrain: 'Fuldkorn',
+    },
+    perDay: (value: string, amount: string) => `${value} g pr. dag · kostrådet: ${amount} g`,
+    perWeek: (value: string, amount: string) => `ca. ${value} g pr. uge · kostrådet: ${amount} g`,
+    weekEstimate:
+      'Ugens mængder er regnet om ud fra dine loggede dage, som om hele ugen var logget. Mælkeprodukter regnes i gram (ca. det samme som ml).',
+    vegetablesShare: (g: string) =>
+      `Heraf grøntsager: ${g} g pr. dag (mindst halvdelen bør være grøntsager).`,
+    notes: {
+      vegetablesFruit:
+        'Kartofler, svampe, oliven, tørret frugt og frugt på dåse tæller ikke med. Juice tæller højst 100 g om dagen.',
+      legumes:
+        'Bønner, linser og kikærter, tilberedte. Grønne bønner og ærter tæller som grøntsager.',
+      fish: 'Al fisk, skaldyr, muslinger og rogn.',
+      fattyFish: 'Fx sild, makrel, laks og ørred.',
+      meat: 'Alt kød, også fjerkræ og pålæg.',
+      dairy: 'Mælk, yoghurt, skyr o.l. Fløde og creme fraiche tæller ikke med.',
+      cheese: '',
+      nuts: '',
+    } as Record<string, string>,
+    notComputable: 'Kan ikke beregnes ud fra databasen endnu',
+    wholegrainNote:
+      'Fødevaredatabasen siger ikke, hvor meget fuldkorn en vare indeholder, så vi viser ingen bjælke.',
+    excluded: (n: number) =>
+      n === 1
+        ? '1 vare fra Open Food Facts har ingen fødevaregruppe og er ikke regnet med.'
+        : `${n} varer fra Open Food Facts har ingen fødevaregruppe og er ikke regnet med.`,
+    dishes: 'Sammensatte retter som pizza, sandwich og færdigretter tælles ikke med.',
+    readMore: 'Læs kostrådet',
+    readMoreLabel: (name: string) => `Læs kostrådet om ${name.toLowerCase()} hos Fødevarestyrelsen`,
+    source: (date: string) =>
+      `Kilde: Fødevarestyrelsen, De officielle Kostråd 2026 (hentet ${date}).`,
+    sourceLink: 'Alle kostrådene',
+    disclaimer: 'Kostrådene er generelle råd til raske voksne – ikke personlig rådgivning.',
+  },
+  /** Beta "household" (TODO 8.6 "Fælles aftensmad"): settings, invitation, diary. */
+  household: {
+    title: 'Husstand',
+    intro:
+      'Del et måltid med dem, du spiser sammen med. De får det som et forslag og retter selv deres portion, før det gemmes i deres dagbog.',
+    loading: 'Henter husstanden…',
+    none: 'Du er ikke i en husstand endnu. Inviter en, du spiser sammen med.',
+    alone: 'Der er ingen andre i husstanden lige nu. Inviter en, du spiser sammen med.',
+    members: 'Medlemmer',
+    me: (name: string) => `${name} (dig)`,
+    invite: 'Lav invitationslink',
+    inviting: 'Laver link…',
+    linkLabel: 'Invitationslink',
+    linkHint: (date: string) =>
+      `Send linket til den, du vil invitere. Det virker én gang og udløber ${date}. Den anden skal selv acceptere.`,
+    share: 'Del link',
+    shareText: 'Vil du dele aftensmad med mig i Mundfuld?',
+    openLinks: (n: number) => (n === 1 ? '1 ubrugt link' : `${n} ubrugte links`),
+    linkExpires: (date: string) => `Udløber ${date}`,
+    revoke: 'Træk tilbage',
+    revokeLabel: (date: string) => `Træk linket tilbage, der udløber ${date}`,
+    revoked: 'Linket er trukket tilbage',
+    leave: 'Forlad husstanden',
+    leaveConfirm:
+      'Vil du forlade husstanden? Forslag, der venter, fjernes, og I kan ikke længere dele måltider.',
+    left: 'Du har forladt husstanden',
+    shown: 'De andre i husstanden ser kun dit fornavn – aldrig din email.',
+    // App only: an invitation link opened elsewhere can be pasted here.
+    pasteTitle: 'Har du fået et link?',
+    pasteLabel: 'Invitationslink',
+    pastePlaceholder: 'Indsæt linket her',
+    pasteOpen: 'Åbn invitationen',
+    pasteInvalid: 'Det ligner ikke et invitationslink. Kopiér hele linket, og prøv igen.',
+    // Invitation screen (mundfuld://husstand?t=<token>)
+    joinTitle: 'Invitation til fælles aftensmad',
+    joinText: (name: string, count: number) =>
+      count > 1
+        ? `${name} inviterer dig med i en husstand med ${count} personer i Mundfuld.`
+        : `${name} inviterer dig til at dele aftensmad i Mundfuld.`,
+    joinWhat:
+      'Når I er i samme husstand, kan I sende måltider til hinanden som forslag. Intet gemmes i din dagbog, før du selv har rettet portionen og trykket gem. De andre ser kun dit fornavn. Du kan forlade husstanden når som helst under Indstillinger.',
+    accept: 'Ja, deltag',
+    decline: 'Nej tak',
+    joined: 'Du er nu med i husstanden ✓',
+    declined: 'Du har sagt nej tak. Linket er ikke brugt.',
+    noToken: 'Linket mangler en del. Bed om et nyt link.',
+    loginFirst: 'Log ind eller opret en konto, og åbn så linket igen.',
+    toLogin: 'Log ind',
+    toDiary: 'Gå til dagbogen',
+    // Diary: share a meal
+    shareMeal: 'Del',
+    shareMealLabel: (meal: string) => `Del ${meal.toLowerCase()} med husstanden`,
+    shareTitle: (meal: string) => `Del ${meal.toLowerCase()}`,
+    shareText2:
+      'Måltidet sendes som et forslag. Den anden retter selv sin portion, før det gemmes.',
+    shareWith: 'Del med',
+    shareSend: 'Send forslag',
+    shareNone: 'Vælg mindst én.',
+    shared: (names: string) => `Sendt til ${names} ✓`,
+    // Diary: incoming suggestions
+    suggestionsTitle: 'Forslag fra din husstand',
+    suggestionFrom: (name: string, meal: string, day: string) =>
+      `${name} har delt ${meal.toLowerCase()} ${day}`,
+    suggestionHint: 'Ret til din egen portion. Fjern fluebenet ved det, du ikke fik.',
+    grams: 'gram',
+    gramsLabel: (food: string) => `Gram ${food}`,
+    include: (food: string) => `Tag ${food} med`,
+    portion: 'Portion',
+    portionLabel: (factor: string) => `${factor} portion`,
+    saveTo: 'Gem i',
+    save: 'Gem i min dagbog',
+    saving: 'Gemmer…',
+    saved: 'Gemt i din dagbog ✓',
+    dismiss: 'Nej tak',
+    dismissed: 'Forslaget er fjernet',
+    expires: (date: string) => `Forsvinder ${date}`,
+    nothingSelected: 'Vælg mindst én vare.',
+    gramsInvalid: 'Skriv et antal gram mellem 1 og 5.000 ved hver vare.',
+  },
+  /** Beta "recipes" (TODO 8.7): paste a recipe → a saved meal with one serving. */
+  recipes: {
+    title: 'Opskrift → portion',
+    entry: 'Tilføj opskrift',
+    intro:
+      'Indsæt en opskrift som tekst. AI’en finder ingredienserne og mængderne, og tallene kommer fra fødevaredatabasen. Intet er gemt, før du trykker “Gem”.',
+    textLabel: 'Opskriften',
+    textPlaceholder:
+      'fx\nLasagne til 4 personer\n500 g hakket oksekød\n1 løg\n1 dåse hakkede tomater\n…',
+    textHint: 'Kopiér ingredienslisten og gerne antal personer. Højst 6.000 tegn.',
+    textRequired: 'Indsæt opskriften som tekst (højst 6.000 tegn).',
+    find: 'Find ingredienserne',
+    finding: 'Læser opskriften…',
+    off: 'Slå “Opskrift → portion” til under Indstillinger → Beta-features for at bruge den.',
+    toSettings: 'Gå til Indstillinger',
+    reviewIntro: 'Tjek ingredienserne og antal portioner. Mængderne er for hele opskriften.',
+    nameLabel: 'Navn',
+    namePlaceholder: 'fx Lasagne',
+    nameRequired: 'Skriv et navn (højst 60 tegn).',
+    servingsLabel: 'Antal portioner',
+    servingsGuessed:
+      'Opskriften siger ikke, hvor mange den er til – ret antallet, hvis det er forkert.',
+    servingsInvalid: 'Skriv et helt tal fra 1 til 50.',
+    fewer: 'Færre portioner',
+    more: 'Flere portioner',
+    perServing: 'Pr. portion',
+    wholeRecipe: (kcal: string) => `Hele opskriften: ${kcal} kcal`,
+    ingredients: 'Ingredienser',
+    save: 'Gem som måltid',
+    saving: 'Gemmer…',
+    saved: (name: string) => `Gemt som “${name}” ✓ Du finder den under “Gemte måltider”.`,
+    toSearch: 'Gå til Find mad',
+    another: 'Tilføj en opskrift mere',
+    tryAgain: 'Ret opskriften',
+    noIngredientsTitle: 'Vi fandt ingen ingredienser',
+    allRemoved: 'Du har fjernet alle ingredienser. Ret opskriften, og prøv igen.',
+    unmatched: (n: number) =>
+      `${n} ${n === 1 ? 'ingrediens' : 'ingredienser'} uden match bliver ikke gemt og tæller ikke med.`,
+    noMatchHint: 'Vælg et af forslagene, eller slet linjen. Linjer uden vare gemmes ikke.',
+  },
+  // --- end of beta whatsMissing / dietGuidelines / household / recipes ----------------------
   // --- M11 step 3 (AI logging: Tal, Billede, Billede + tale, review) -------------------------
   // Copied from the web's da.log / da.review / da.units / da.search where the wording is the
   // same. Texts about the browser (permission dialogs, Chrome/Safari) are rewritten for the app.

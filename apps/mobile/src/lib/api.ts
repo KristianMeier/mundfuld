@@ -27,6 +27,17 @@ import {
   ProfileResponse,
   SavedMeal,
   SavedMealsResponse,
+  type AcceptSharedMealInput,
+  CreatedInvitation,
+  DietGuidelinesWeek,
+  HouseholdResponse,
+  InvitationPreview,
+  ProteinSuggestions,
+  RecipeParseResult,
+  type RecipeSaveInput,
+  ShareMealResponse,
+  type SharedMealSuggestion,
+  SharedMealsResponse,
 } from '@mundfuld/shared';
 import { da } from '@/i18n/da';
 
@@ -272,6 +283,68 @@ export function createApiClient(deps: ApiClientDeps) {
     },
     async deleteActivity(id: string): Promise<void> {
       await request('DELETE', `/api/activities/${encodeURIComponent(id)}`);
+    },
+    // --- Beta "whatsMissing", "dietGuidelines", "household", "recipes" ---------------------
+    /** GET /api/suggestions/protein?date= – protein suggestions from FCDB (no Claude call). */
+    async getProteinSuggestions(date: string): Promise<ProteinSuggestions> {
+      return ProteinSuggestions.parse(
+        await request('GET', `/api/suggestions/protein?date=${encodeURIComponent(date)}`),
+      );
+    },
+    /** GET /api/diet-guidelines?week= (any day in the week; Monday–Sunday is used). */
+    async getDietGuidelines(week: string): Promise<DietGuidelinesWeek> {
+      return DietGuidelinesWeek.parse(
+        await request('GET', `/api/diet-guidelines?week=${encodeURIComponent(week)}`),
+      );
+    },
+    async getHousehold(): Promise<HouseholdResponse> {
+      return HouseholdResponse.parse(await request('GET', '/api/household'));
+    },
+    /** A single-use invitation; the token is only returned here (it goes in the link's #). */
+    async createInvitation(): Promise<CreatedInvitation> {
+      return CreatedInvitation.parse(await request('POST', '/api/household/invitations', {}));
+    },
+    async revokeInvitation(id: string): Promise<void> {
+      await request('DELETE', `/api/household/invitations/${encodeURIComponent(id)}`);
+    },
+    /** The token is sent in the body only, never in a URL. */
+    async previewInvitation(token: string): Promise<InvitationPreview> {
+      return InvitationPreview.parse(
+        await request('POST', '/api/household/invitations/preview', { token }),
+      );
+    },
+    async acceptInvitation(token: string): Promise<HouseholdResponse> {
+      return HouseholdResponse.parse(
+        await request('POST', '/api/household/invitations/accept', { token }),
+      );
+    },
+    async leaveHousehold(): Promise<void> {
+      await request('DELETE', '/api/household/membership');
+    },
+    /** "Del": the server copies my own diary meal; returns how many got it. */
+    async shareMeal(date: string, meal: Meal, toUserIds: string[]): Promise<number> {
+      return ShareMealResponse.parse(
+        await request('POST', '/api/household/shares', { date, meal, toUserIds }),
+      ).shared;
+    },
+    async incomingShares(): Promise<SharedMealSuggestion[]> {
+      return SharedMealsResponse.parse(await request('GET', '/api/household/shares')).suggestions;
+    },
+    async acceptShare(id: string, input: AcceptSharedMealInput): Promise<DiaryEntry[]> {
+      return EntriesResponse.parse(
+        await request('POST', `/api/household/shares/${encodeURIComponent(id)}/accept`, input),
+      ).entries;
+    },
+    async dismissShare(id: string): Promise<void> {
+      await request('DELETE', `/api/household/shares/${encodeURIComponent(id)}`);
+    },
+    /** POST /api/recipes/parse – one AI request; names and amounts only, nutrition from foods. */
+    async parseRecipe(text: string): Promise<RecipeParseResult> {
+      return RecipeParseResult.parse(await request('POST', '/api/recipes/parse', { text }));
+    },
+    /** Amounts for the whole recipe; the server divides them by `servings`. */
+    async saveRecipe(input: RecipeSaveInput): Promise<SavedMeal> {
+      return SavedMeal.parse(await request('POST', '/api/recipes', input));
     },
   };
 }

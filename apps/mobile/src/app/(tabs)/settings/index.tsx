@@ -42,8 +42,20 @@ const THEMES: Option<ThemePreference>[] = [
 ];
 const version = Constants.expoConfig?.version ?? null;
 /** Beta features the app has UI for (the others are web-only for now, so no switch here). */
-const APP_BETA_FEATURES = ['garmin'] as const satisfies readonly BetaFeature[];
-const BETA_ICONS: Record<(typeof APP_BETA_FEATURES)[number], IconName> = { garmin: 'activity' };
+const APP_BETA_FEATURES = [
+  'garmin',
+  'whatsMissing',
+  'recipes',
+  'dietGuidelines',
+  'household',
+] as const satisfies readonly BetaFeature[];
+const BETA_ICONS: Record<(typeof APP_BETA_FEATURES)[number], IconName> = {
+  garmin: 'activity',
+  whatsMissing: 'target',
+  recipes: 'recipe',
+  dietGuidelines: 'leaf',
+  household: 'users',
+};
 /** A profile row before onboarding: no targets, defaults for the settings. */
 const EMPTY_PROFILE: Profile = {
   kcalTarget: null,
@@ -260,6 +272,18 @@ export default function SettingsScreen() {
             />
           ))}
         </ListGroup>
+
+        {hasBetaFeature(profile, 'household') ? (
+          <ListGroup title={da.household.title}>
+            <ListRow
+              icon="users"
+              label={da.household.title}
+              sublabel={da.beta.features.household.title}
+              onPress={() => router.push('/settings/household' as Href)}
+              testID="household-row"
+            />
+          </ListGroup>
+        ) : null}
 
         <ListGroup title={t.dataTitle} footer={t.deleteHint}>
           <ListRow

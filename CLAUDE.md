@@ -145,7 +145,7 @@ Angular 22 (apps/web) · Express 5 + TypeScript (apps/api) · Neon Postgres (Fra
 
 ## Beta-features fra TODO 8 (sources, refine, multiMeal, whatsMissing, dietGuidelines, offline)
 - Beslutninger og Kostråd-research (8.4, godkendt 28. nov.): `docs/decisions/beta-features.md`. Ingen migration. Serverflag læses med `userHasBeta` (`services/beta.ts`).
-- **Appen:** `APP_BETA_FEATURES` i `apps/mobile/src/app/(tabs)/settings/index.tsx` er de beta-features, appen har UI til (resten vises kun på web).
+- **Appen:** `APP_BETA_FEATURES` i `apps/mobile/src/app/(tabs)/settings/index.tsx` er de beta-features, appen har UI til (resten vises kun på web): `garmin`, `whatsMissing`, `recipes`, `dietGuidelines`, `household` (beslutninger: `docs/decisions/app-beta-features.md`; hjælpere i `src/lib/beta-ui.ts`, komponenter i `src/components/beta/`, `useBetaFeature()` i `src/lib/use-beta.ts`).
 - `sources` (8.1): `GET /api/foods/:id/source` → `FoodSourceInfo` (FCDB FoodID/gruppe/version/DOI eller OFF stregkode/produktside/`fetchedAt`; null = "Ikke oplyst i kilden"). Web: `<app-source-info>` (ⓘ-disclosure) i review, dagbogsdialog, søgning og stregkode.
 - `refine` (8.2): `POST /api/log/refine { items, correction, localTime, meal?, aiRequestId? }` → `RefineResult` (ændringsliste: `update_quantity`/`replace_item`/`remove_item`/`add_item`; `index` = placering i `items`). Structured outputs med `REPORT_REFINEMENTS_SCHEMA` + `prompts/refine-food.da.ts`; replace/add matches med `matchItem`. Tæller i AI-grænsen (`input_modes {refine,text}`; tale: `/transcribe` først, rækken overtages → `{refine,voice}`). 403 uden kontakten. `FoodParser.refine` er valgfri (fakes uden den → 502). Web: `RefinePanel` + `applyRefine`, markering 6 s, "Fortryd". Evals: `ret-*` i `cases.jsonl`, kode i `evals/refine.ts` (13/13, $0,032 den 28. nov.).
 - `multiMeal` (8.5): kun med kontakten sender parse `multiMeal` → `REPORT_FOOD_ITEMS_MULTI_SCHEMA` + `MULTI_MEAL_INSTRUCTION` i brugerbeskeden (systemprompten og det normale schema er uændrede). `itemWhen` renser offset (0…−7; længere tilbage → i dag + note). `ParseItem.dateOffset?/meal?`; `NewEntriesInput.items[].date?/meal?`. Offset regnes fra i dag; offset 0 = valgt dato. Web: review grupperes (`groupRows`), grupper kan flyttes. Evals: `tid-*` med `multiMeal: true` (17/17 dag/måltid, $0,045).
@@ -170,7 +170,7 @@ Angular 22 (apps/web) · Express 5 + TypeScript (apps/api) · Neon Postgres (Fra
 - Kun fornavn til andre (`householdFirstName` i shared; navn = emailens lokale del → "Mundfuld-bruger"). Aldrig email.
 - Rate limits (`AppDeps.household`; tests sætter dem højt): 10 links/time, 30 token-tjek/time, 30 delinger/time pr. bruger.
 - Cron `transcript-cleanup` sletter også udløbne links/forslag og husstande med < 2 medlemmer.
-- Web: `features/household/` (Indstillinger-sektion, `/husstand`, "Del"-dialog og forslag i dagbogen). Appen har ikke UI endnu.
+- Web: `features/household/` (Indstillinger-sektion, `/husstand`, "Del"-dialog og forslag i dagbogen). App: Indstillinger → Husstand (`settings/household.tsx`, share sheet), forslag + "Del" i dagbogen, invitation via `mundfuld://husstand?t=<token>` eller indsat link (`src/app/husstand.tsx`). Det sendte link er stadig web-linket; universal links kræver Associated Domains + AASA på web (ikke lavet).
 
 ## Database og data
 - Én Neon-database (`mundfuld-db`, Frankfurt) deles af lokal udvikling og produktion.
