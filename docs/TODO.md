@@ -131,13 +131,14 @@ Så udenlandske rekrutterer kan prøve appen.
 - [ ] Demo-tilstanden kan startes direkte på engelsk (fx `/demo?lang=en`).
 
 ### 8.4 Sammenligning med De officielle Kostråd – P2 · indsats M
+Bygget som beta `dietGuidelines` (`docs/decisions/beta-features.md`). Fuldkorn kan ikke beregnes ud fra FCDB og vises kun som tekst.
 Den stærkeste danske vinkel – ingen udenlandsk konkurrent har det.
-- [ ] **Hent kostrådene fra den officielle kilde** (Fødevarestyrelsen, altomkost.dk) og gem de anbefalede mængder i en config-fil med kilde og dato. **Opfind ingen grænseværdier** – vis udvikleren tallene, før de bruges.
-- [ ] Afgræns til de kostråd, der kan beregnes ud fra FCDB's fødevaregrupper (fx fuldkorn, fisk, grøntsager og frugt). Dokumentér mapping fra FCDB-fødevaregrupper til kostråd i koden.
-- [ ] Ny visning under Historik: "Ugen og kostrådene" med neutrale bjælker (ingen rød farve, ingen "du har fejlet").
-- [ ] Tekst ved hver bjælke forklarer kostrådet kort og linker til kilden.
-- [ ] Kan slås fra i Indstillinger.
-- [ ] Vises kun, når der er logget mindst 4 dage i ugen (ellers "For få dage til at sige noget").
+- [x] **Hent kostrådene fra den officielle kilde** (Fødevarestyrelsen, altomkost.dk) og gem de anbefalede mængder i en config-fil med kilde og dato. **Opfind ingen grænseværdier** – vis udvikleren tallene, før de bruges.
+- [x] Afgræns til de kostråd, der kan beregnes ud fra FCDB's fødevaregrupper (fx fuldkorn, fisk, grøntsager og frugt). Dokumentér mapping fra FCDB-fødevaregrupper til kostråd i koden.
+- [x] Ny visning under Historik: "Ugen og kostrådene" med neutrale bjælker (ingen rød farve, ingen "du har fejlet").
+- [x] Tekst ved hver bjælke forklarer kostrådet kort og linker til kilden.
+- [x] Kan slås fra i Indstillinger.
+- [x] Vises kun, når der er logget mindst 4 dage i ugen (ellers "For få dage til at sige noget").
 
 ### 8.5 Flere måltider og tidspunkter i én besked – P3 · indsats S
 - [ ] Claude returnerer pr. vare et valgfrit `date_offset` (0 = i dag, −1 = i går) og `meal`, udledt af ord som "i går aftes", "til morgenmad", "i frokost".

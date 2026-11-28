@@ -1,12 +1,20 @@
 import { Component, computed, effect, inject, input, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
-import { type HistoryResponse, addIsoDays, historyAverages, mondayOf } from '@mundfuld/shared';
+import {
+  type HistoryResponse,
+  addIsoDays,
+  hasBetaFeature,
+  historyAverages,
+  mondayOf,
+} from '@mundfuld/shared';
 import { HistoryService } from '../../core/api/account.service';
 import { apiErrorMessage } from '../../core/api/diary.service';
+import { ProfileService } from '../../core/api/profile.service';
 import { isValidDateString, localDateString, parseLocalDate } from '../../shared/format/date';
 import { DaNumberPipe, formatDa } from '../../shared/format/number';
 import { da } from '../../shared/i18n/da';
 import { Icon } from '../../shared/ui/icon';
+import { DietGuidelines } from './diet-guidelines';
 
 const shortDate = new Intl.DateTimeFormat('da-DK', { day: 'numeric', month: 'short' });
 
@@ -17,7 +25,7 @@ const shortDate = new Intl.DateTimeFormat('da-DK', { day: 'numeric', month: 'sho
  */
 @Component({
   selector: 'app-history',
-  imports: [RouterLink, DaNumberPipe, Icon],
+  imports: [RouterLink, DaNumberPipe, Icon, DietGuidelines],
   template: `
     <main class="page">
       <header class="flex items-center gap-2">
@@ -122,6 +130,10 @@ const shortDate = new Intl.DateTimeFormat('da-DK', { day: 'numeric', month: 'sho
           }
         </section>
 
+        @if (dietGuidelinesOn()) {
+          <app-diet-guidelines [monday]="monday()" />
+        }
+
         <section class="card p-0">
           <table class="w-full text-sm" data-testid="history-table">
             <caption class="px-5 pt-4 text-left font-semibold">
@@ -180,6 +192,7 @@ const shortDate = new Intl.DateTimeFormat('da-DK', { day: 'numeric', month: 'sho
 export class History {
   private readonly history = inject(HistoryService);
   private readonly router = inject(Router);
+  private readonly profiles = inject(ProfileService);
 
   /** Query param ?uge=YYYY-MM-DD (any day in the week). Defaults to this week. */
   readonly uge = input<string | undefined>();
@@ -194,6 +207,11 @@ export class History {
   protected readonly isThisWeek = computed(() => this.monday() >= this.thisMonday());
   protected readonly data = signal<HistoryResponse | null>(null);
   protected readonly error = signal<string | null>(null);
+
+  /** Beta "dietGuidelines" (TODO 8.4): "Ugen og kostrådene" under the averages. */
+  protected readonly dietGuidelinesOn = computed(() =>
+    hasBetaFeature(this.profiles.profile(), 'dietGuidelines'),
+  );
 
   protected readonly averages = computed(() => {
     const d = this.data();
@@ -213,6 +231,8 @@ export class History {
   });
 
   constructor() {
+    // The beta switch lives in the profile; Historik works without it if this fails.
+    void this.profiles.load().catch(() => undefined);
     effect(() => {
       void this.load(this.monday(), this.sunday());
     });

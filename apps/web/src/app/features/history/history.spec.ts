@@ -1,7 +1,20 @@
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { type HistoryResponse, addIsoDays, historyAverages, mondayOf } from '@mundfuld/shared';
+import {
+  type BetaFeature,
+  DIET_GUIDELINES,
+  DIET_GUIDELINE_KEYS,
+  type DietGuidelinesWeek,
+  type HistoryResponse,
+  type Profile,
+  addIsoDays,
+  historyAverages,
+  mondayOf,
+} from '@mundfuld/shared';
 import { HistoryService } from '../../core/api/account.service';
+import { DietGuidelinesService } from '../../core/api/diet-guidelines.service';
+import { ProfileService } from '../../core/api/profile.service';
 import { localDateString } from '../../shared/format/date';
 import { da } from '../../shared/i18n/da';
 import { History } from './history';
@@ -37,14 +50,25 @@ describe('shared week helpers', () => {
   });
 });
 
+function profileWith(betaFeatures: BetaFeature[]): Profile {
+  return { kcalTarget: null, proteinGTarget: null, autoSendTranscript: false, betaFeatures };
+}
+
 describe('History', () => {
   const range = vi.fn();
+  const dietWeek = vi.fn();
 
-  async function render(h: HistoryResponse) {
+  async function render(h: HistoryResponse, beta: BetaFeature[] = []) {
     range.mockResolvedValue(h);
+    const profile = signal<Profile | null>(profileWith(beta));
     await TestBed.configureTestingModule({
       imports: [History],
-      providers: [provideRouter([]), { provide: HistoryService, useValue: { range } }],
+      providers: [
+        provideRouter([]),
+        { provide: HistoryService, useValue: { range } },
+        { provide: ProfileService, useValue: { profile, load: vi.fn(async () => profile()) } },
+        { provide: DietGuidelinesService, useValue: { week: dietWeek } },
+      ],
     }).compileComponents();
     const fixture = TestBed.createComponent(History);
     fixture.detectChanges();
@@ -101,5 +125,92 @@ describe('History', () => {
     const prev = el.querySelector<HTMLButtonElement>(`[aria-label="${da.history.prevWeek}"]`);
     expect(next?.disabled).toBe(true);
     expect(prev?.disabled).toBe(false);
+  });
+});
+
+describe('Ugen og kostrådene (beta "dietGuidelines")', () => {
+  const thisMonday = mondayOf(localDateString());
+  const range = vi.fn();
+  const dietWeek = vi.fn();
+
+  function guidelines(loggedDays: number): DietGuidelinesWeek {
+    const enough = loggedDays >= 4;
+    return {
+      from: thisMonday,
+      to: addIsoDays(thisMonday, 6),
+      loggedDays,
+      enough,
+      guidelines: enough
+        ? DIET_GUIDELINE_KEYS.map((key) => ({
+            key,
+            weekGrams: 0,
+            // Over the amount for meat, to check that nothing turns into a warning.
+            value: key === 'meat' ? 700 : DIET_GUIDELINES[key].amount / 2,
+            amount: DIET_GUIDELINES[key].amount,
+            per: DIET_GUIDELINES[key].per,
+          }))
+        : [],
+      vegetablesPerDay: enough ? 150 : null,
+      excluded: { entries: enough ? 2 : 0, grams: 300 },
+    };
+  }
+
+  async function render(beta: BetaFeature[], w: DietGuidelinesWeek) {
+    range.mockResolvedValue(week(thisMonday, Array(7).fill(null), null));
+    dietWeek.mockResolvedValue(w);
+    const profile = signal<Profile | null>(profileWith(beta));
+    await TestBed.configureTestingModule({
+      imports: [History],
+      providers: [
+        provideRouter([]),
+        { provide: HistoryService, useValue: { range } },
+        { provide: ProfileService, useValue: { profile, load: vi.fn(async () => profile()) } },
+        { provide: DietGuidelinesService, useValue: { week: dietWeek } },
+      ],
+    }).compileComponents();
+    const fixture = TestBed.createComponent(History);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    return fixture.nativeElement as HTMLElement;
+  }
+
+  it('is hidden without the beta switch', async () => {
+    const el = await render([], guidelines(5));
+    expect(el.querySelector('[data-testid=diet-guidelines]')).toBeNull();
+    expect(dietWeek).not.toHaveBeenCalled();
+  });
+
+  it('says "for few days" below 4 logged days', async () => {
+    const el = await render(['dietGuidelines'], guidelines(3));
+    expect(dietWeek).toHaveBeenCalledWith(thisMonday);
+    const box = el.querySelector('[data-testid=diet-guidelines]')!;
+    expect(box.textContent).toContain(da.dietGuidelines.tooFewDays);
+    expect(box.querySelectorAll('[data-testid=diet-bar]')).toHaveLength(0);
+  });
+
+  it('shows neutral bars with the source, and wholegrain without a bar', async () => {
+    const el = await render(['dietGuidelines'], guidelines(5));
+    const box = el.querySelector('[data-testid=diet-guidelines]')!;
+    const items = [...box.querySelectorAll('[data-testid=diet-guideline]')];
+    expect(items.map((i) => i.getAttribute('data-key'))).toEqual([...DIET_GUIDELINE_KEYS]);
+    expect(box.querySelectorAll('[data-testid=diet-bar]')).toHaveLength(DIET_GUIDELINE_KEYS.length);
+    const veg = items[0]!;
+    expect(veg.textContent).toContain('300 g pr. dag · kostrådet: 600 g');
+    expect(veg.querySelector('a')?.getAttribute('href')).toBe(
+      DIET_GUIDELINES.vegetablesFruit.sourceUrl,
+    );
+    // Over the amount: capped bar, same colour, no judging words.
+    const meat = box.querySelector('[data-key=meat] [data-testid=diet-bar]') as HTMLElement;
+    expect(meat.style.width).toBe('100%');
+    expect(box.innerHTML).not.toMatch(/danger|red-|fejl/);
+    const wholegrain = box.querySelector('[data-testid=diet-wholegrain]')!;
+    expect(wholegrain.textContent).toContain(da.dietGuidelines.notComputable);
+    expect(wholegrain.querySelector('[data-testid=diet-bar]')).toBeNull();
+    expect(box.querySelector('[data-testid=diet-excluded]')?.textContent).toContain(
+      da.dietGuidelines.excluded(2),
+    );
   });
 });

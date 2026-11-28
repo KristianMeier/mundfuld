@@ -514,6 +514,11 @@ export const da = {
         title: 'Hvad mangler jeg i dag?',
         description: 'Forslag med meget protein, når proteinmålet ikke er nået.',
       },
+      dietGuidelines: {
+        title: 'Ugen og kostrådene',
+        description:
+          'Sammenlign ugen i Historik med De officielle Kostråd: grønt, bælgfrugter, fisk, kød, mejeri og nødder.',
+      },
     },
     saved: 'Gemt ✓',
   },
@@ -578,6 +583,64 @@ export const da = {
     today: 'I dag',
     yesterday: 'I går',
     daysAgo: (n: number) => `For ${n} dage siden`,
+  },
+  /**
+   * Beta "dietGuidelines" (TODO 8.4) in Historik. Neutral wording: never "for lidt", "fejlet" or
+   * a judging colour – it shows what was logged next to the official amount.
+   */
+  dietGuidelines: {
+    title: 'Ugen og kostrådene',
+    loading: 'Henter ugen…',
+    intro: (days: number) =>
+      `Ifølge det, du har logget på ${days} dage, sammenlignet med De officielle Kostråd for voksne.`,
+    tooFewDays: 'For få dage til at sige noget',
+    tooFewDaysHint: (days: number, min: number) =>
+      days === 1
+        ? `Du har logget 1 dag i denne uge. Kostrådene vises, når du har logget mindst ${min} dage.`
+        : `Du har logget ${days} dage i denne uge. Kostrådene vises, når du har logget mindst ${min} dage.`,
+    names: {
+      vegetablesFruit: 'Grøntsager og frugt',
+      legumes: 'Bælgfrugter',
+      fish: 'Fisk',
+      fattyFish: 'Heraf fede fisk',
+      meat: 'Kød',
+      dairy: 'Mælkeprodukter',
+      cheese: 'Ost',
+      nuts: 'Nødder',
+      wholegrain: 'Fuldkorn',
+    },
+    perDay: (value: string, amount: string) => `${value} g pr. dag · kostrådet: ${amount} g`,
+    perWeek: (value: string, amount: string) => `ca. ${value} g pr. uge · kostrådet: ${amount} g`,
+    weekEstimate:
+      'Ugens mængder er regnet om ud fra dine loggede dage, som om hele ugen var logget. Mælkeprodukter regnes i gram (ca. det samme som ml).',
+    vegetablesShare: (g: string) =>
+      `Heraf grøntsager: ${g} g pr. dag (mindst halvdelen bør være grøntsager).`,
+    notes: {
+      vegetablesFruit:
+        'Kartofler, svampe, oliven, tørret frugt og frugt på dåse tæller ikke med. Juice tæller højst 100 g om dagen.',
+      legumes:
+        'Bønner, linser og kikærter, tilberedte. Grønne bønner og ærter tæller som grøntsager.',
+      fish: 'Al fisk, skaldyr, muslinger og rogn.',
+      fattyFish: 'Fx sild, makrel, laks og ørred.',
+      meat: 'Alt kød, også fjerkræ og pålæg.',
+      dairy: 'Mælk, yoghurt, skyr o.l. Fløde og creme fraiche tæller ikke med.',
+      cheese: '',
+      nuts: '',
+    },
+    notComputable: 'Kan ikke beregnes ud fra databasen endnu',
+    wholegrainNote:
+      'Fødevaredatabasen siger ikke, hvor meget fuldkorn en vare indeholder, så vi viser ingen bjælke.',
+    excluded: (n: number) =>
+      n === 1
+        ? '1 vare fra Open Food Facts har ingen fødevaregruppe og er ikke regnet med.'
+        : `${n} varer fra Open Food Facts har ingen fødevaregruppe og er ikke regnet med.`,
+    dishes: 'Sammensatte retter som pizza, sandwich og færdigretter tælles ikke med.',
+    readMore: 'Læs kostrådet',
+    readMoreLabel: (name: string) => `Læs kostrådet om ${name.toLowerCase()} hos Fødevarestyrelsen`,
+    source: (date: string) =>
+      `Kilde: Fødevarestyrelsen, De officielle Kostråd 2026 (hentet ${date}).`,
+    sourceLink: 'Alle kostrådene',
+    disclaimer: 'Kostrådene er generelle råd til raske voksne – ikke personlig rådgivning.',
   },
   /** Beta "whatsMissing" (TODO 8.10): protein suggestions in the diary. */
   whatsMissing: {
