@@ -218,6 +218,71 @@ export const da = {
       saved: 'Gemt ✓',
     },
   },
+  /** Diary polish (28. nov.): demo row, undo, plate details, calendar sheet, row labels. */
+  diaryExtra: {
+    demo: {
+      row: (hours: number) =>
+        hours < 1 ? 'Demo – slettes om under 1 t' : `Demo – slettes om ${hours} t`,
+      rowNoTime: 'Demo – slettes efter 24 timer',
+      create: 'Opret konto',
+      createLabel: 'Opret en rigtig konto. Demoen og dens data slettes.',
+      confirmTitle: 'Opret en rigtig konto?',
+      confirmText: 'Demoen og alle dens data slettes nu. Det kan ikke fortrydes.',
+      confirmCreate: 'Slet demo og opret konto',
+      logoutTitle: 'Afslut demoen?',
+      confirmLogout: 'Slet demo og log ud',
+      ending: 'Sletter demoen…',
+    },
+    undo: 'Fortryd',
+    undoLabel: (name: string) => `Fortryd sletning af ${name}`,
+    deletedName: (name: string) => `${name} er slettet`,
+    restored: 'Gendannet ✓',
+    searchAdd: 'Søg og tilføj',
+    searchAddTo: (meal: string) => `Søg og tilføj til ${meal.toLowerCase()}`,
+    calendarTitle: 'Vælg dato',
+    entryLabel: (name: string, amount: string, kcal: string) =>
+      `${name}, ${amount}, ${kcal} kcal`,
+    entryHint: 'Tryk for at rette mængden.',
+    newEntry: 'Lige tilføjet',
+    plate: {
+      label: 'Dagens overblik',
+      hint: 'Viser kalorier og næring i forhold til dine mål.',
+      detailTitle: 'Dagens overblik',
+      eatenOf: (eaten: string, goal: string, unit: string) => `${eaten} af ${goal} ${unit}`,
+      eatenOnly: (eaten: string, unit: string) => `${eaten} ${unit}`,
+      kcal: 'Kalorier',
+      burned: 'Forbrændt ifølge uret',
+      left: (n: string) => `${n} kcal tilbage`,
+      over: (n: string) => `${n} kcal over målet`,
+      noGoal: 'Intet mål',
+      editGoals: 'Ret dine mål',
+      close: 'Luk',
+      summary: (parts: {
+        eaten: string;
+        target: string | null;
+        left: string | null;
+        over: string | null;
+        protein: string;
+        proteinTarget: string | null;
+        carbs: string;
+        fat: string;
+      }) =>
+        [
+          parts.target !== null
+            ? `${parts.eaten} af ${parts.target} kcal spist`
+            : `${parts.eaten} kcal spist`,
+          parts.left !== null ? `${parts.left} kcal tilbage` : null,
+          parts.over !== null ? `${parts.over} kcal over målet` : null,
+          parts.proteinTarget !== null
+            ? `Protein ${parts.protein} af ${parts.proteinTarget} gram`
+            : `Protein ${parts.protein} gram`,
+          `Kulhydrat ${parts.carbs} gram`,
+          `Fedt ${parts.fat} gram`,
+        ]
+          .filter(Boolean)
+          .join('. ') + '.',
+    },
+  },
   goals: {
     title: 'Vil du sætte et dagligt mål?',
     intro:
