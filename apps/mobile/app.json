@@ -89,6 +89,7 @@
           "microphonePermission": "Mundfuld.app bruger mikrofonen, når du vil fortælle, hvad du har spist. Lyden gemmes ikke."
         }
       ],
+      "@react-native-community/datetimepicker",
       "expo-asset",
       "expo-font"
     ],

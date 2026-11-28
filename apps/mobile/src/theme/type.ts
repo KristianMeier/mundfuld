@@ -1,39 +1,59 @@
-import type { TextStyle } from 'react-native';
+import { Platform, type TextStyle } from 'react-native';
 
 /**
- * Figtree (DESIGN.md "Type"). React Native cannot synthesise weights from one family, so every
- * weight is its own font file (loaded in src/app/_layout.tsx) and text picks the family by
- * weight. Never set `fontWeight` next to these families: Android then falls back to the
- * system font.
+ * Type (DESIGN-APP.md): the system font (SF Pro on iOS, Roboto on Android) in the platform's
+ * text styles. React Native scales system-font text with Dynamic Type / the font-size setting
+ * (allowFontScaling is on by default), so nothing here fixes a line height that would clip.
+ * Numbers on the plate use SF Pro Rounded (`ui-rounded`) with tabular figures.
  */
 export type Weight = 400 | 500 | 600 | 700 | 800;
 
-export const FONT_FILES = {
-  400: 'Figtree_400Regular',
-  500: 'Figtree_500Medium',
-  600: 'Figtree_600SemiBold',
-  700: 'Figtree_700Bold',
-  800: 'Figtree_800ExtraBold',
-} as const satisfies Record<Weight, string>;
+const WEIGHT: Record<Weight, TextStyle['fontWeight']> = {
+  400: '400',
+  500: '500',
+  600: '600',
+  700: '700',
+  800: '800',
+};
 
-export function font(weight: Weight = 400): Pick<TextStyle, 'fontFamily'> {
-  return { fontFamily: FONT_FILES[weight] };
+/** A weight of the system font. */
+export function font(weight: Weight = 400): Pick<TextStyle, 'fontWeight'> {
+  return { fontWeight: WEIGHT[weight] };
 }
 
 /** Numbers always line up (tabular figures). */
 export const TABULAR: TextStyle = { fontVariant: ['tabular-nums'] };
 
-export type TextVariant =
-  'display' | 'title' | 'heading' | 'body' | 'bodyStrong' | 'small' | 'smallStrong' | 'caption';
+/** SF Pro Rounded for the big numbers on the plate (iOS); the system font elsewhere. */
+export const ROUNDED: TextStyle = Platform.OS === 'ios' ? { fontFamily: 'ui-rounded' } : {};
 
-/** The type scale (size / line / weight / tracking); tracking in px from the em values. */
+export type TextVariant =
+  | 'display'
+  | 'largeTitle'
+  | 'title'
+  | 'title3'
+  | 'heading'
+  | 'body'
+  | 'bodyStrong'
+  | 'small'
+  | 'smallStrong'
+  | 'footnote'
+  | 'caption';
+
+/**
+ * The iOS text styles at the default (Large) size: largeTitle 34, title1 28, title3 20,
+ * headline 17 semibold, body 17, subheadline 15, footnote 13, caption1 12.
+ */
 export const TEXT: Record<TextVariant, TextStyle> = {
-  display: { ...font(800), fontSize: 40, lineHeight: 44, letterSpacing: -0.8, ...TABULAR },
-  title: { ...font(800), fontSize: 28, lineHeight: 34, letterSpacing: -0.56 },
-  heading: { ...font(700), fontSize: 18, lineHeight: 24, letterSpacing: -0.18 },
-  body: { ...font(400), fontSize: 16, lineHeight: 24 },
-  bodyStrong: { ...font(600), fontSize: 16, lineHeight: 22 },
-  small: { ...font(500), fontSize: 14, lineHeight: 20 },
-  smallStrong: { ...font(600), fontSize: 14, lineHeight: 20 },
-  caption: { ...font(500), fontSize: 13, lineHeight: 18 },
+  display: { fontSize: 44, fontWeight: '700', letterSpacing: -0.6, ...TABULAR, ...ROUNDED },
+  largeTitle: { fontSize: 34, fontWeight: '700', letterSpacing: 0.4 },
+  title: { fontSize: 28, fontWeight: '700', letterSpacing: 0.3 },
+  title3: { fontSize: 20, fontWeight: '600' },
+  heading: { fontSize: 17, fontWeight: '600' },
+  body: { fontSize: 17 },
+  bodyStrong: { fontSize: 17, fontWeight: '600' },
+  small: { fontSize: 15 },
+  smallStrong: { fontSize: 15, fontWeight: '600' },
+  footnote: { fontSize: 13 },
+  caption: { fontSize: 12 },
 };

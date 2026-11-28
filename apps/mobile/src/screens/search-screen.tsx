@@ -7,12 +7,11 @@ import {
   hasCompleteNutrition,
   mealForTime,
 } from '@mundfuld/shared';
-import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { DIARY_HREF } from '@/lib/routes';
+import { type Href, Stack, router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { BackHandler, KeyboardAvoidingView, Pressable, StyleSheet, Text, View } from 'react-native';
+import { BackHandler, Platform, StyleSheet, Text, View } from 'react-native';
 import { AmountPicker } from '@/components/amount-picker';
-import { Icon } from '@/components/icon';
+import { Icon, sf } from '@/components/icon';
 import { MealChips } from '@/components/meal-chips';
 import {
   Alert,
@@ -21,10 +20,10 @@ import {
   EmptyState,
   Header,
   IconButton,
-  IconWell,
+  ListGroup,
+  ListRow,
   Loading,
   Screen,
-  SectionHeading,
   T,
   TextField,
 } from '@/components/ui';
@@ -32,7 +31,9 @@ import { da } from '@/i18n/da';
 import type { Amount } from '@/lib/amount';
 import { dateParam } from '@/lib/dates';
 import { formatDa, localDateString } from '@/lib/format';
+import { haptic } from '@/lib/haptics';
 import { cancelPick, completePick, isPicking } from '@/lib/pick-store';
+import { DIARY_HREF } from '@/lib/routes';
 import { useSession } from '@/lib/session';
 import { SPACE } from '@/theme/tokens';
 import { useTheme } from '@/theme/use-theme';
@@ -46,20 +47,31 @@ function leave() {
 }
 
 /**
+ * Where the search is shown:
+ * - `tab`: the "Søg" tab – saves to today's diary and stays on the tab.
+ * - `add`: a sheet from a meal's "Tilføj" in the diary (`?dato=&maaltid=`) – saves and closes.
+ * - `pick`: "Vælg vare" from the review (a handler from startPick) – hands the food back.
+ */
+export type SearchMode = 'tab' | 'add' | 'pick';
+
+/** iOS has the native search field in the navigation bar; Android and web one in the page. */
+const NATIVE_SEARCH = Platform.OS === 'ios';
+
+/**
  * Manual search (SPEC.md F6): live search in our own database (FCDB + cached OFF), saved
  * meals, favourites and recent foods when the field is empty (F8), then an amount and save
- * (logSource 'search'). Open Food Facts only on a button press. Pick mode (`?pick=1` with a
- * handler from startPick): "Vælg" hands the food back to the review instead of saving.
+ * (logSource 'search'). Open Food Facts only on a button press.
  */
-export default function SearchScreen() {
+export function SearchScreen({ mode }: { mode: SearchMode }) {
   const { api } = useSession();
-  const params = useLocalSearchParams<{ dato?: string; maaltid?: string; pick?: string }>();
-  const date = dateParam(params.dato, localDateString());
+  const { colors } = useTheme();
+  const params = useLocalSearchParams<{ dato?: string; maaltid?: string }>();
+  const date = mode === 'tab' ? localDateString() : dateParam(params.dato, localDateString());
   // Decided once: after a reload there is no handler, and the search saves as usual.
-  const [pickMode] = useState(() => params.pick === '1' && isPicking());
+  const [pickMode] = useState(() => mode === 'pick' && isPicking());
   const [meal, setMeal] = useState<Meal>(() => {
     const m = MealSchema.safeParse(params.maaltid);
-    return m.success ? m.data : mealForTime(new Date());
+    return m.success && mode !== 'tab' ? m.data : mealForTime(new Date());
   });
 
   const [query, setQuery] = useState('');
@@ -77,15 +89,12 @@ export default function SearchScreen() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const requestId = useRef(0);
   const latestQuery = useRef('');
 
   const loadLists = useCallback(async () => {
-    setListsLoading(true);
     setListsError(false);
-    setError(null);
     try {
       const [fav, rec, saved] = await Promise.all([
         api.favorites(),
@@ -103,11 +112,15 @@ export default function SearchScreen() {
     }
   }, [api, pickMode]);
 
-  useEffect(() => {
-    void loadLists();
-  }, [loadLists]);
+  // The tab stays mounted: refresh favourites/recent whenever it comes back into view
+  // (the old lists stay on screen meanwhile – never a blank page).
+  useFocusEffect(
+    useCallback(() => {
+      void loadLists();
+    }, [loadLists]),
+  );
 
-  // Leaving pick mode without choosing (back button) drops the handler.
+  // Leaving pick mode without choosing (swipe down / Annuller) drops the handler.
   useEffect(
     () => () => {
       clearTimeout(timer.current);
@@ -131,6 +144,7 @@ export default function SearchScreen() {
   function onQuery(q: string) {
     setQuery(q);
     setOffResults(null);
+    setNotice(null);
     clearTimeout(timer.current);
     const trimmed = q.trim();
     latestQuery.current = trimmed;
@@ -177,6 +191,7 @@ export default function SearchScreen() {
 
   async function choose(item: FoodSummary) {
     setError(null);
+    setNotice(null);
     if (!hasCompleteNutrition(item.per100g)) return setError(t.incompleteError);
     try {
       setAmount(null);
@@ -191,9 +206,23 @@ export default function SearchScreen() {
   async function toggleFavorite(f: FoodDetail) {
     try {
       await api.setFavorite(f.id, !isFav(f.id));
+      haptic.selection();
       setFavorites(await api.favorites());
     } catch (err) {
       setError(messageOf(err));
+    }
+  }
+
+  /** After saving: a sheet closes; the tab goes back to its list and says where it went. */
+  function done(message: string) {
+    haptic.success();
+    if (mode === 'tab') {
+      setBusy(false);
+      setSelected(null);
+      setNotice(message);
+      void loadLists();
+    } else {
+      leave();
     }
   }
 
@@ -207,7 +236,7 @@ export default function SearchScreen() {
         meal,
         items: [{ foodId: f.id, ...amount, logSource: 'search' }],
       });
-      leave();
+      done(t.savedIn(da.diary.meals[meal]));
     } catch (err) {
       setError(messageOf(err));
       setBusy(false);
@@ -216,6 +245,7 @@ export default function SearchScreen() {
 
   function pick(f: FoodDetail) {
     if (!amount) return;
+    haptic.selection();
     completePick({ food: f, ...amount });
     leave();
   }
@@ -225,7 +255,7 @@ export default function SearchScreen() {
     setError(null);
     try {
       await api.logSavedMeal(m.id, date, meal);
-      leave();
+      done(t.savedIn(da.diary.meals[meal]));
     } catch (err) {
       setError(messageOf(err));
       setBusy(false);
@@ -247,48 +277,92 @@ export default function SearchScreen() {
   }
 
   const hasQuery = query.trim().length > 0;
+  const title =
+    mode === 'tab'
+      ? t.tabTitle
+      : pickMode
+        ? t.pickTitle
+        : mode === 'add'
+          ? t.addTitle(da.diary.meals[meal])
+          : t.title;
 
   return (
-    <KeyboardAvoidingView behavior="padding" style={styles.flex}>
-      <Screen gap={SPACE.xl}>
-        <Header
-          title={t.title}
-          onBack={() => (selected ? setSelected(null) : leave())}
-          backLabel={t.back}
+    <>
+      <Header title={title} large={mode === 'tab'} />
+      {selected ? (
+        <Stack.Toolbar placement="left">
+          <Stack.Toolbar.Button
+            icon={sf('chevronLeft')}
+            accessibilityLabel={t.back}
+            onPress={() => setSelected(null)}
+          />
+        </Stack.Toolbar>
+      ) : mode !== 'tab' ? (
+        <Stack.Toolbar placement="left">
+          <Stack.Toolbar.Button accessibilityLabel={t.cancel} onPress={leave}>
+            <Stack.Toolbar.Label>{t.cancel}</Stack.Toolbar.Label>
+          </Stack.Toolbar.Button>
+        </Stack.Toolbar>
+      ) : null}
+      {selected || pickMode ? null : (
+        <Stack.Toolbar placement="right">
+          <Stack.Toolbar.Button
+            icon={sf('barcode')}
+            accessibilityLabel={t.barcode}
+            onPress={() =>
+              router.push({ pathname: '/barcode', params: { dato: date, maaltid: meal } } as Href)
+            }
+          />
+        </Stack.Toolbar>
+      )}
+      {NATIVE_SEARCH && !selected ? (
+        <Stack.SearchBar
+          placeholder={t.placeholder}
+          onChangeText={(e) => onQuery(e.nativeEvent.text)}
+          autoCapitalize="none"
+          hideWhenScrolling={false}
+          tintColor={colors.accent}
         />
-
+      ) : null}
+      <Screen gap={SPACE.xxl}>
         {error ? <Alert>{error}</Alert> : null}
+        {notice ? (
+          <Alert tone="success" testID="notice">
+            {notice}
+          </Alert>
+        ) : null}
 
         {selected ? (
-          <Card gap={SPACE.l}>
-            <View style={styles.detailHead}>
-              <View style={styles.flex}>
-                <T variant="heading" accessibilityRole="header">
-                  {selected.name}
-                </T>
-                <T variant="small" tone="muted">
-                  {`${t.source[selected.source]} · ${formatDa(selected.per100g.kcal ?? 0, 0)} ${da.units.kcal} ${t.per100}`}
-                </T>
+          <>
+            <Card gap={SPACE.l}>
+              <View style={styles.detailHead}>
+                <View style={styles.flex}>
+                  <T variant="heading" accessibilityRole="header">
+                    {selected.name}
+                  </T>
+                  <T variant="footnote" tone="muted">
+                    {`${t.source[selected.source]} · ${formatDa(selected.per100g.kcal ?? 0, 0)} ${da.units.kcal} ${t.per100}`}
+                  </T>
+                </View>
+                <IconButton
+                  icon="star"
+                  label={isFav(selected.id) ? t.removeFavorite : t.addFavorite}
+                  selected={isFav(selected.id)}
+                  filled={isFav(selected.id)}
+                  variant="soft"
+                  onPress={() => void toggleFavorite(selected)}
+                />
               </View>
-              <IconButton
-                icon="star"
-                label={isFav(selected.id) ? t.removeFavorite : t.addFavorite}
-                selected={isFav(selected.id)}
-                filled={isFav(selected.id)}
-                tone="accent"
-                variant="soft"
-                onPress={() => void toggleFavorite(selected)}
+              <AmountPicker
+                key={selected.id}
+                per100g={selected.per100g}
+                portionUnits={selected.portionUnits}
+                onChange={setAmount}
               />
-            </View>
-            <AmountPicker
-              key={selected.id}
-              per100g={selected.per100g}
-              portionUnits={selected.portionUnits}
-              onChange={setAmount}
-            />
+            </Card>
             {pickMode ? (
               <>
-                <T variant="small" tone="muted">
+                <T variant="footnote" tone="muted" style={styles.inset}>
                   {t.pickHint}
                 </T>
                 <Button
@@ -310,21 +384,23 @@ export default function SearchScreen() {
                 />
               </>
             )}
-          </Card>
+          </>
         ) : (
           <>
-            <TextField
-              label={t.label}
-              hideLabel
-              icon="search"
-              placeholder={t.placeholder}
-              value={query}
-              onChangeText={onQuery}
-              autoFocus
-              autoCorrect={false}
-              returnKeyType="search"
-              testID="search-input"
-            />
+            {NATIVE_SEARCH ? null : (
+              <TextField
+                label={t.label}
+                hideLabel
+                icon="search"
+                placeholder={t.placeholder}
+                value={query}
+                onChangeText={onQuery}
+                autoFocus={mode !== 'tab'}
+                autoCorrect={false}
+                returnKeyType="search"
+                testID="search-input"
+              />
+            )}
             <Text style={styles.srOnly} accessibilityLiveRegion="polite">
               {searching ? t.searching : hasQuery ? t.results(results.length) : ''}
             </Text>
@@ -339,19 +415,19 @@ export default function SearchScreen() {
                 ) : null}
                 {/* Open Food Facts only on a button press, never while typing (OFF rules, F6). */}
                 {offResults ? (
-                  <View style={styles.section}>
-                    <SectionHeading title={t.offResults} />
-                    {offResults.length ? (
-                      <FoodList items={offResults} onChoose={(i) => void choose(i)} showBrand />
-                    ) : (
-                      <T variant="small" tone="muted">
-                        {t.offNone}
-                      </T>
-                    )}
-                    <T variant="caption" tone="muted">
-                      {t.offAttribution}
+                  offResults.length ? (
+                    <FoodList
+                      title={t.offResults}
+                      footer={t.offAttribution}
+                      items={offResults}
+                      onChoose={(i) => void choose(i)}
+                      showBrand
+                    />
+                  ) : (
+                    <T variant="footnote" tone="muted" style={styles.inset}>
+                      {`${t.offNone} ${t.offAttribution}`}
                     </T>
-                  </View>
+                  )
                 ) : query.trim().length >= 2 && !searching ? (
                   <Button
                     label={offSearching ? t.offSearching : t.offSearch}
@@ -374,71 +450,61 @@ export default function SearchScreen() {
                     onPress={() => void loadLists()}
                   />
                 ) : null}
-                {notice ? <Alert tone="success">{notice}</Alert> : null}
                 {!pickMode ? (
-                  <View style={styles.section}>
-                    <SectionHeading title={da.savedMeals.title} />
-                    {savedMeals.length ? (
-                      <>
-                        <MealChips value={meal} onChange={setMeal} label={t.meal} />
+                  savedMeals.length ? (
+                    <>
+                      <MealChips value={meal} onChange={setMeal} label={t.meal} />
+                      <ListGroup title={da.savedMeals.title}>
                         {savedMeals.map((m) => (
-                          <Card key={m.id} gap={SPACE.m}>
-                            <View style={styles.savedHead}>
-                              <IconWell icon="bookmark" size={36} />
-                              <View style={styles.flex}>
-                                <T variant="bodyStrong">{m.name}</T>
-                                <T variant="caption" tone="muted" style={styles.tabular}>
-                                  {`${da.savedMeals.items(m.items.length)} · ${formatDa(m.totals.kcal, 0)} ${da.units.kcal}`}
-                                </T>
+                          <ListRow
+                            key={m.id}
+                            icon="bookmark"
+                            label={m.name}
+                            sublabel={`${da.savedMeals.items(m.items.length)} · ${formatDa(m.totals.kcal, 0)} ${da.units.kcal}`}
+                            right={
+                              <View style={styles.rowActions}>
+                                <IconButton
+                                  icon="trash"
+                                  label={da.savedMeals.deleteLabel(m.name)}
+                                  tone="muted"
+                                  size={36}
+                                  disabled={busy}
+                                  onPress={() => void deleteSavedMeal(m)}
+                                />
+                                <IconButton
+                                  icon="plusCircle"
+                                  label={da.savedMeals.logLabel(m.name, da.diary.meals[meal])}
+                                  size={40}
+                                  disabled={busy}
+                                  onPress={() => void logSavedMeal(m)}
+                                />
                               </View>
-                              <IconButton
-                                icon="trash"
-                                label={da.savedMeals.deleteLabel(m.name)}
-                                tone="muted"
-                                disabled={busy}
-                                onPress={() => void deleteSavedMeal(m)}
-                              />
-                            </View>
-                            <Button
-                              label={da.savedMeals.log(da.diary.meals[meal])}
-                              accessibilityLabel={da.savedMeals.logLabel(
-                                m.name,
-                                da.diary.meals[meal],
-                              )}
-                              icon="plus"
-                              compact
-                              disabled={busy}
-                              onPress={() => void logSavedMeal(m)}
-                            />
-                          </Card>
+                            }
+                          />
                         ))}
-                      </>
-                    ) : (
-                      <Card style={styles.savedEmpty}>
-                        <IconWell icon="bookmark" size={36} tone="muted" />
-                        <T variant="small" tone="muted" style={styles.flex}>
-                          {da.savedMeals.empty}
-                        </T>
-                      </Card>
-                    )}
-                  </View>
+                      </ListGroup>
+                    </>
+                  ) : (
+                    <ListGroup title={da.savedMeals.title}>
+                      <ListRow icon="bookmark" label={da.savedMeals.empty} />
+                    </ListGroup>
+                  )
                 ) : null}
                 {favorites.length ? (
-                  <View style={styles.section}>
-                    <SectionHeading title={t.favorites} />
-                    <FoodList items={favorites} onChoose={(i) => void choose(i)} star />
-                  </View>
+                  <FoodList
+                    title={t.favorites}
+                    items={favorites}
+                    onChoose={(i) => void choose(i)}
+                    star
+                  />
                 ) : null}
                 {recent.length ? (
-                  <View style={styles.section}>
-                    <SectionHeading title={t.recent} />
-                    <FoodList items={recent} onChoose={(i) => void choose(i)} />
-                  </View>
+                  <FoodList title={t.recent} items={recent} onChoose={(i) => void choose(i)} />
                 ) : null}
                 {!favorites.length && !recent.length ? (
                   <EmptyState icon="search" title={t.emptyHint} text={t.emptyListsHint} />
                 ) : !favorites.length ? (
-                  <T variant="small" tone="muted">
+                  <T variant="footnote" tone="muted" style={styles.inset}>
                     {t.noFavorites}
                   </T>
                 ) : null}
@@ -447,25 +513,30 @@ export default function SearchScreen() {
           </>
         )}
       </Screen>
-    </KeyboardAvoidingView>
+    </>
   );
 }
 
+/** Foods as an inset-grouped list: name (2 lines), source, kcal per 100 g trailing. */
 function FoodList({
   items,
   onChoose,
   star,
   showBrand,
+  title,
+  footer,
 }: {
   items: readonly FoodSummary[];
   onChoose: (item: FoodSummary) => void;
   star?: boolean;
   showBrand?: boolean;
+  title?: string;
+  footer?: string;
 }) {
   const { colors } = useTheme();
   return (
-    <Card padded={false}>
-      {items.map((item, i) => {
+    <ListGroup {...(title ? { title } : {})} {...(footer ? { footer } : {})}>
+      {items.map((item) => {
         const complete = hasCompleteNutrition(item.per100g);
         const meta = [
           showBrand && item.brand ? item.brand : null,
@@ -475,40 +546,30 @@ function FoodList({
           .filter(Boolean)
           .join(' · ');
         return (
-          <Pressable
+          <ListRow
             key={item.id}
-            accessibilityRole="button"
+            label={item.name}
+            sublabel={meta}
             accessibilityLabel={`${item.name}, ${formatDa(item.per100g.kcal ?? 0, 0)} ${da.units.kcal} ${t.per100}${complete ? '' : `, ${t.incomplete}`}`}
             onPress={() => onChoose(item)}
-            style={({ pressed }) => [
-              styles.item,
-              i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderColor: colors.line },
-              pressed && { backgroundColor: colors.surfaceSunken },
-            ]}
-          >
-            {star ? <Icon name="star" size={18} color={colors.accent} filled /> : null}
-            <View style={styles.flex}>
-              <T variant="bodyStrong" numberOfLines={2}>
-                {item.name}
-              </T>
-              <T variant="caption" tone="muted">
-                {meta}
-              </T>
-            </View>
-            <View style={styles.kcal}>
-              <T variant="smallStrong" style={styles.tabular}>
-                {item.per100g.kcal !== null
-                  ? `${formatDa(item.per100g.kcal, 0)} ${da.units.kcal}`
-                  : '–'}
-              </T>
-              <T variant="caption" tone="muted">
-                {t.per100}
-              </T>
-            </View>
-          </Pressable>
+            chevron={false}
+            right={
+              <View style={styles.kcal}>
+                {star ? <Icon name="star" size={13} color={colors.accent} filled /> : null}
+                <View style={styles.kcalText}>
+                  <T variant="body" style={styles.tabular}>
+                    {item.per100g.kcal !== null ? formatDa(item.per100g.kcal, 0) : '–'}
+                  </T>
+                  <T variant="caption" tone="muted">
+                    {`${da.units.kcal} ${t.per100}`}
+                  </T>
+                </View>
+              </View>
+            }
+          />
         );
       })}
-    </Card>
+    </ListGroup>
   );
 }
 
@@ -518,19 +579,11 @@ function messageOf(err: unknown): string {
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
+  inset: { paddingHorizontal: SPACE.l },
   tabular: { fontVariant: ['tabular-nums'] },
   detailHead: { flexDirection: 'row', gap: SPACE.m, alignItems: 'flex-start' },
-  section: { gap: SPACE.s },
-  savedEmpty: { flexDirection: 'row', alignItems: 'center', gap: SPACE.m },
-  savedHead: { flexDirection: 'row', alignItems: 'center', gap: SPACE.m },
-  item: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: SPACE.m,
-    minHeight: 60,
-    paddingHorizontal: SPACE.l,
-    paddingVertical: SPACE.m,
-  },
-  kcal: { alignItems: 'flex-end' },
+  rowActions: { flexDirection: 'row', alignItems: 'center', gap: 2 },
+  kcal: { flexDirection: 'row', alignItems: 'center', gap: SPACE.s },
+  kcalText: { alignItems: 'flex-end' },
   srOnly: { position: 'absolute', width: 1, height: 1, opacity: 0 },
 });

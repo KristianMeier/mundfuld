@@ -2,7 +2,7 @@ import type { FoodDetail } from '@mundfuld/shared';
 
 /**
  * "Søg selv" from the review screen (pick mode). The review registers a handler with
- * startPick() and opens `/search?pick=1`; the search screen shows "Vælg" instead of saving and
+ * startPick() and opens `/pick`; the search screen shows "Vælg" instead of saving and
  * hands the chosen food and amount back with completePick(), then calls router.back().
  * Kept in memory only (like the web's ReviewDraftService) – nothing is saved.
  */
@@ -15,7 +15,7 @@ export type PickedFood = {
 
 let handler: ((p: PickedFood) => void) | null = null;
 
-/** Registers the handler; then `router.push('/search?pick=1')`. Replaces an earlier one. */
+/** Registers the handler; then `router.push('/pick')`. Replaces an earlier one. */
 export function startPick(onPick: (p: PickedFood) => void): void {
   handler = onPick;
 }

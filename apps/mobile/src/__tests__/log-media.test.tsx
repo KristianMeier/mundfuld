@@ -280,7 +280,7 @@ async function open(fetchImpl: typeof fetch) {
     );
   }
   await renderRouter(
-    { _layout: Layout, index: () => null, log: LogScreen, search: () => null },
+    { _layout: Layout, index: () => null, log: LogScreen, pick: () => null },
     { initialUrl: '/log' },
   );
 }
@@ -649,7 +649,7 @@ describe('"Søg selv" from the review', () => {
     // The row without a match shows its alternatives panel, with "Søg selv".
     await fireEvent.press(screen.getAllByRole('button', { name: da.aiLog.review.searchSelf })[0]!);
     expect(isPicking()).toBe(true);
-    expect(screen).toHavePathnameWithParams('/search?pick=1');
+    expect(screen).toHavePathnameWithParams('/pick');
     cancelPick();
   });
 });

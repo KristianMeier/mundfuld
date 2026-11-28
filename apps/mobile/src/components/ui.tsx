@@ -1,5 +1,10 @@
+import SegmentedControlClass, {
+  type SegmentedControlProps,
+} from '@react-native-segmented-control/segmented-control';
+import { Stack } from 'expo-router';
 import {
   Children,
+  type ComponentType,
   Fragment,
   type ReactElement,
   type ReactNode,
@@ -8,7 +13,9 @@ import {
 } from 'react';
 import {
   ActivityIndicator,
+  type ColorValue,
   Image,
+  Platform,
   Pressable,
   type PressableStateCallbackType,
   RefreshControl,
@@ -24,21 +31,33 @@ import {
   type ViewStyle,
 } from 'react-native';
 import { type Edge, SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { haptic } from '@/lib/haptics';
 import { GUTTER, MAX_WIDTH, MIN_TOUCH, type Palette, RADIUS, SPACE } from '@/theme/tokens';
 import { TEXT, type TextVariant, font } from '@/theme/type';
 import { useTheme } from '@/theme/use-theme';
 import { Icon, type IconName, Mark } from './icon';
 
-/** The building blocks of DESIGN.md "Components" – every screen is made from these. */
+/**
+ * The building blocks of DESIGN-APP.md: system font, semantic colours, inset-grouped lists,
+ * capsule buttons and the native segmented control. Screens are made from these so the whole
+ * app follows the platform; only the plate (plate.tsx) carries its own look.
+ */
+
+const IOS = Platform.OS === 'ios';
+
+// The library types the control as a class without React 19's JSX props.
+const SegmentedControl = SegmentedControlClass as unknown as ComponentType<SegmentedControlProps>;
 
 // --- text -----------------------------------------------------------------------------------
 
-export type Tone = 'ink' | 'muted' | 'accent' | 'danger' | 'accentInk' | 'plateInk' | 'plateMuted';
+export type Tone = 'ink' | 'muted' | 'faint' | 'accent' | 'danger' | 'accentInk' | 'plateInk' | 'plateMuted';
 
-function toneColor(colors: Palette, tone: Tone): string {
+function toneColor(colors: Palette, tone: Tone): ColorValue {
   switch (tone) {
     case 'muted':
       return colors.inkMuted;
+    case 'faint':
+      return colors.inkFaint;
     case 'accent':
       return colors.accent;
     case 'danger':
@@ -54,7 +73,7 @@ function toneColor(colors: Palette, tone: Tone): string {
   }
 }
 
-/** Text in the type scale (Figtree by weight) and a colour role. */
+/** Text in a system text style and a colour role. Scales with Dynamic Type. */
 export function T({
   variant = 'body',
   tone = 'ink',
@@ -72,53 +91,74 @@ export function Body({ children, muted }: { children: ReactNode; muted?: boolean
 // --- page -----------------------------------------------------------------------------------
 
 /**
- * A page: safe area + scroll (the focused field scrolls above the keyboard on iOS; Android
- * resizes itself). Tab screens pass `inTabs` – the tab bar handles the bottom inset.
+ * A page under a native navigation bar: the scroll view is the screen's first child so the
+ * large title collapses into the bar on scroll, and the system adds the bar/tab-bar insets
+ * (`contentInsetAdjustmentBehavior="automatic"`). `bare` is for screens without a bar
+ * (login, sign-up, consent): they get the safe area instead.
  */
 export function Screen({
   children,
-  inTabs,
+  bare,
   refreshing,
   onRefresh,
   gap = SPACE.xxl,
   footer,
+  testID,
 }: {
   children: ReactNode;
-  /** A sticky action bar under the scrolling content (e.g. "Gem i dagbogen"). */
+  /** A bar under the scrolling content (e.g. "Gem i dagbogen"). */
   footer?: ReactNode;
+  /** @deprecated Native tabs add their own insets. */
   inTabs?: boolean;
+  bare?: boolean;
   refreshing?: boolean;
   onRefresh?: () => void;
   gap?: number;
+  testID?: string;
 }) {
   const { colors } = useTheme();
-  const edges: Edge[] = inTabs || footer ? ['top'] : ['top', 'bottom'];
+  const scroll = (
+    <ScrollView
+      testID={testID}
+      style={[styles.flex, { backgroundColor: colors.surface }]}
+      contentContainerStyle={[styles.page, { gap }]}
+      contentInsetAdjustmentBehavior="automatic"
+      keyboardShouldPersistTaps="handled"
+      keyboardDismissMode="interactive"
+      automaticallyAdjustKeyboardInsets
+      refreshControl={
+        onRefresh ? (
+          <RefreshControl
+            refreshing={!!refreshing}
+            onRefresh={onRefresh}
+            tintColor={colors.accent}
+            colors={[colors.accent]}
+          />
+        ) : undefined
+      }
+    >
+      {children}
+    </ScrollView>
+  );
+  if (bare) {
+    const edges: Edge[] = footer ? ['top'] : ['top', 'bottom'];
+    return (
+      <SafeAreaView style={[styles.flex, { backgroundColor: colors.surface }]} edges={edges}>
+        {scroll}
+        {footer ? <ActionBar>{footer}</ActionBar> : null}
+      </SafeAreaView>
+    );
+  }
+  if (!footer) return scroll;
   return (
-    <SafeAreaView style={[styles.flex, { backgroundColor: colors.surface }]} edges={edges}>
-      <ScrollView
-        contentContainerStyle={[styles.page, { gap }]}
-        keyboardShouldPersistTaps="handled"
-        keyboardDismissMode="on-drag"
-        automaticallyAdjustKeyboardInsets
-        refreshControl={
-          onRefresh ? (
-            <RefreshControl
-              refreshing={!!refreshing}
-              onRefresh={onRefresh}
-              tintColor={colors.accent}
-              colors={[colors.accent]}
-            />
-          ) : undefined
-        }
-      >
-        {children}
-      </ScrollView>
-      {footer ? <ActionBar>{footer}</ActionBar> : null}
-    </SafeAreaView>
+    <View style={[styles.flex, { backgroundColor: colors.surface }]}>
+      {scroll}
+      <ActionBar>{footer}</ActionBar>
+    </View>
   );
 }
 
-/** The sticky bar at the bottom of a screen: raised, hairline on top, soft shadow in light mode. */
+/** The bar at the bottom of a sheet: grouped background, hairline on top, safe-area padding. */
 function ActionBar({ children }: { children: ReactNode }) {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
@@ -127,19 +167,10 @@ function ActionBar({ children }: { children: ReactNode }) {
       style={[
         styles.actionBar,
         {
-          backgroundColor: colors.surfaceRaised,
+          backgroundColor: colors.surface,
           borderTopColor: colors.line,
           paddingBottom: Math.max(insets.bottom, SPACE.m),
         },
-        colors.shadow
-          ? {
-              shadowColor: colors.shadow,
-              shadowOpacity: 0.08,
-              shadowRadius: 24,
-              shadowOffset: { width: 0, height: -8 },
-              elevation: 8,
-            }
-          : null,
       ]}
     >
       <View style={styles.actionBarInner}>{children}</View>
@@ -148,49 +179,35 @@ function ActionBar({ children }: { children: ReactNode }) {
 }
 
 /**
- * Screen header: a large left-aligned title; sub-pages get a round back button (chevron)
- * left of the title instead of a "← Tilbage" link.
+ * The screen title in the native navigation bar (large on tab roots). There is no back link:
+ * the system back button and the edge swipe go back. `subtitle` is shown under the bar.
  */
 export function Header({
   title,
+  large = false,
   subtitle,
-  onBack,
-  backLabel = 'Tilbage',
-  right,
-  titleTestID,
 }: {
   title: string;
+  large?: boolean;
   subtitle?: ReactNode;
-  onBack?: () => void;
-  backLabel?: string;
-  right?: ReactNode;
-  titleTestID?: string;
 }) {
   return (
-    <View style={styles.header}>
-      {onBack ? (
-        <IconButton icon="chevronLeft" label={backLabel} onPress={onBack} variant="raised" />
+    <>
+      <Stack.Title large={large}>{title}</Stack.Title>
+      {subtitle ? (
+        typeof subtitle === 'string' ? (
+          <T variant="small" tone="muted" style={styles.inset}>
+            {subtitle}
+          </T>
+        ) : (
+          subtitle
+        )
       ) : null}
-      <View style={styles.flex}>
-        <T variant="title" accessibilityRole="header" testID={titleTestID}>
-          {title}
-        </T>
-        {subtitle ? (
-          typeof subtitle === 'string' ? (
-            <T variant="small" tone="muted">
-              {subtitle}
-            </T>
-          ) : (
-            subtitle
-          )
-        ) : null}
-      </View>
-      {right}
-    </View>
+    </>
   );
 }
 
-/** A heading above a card (meal name left, kcal right). */
+/** A section header above a group (meal name left, kcal right). */
 export function SectionHeading({
   title,
   right,
@@ -238,8 +255,8 @@ export function BrandMark({ size = 64 }: { size?: number }) {
   return (
     <View
       style={[
-        styles.brandMark,
-        { width: size, height: size, borderRadius: size * 0.28, backgroundColor: '#1e6b5d' },
+        styles.center,
+        { width: size, height: size, borderRadius: size * 0.225, backgroundColor: '#1e6b5d' },
       ]}
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
@@ -251,6 +268,7 @@ export function BrandMark({ size = 64 }: { size?: number }) {
 
 // --- surfaces -------------------------------------------------------------------------------
 
+/** A rounded group on the grouped background (no border, no shadow – like a list section). */
 export function Card({
   children,
   padded = true,
@@ -271,7 +289,7 @@ export function Card({
       style={[
         styles.card,
         padded ? { padding: SPACE.l, gap } : styles.unpadded,
-        { backgroundColor: colors.surfaceRaised, borderColor: colors.line },
+        { backgroundColor: colors.surfaceRaised },
         style,
       ]}
     >
@@ -280,32 +298,47 @@ export function Card({
   );
 }
 
-/** A coloured square with an icon (list rows, empty states, hero cards). */
+/**
+ * A coloured rounded square with a white symbol (iOS Settings rows), or a soft circle for
+ * empty states (`soft`).
+ */
 export function IconWell({
   icon,
-  size = 36,
+  size = 30,
   tone = 'accent',
+  soft,
 }: {
   icon: IconName;
   size?: number;
   tone?: 'accent' | 'danger' | 'muted';
+  soft?: boolean;
 }) {
   const { colors } = useTheme();
-  const bg =
-    tone === 'danger'
-      ? colors.dangerSoft
-      : tone === 'muted'
-        ? colors.surfaceSunken
-        : colors.accentSoft;
-  const fg = tone === 'danger' ? colors.danger : tone === 'muted' ? colors.inkMuted : colors.accent;
+  const solid = tone === 'danger' ? colors.danger : tone === 'muted' ? colors.inkMuted : colors.accent;
+  const big = soft || size >= 44;
   return (
     <View
       style={[
-        styles.well,
-        { width: size, height: size, borderRadius: size * 0.3, backgroundColor: bg },
+        styles.center,
+        {
+          width: size,
+          height: size,
+          borderRadius: big ? size / 2 : size * 0.23,
+          backgroundColor: big
+            ? tone === 'danger'
+              ? colors.dangerSoft
+              : tone === 'muted'
+                ? colors.surfaceSunken
+                : colors.accentSoft
+            : solid,
+        },
       ]}
     >
-      <Icon name={icon} size={Math.round(size * 0.55)} color={fg} />
+      <Icon
+        name={icon}
+        size={Math.round(size * (big ? 0.5 : 0.6))}
+        color={big ? solid : '#ffffff'}
+      />
     </View>
   );
 }
@@ -319,7 +352,7 @@ type ButtonProps = {
   onPress: () => void;
   variant?: ButtonVariant;
   icon?: IconName;
-  /** 48 instead of 52 high. */
+  /** 44 instead of 50 high. */
   compact?: boolean;
   disabled?: boolean;
   busy?: boolean;
@@ -335,6 +368,10 @@ export function pressedStyle({ pressed }: PressableStateCallbackType): ViewStyle
   return pressed ? styles.pressed : null;
 }
 
+/**
+ * Capsule buttons (iOS 26 / Material 3): primary = filled accent, secondary = tinted grey
+ * fill with accent text, quiet = plain accent text (never underlined), danger = red text.
+ */
 export function Button({
   label,
   onPress,
@@ -350,15 +387,14 @@ export function Button({
   testID,
 }: ButtonProps) {
   const { colors } = useTheme();
-  const look = {
-    primary: { bg: colors.accent, fg: colors.accentInk, border: colors.accent },
-    secondary: { bg: colors.surfaceRaised, fg: colors.ink, border: colors.line },
-    quiet: { bg: 'transparent', fg: colors.accent, border: 'transparent' },
-    danger: { bg: colors.surfaceRaised, fg: colors.danger, border: colors.line },
+  const look: { bg: ColorValue; fg: ColorValue } = {
+    primary: { bg: colors.accent, fg: colors.accentInk },
+    secondary: { bg: colors.surfaceSunken, fg: colors.accent },
+    quiet: { bg: 'transparent', fg: colors.accent },
+    danger: { bg: colors.surfaceSunken, fg: colors.danger },
   }[variant];
   const off = !!(disabled || busy);
-  const alignSelf = (align ?? (variant === 'quiet' ? 'start' : 'stretch')) as
-    'stretch' | 'start' | 'center';
+  const alignSelf = align ?? (variant === 'quiet' ? 'start' : 'stretch');
   return (
     <Pressable
       accessibilityRole={accessibilityRole}
@@ -371,37 +407,44 @@ export function Button({
       style={(state) => [
         styles.button,
         {
-          minHeight: compact || variant === 'quiet' ? MIN_TOUCH : 52,
+          minHeight: compact || variant === 'quiet' ? MIN_TOUCH : 50,
           backgroundColor: look.bg,
-          borderColor: look.border,
           alignSelf: alignSelf === 'start' ? 'flex-start' : alignSelf,
           paddingHorizontal: variant === 'quiet' ? SPACE.xs : SPACE.xl,
         },
         off && styles.disabled,
-        pressedStyle(state),
+        state.pressed && (variant === 'quiet' ? styles.pressedQuiet : styles.pressed),
         style,
       ]}
     >
       {busy ? (
         <ActivityIndicator color={look.fg} />
       ) : icon ? (
-        <Icon name={icon} size={20} color={look.fg} />
+        <Icon name={icon} size={18} color={look.fg} />
       ) : null}
-      <Text style={[TEXT.bodyStrong, { color: look.fg }, styles.buttonText]} numberOfLines={2}>
+      <Text
+        style={[
+          TEXT.body,
+          variant === 'quiet' ? null : font(600),
+          { color: look.fg },
+          styles.buttonText,
+        ]}
+        numberOfLines={2}
+      >
         {label}
       </Text>
     </Pressable>
   );
 }
 
-/** A round icon-only button (back, prev/next, delete); the label is for screen readers. */
+/** A round icon-only button (prev/next, delete); the label is for VoiceOver/TalkBack. */
 export function IconButton({
   icon,
   label,
   onPress,
   variant = 'plain',
   disabled,
-  tone = 'ink',
+  tone = 'accent',
   size = 44,
   filled,
   selected,
@@ -439,19 +482,14 @@ export function IconButton({
       testID={testID}
       hitSlop={Math.max(0, (MIN_TOUCH - size) / 2)}
       style={(state) => [
-        styles.iconButton,
+        styles.center,
         { width: size, height: size, borderRadius: size / 2 },
-        variant === 'raised' && {
-          backgroundColor: colors.surfaceRaised,
-          borderColor: colors.line,
-          borderWidth: 1,
-        },
-        variant === 'soft' && { backgroundColor: colors.surfaceSunken },
+        variant !== 'plain' && { backgroundColor: colors.surfaceSunken },
         disabled && styles.disabledStrong,
-        pressedStyle(state),
+        state.pressed && styles.pressedQuiet,
       ]}
     >
-      <Icon name={icon} size={20} color={fg} filled={filled} />
+      <Icon name={icon} size={Math.round(size * 0.45)} color={fg} filled={filled} />
     </Pressable>
   );
 }
@@ -467,6 +505,7 @@ type FieldProps = TextInputProps & {
   hideLabel?: boolean;
 };
 
+/** A grouped text field: label above (footnote), filled rounded field, hint/error below. */
 export function TextField({
   label,
   hint,
@@ -475,56 +514,49 @@ export function TextField({
   hideLabel,
   style,
   multiline,
-  onFocus,
-  onBlur,
   ...input
 }: FieldProps) {
   const { colors } = useTheme();
-  const [focused, setFocused] = useState(false);
   return (
     <View style={styles.field}>
-      {hideLabel ? null : <T variant="smallStrong">{label}</T>}
+      {hideLabel ? null : (
+        <T variant="footnote" tone="muted" style={styles.inset}>
+          {label}
+        </T>
+      )}
       <View style={styles.inputWrap}>
         {icon ? (
           <View style={styles.inputIcon} pointerEvents="none">
-            <Icon name={icon} size={20} color={colors.inkMuted} />
+            <Icon name={icon} size={17} color={colors.inkMuted} />
           </View>
         ) : null}
         <TextInput
           accessibilityLabel={label}
-          placeholderTextColor={colors.inkMuted}
+          placeholderTextColor={colors.inkFaint}
+          selectionColor={colors.accent}
+          cursorColor={colors.accent}
           multiline={multiline}
           style={[
             styles.input,
-            // No lineHeight on a single-line input: iOS then draws the text off-centre.
-            font(400),
             {
               color: colors.ink,
               backgroundColor: colors.surfaceRaised,
-              borderColor: error ? colors.danger : focused ? colors.accent : colors.line,
-              paddingLeft: icon ? 44 : SPACE.l,
+              borderColor: error ? colors.danger : 'transparent',
+              paddingLeft: icon ? 40 : SPACE.l,
             },
             multiline && styles.multiline,
             style,
           ]}
-          onFocus={(e) => {
-            setFocused(true);
-            onFocus?.(e);
-          }}
-          onBlur={(e) => {
-            setFocused(false);
-            onBlur?.(e);
-          }}
           {...input}
         />
       </View>
       {hint ? (
-        <T variant="caption" tone="muted">
+        <T variant="footnote" tone="muted" style={styles.inset}>
           {hint}
         </T>
       ) : null}
       {error ? (
-        <T variant="caption" tone="danger">
+        <T variant="footnote" tone="danger" style={styles.inset}>
           {error}
         </T>
       ) : null}
@@ -532,6 +564,7 @@ export function TextField({
   );
 }
 
+/** A tappable row with a checkmark circle (consent, 18+) – there is no checkbox on iOS. */
 export function CheckRow({
   label,
   checked,
@@ -547,24 +580,23 @@ export function CheckRow({
       accessibilityRole="checkbox"
       accessibilityState={{ checked }}
       accessibilityLabel={label}
-      onPress={() => onChange(!checked)}
-      style={(state) => [
+      onPress={() => {
+        haptic.selection();
+        onChange(!checked);
+      }}
+      style={({ pressed }) => [
         styles.check,
-        {
-          backgroundColor: colors.surfaceRaised,
-          borderColor: checked ? colors.accent : colors.line,
-        },
-        pressedStyle(state),
+        { backgroundColor: pressed ? colors.surfaceSunken : colors.surfaceRaised },
       ]}
     >
       <View
         style={[
           styles.box,
-          { borderColor: checked ? colors.accent : colors.inkMuted },
+          { borderColor: checked ? colors.accent : colors.inkFaint },
           checked && { backgroundColor: colors.accent },
         ]}
       >
-        {checked ? <Icon name="check" size={16} color={colors.accentInk} strokeWidth={3} /> : null}
+        {checked ? <Icon name="check" size={14} color={colors.accentInk} weight="bold" /> : null}
       </View>
       <T variant="small" style={styles.flex}>
         {label}
@@ -573,7 +605,7 @@ export function CheckRow({
   );
 }
 
-/** − [count] + for amounts; the input turns red while the value is not valid. */
+/** − [count] + for amounts, like UIStepper with the value in the middle. */
 export function Stepper({
   value,
   onChangeText,
@@ -597,8 +629,17 @@ export function Stepper({
 }) {
   const { colors } = useTheme();
   return (
-    <View style={[styles.stepper, { backgroundColor: colors.surfaceSunken }]}>
-      <IconButton icon="minus" label={lessLabel} onPress={onLess} variant="raised" size={44} />
+    <View style={[styles.stepper, { backgroundColor: colors.surfaceRaised }]}>
+      <IconButton
+        icon="minus"
+        label={lessLabel}
+        onPress={() => {
+          haptic.selection();
+          onLess();
+        }}
+        variant="soft"
+        size={40}
+      />
       <TextInput
         accessibilityLabel={inputLabel}
         value={value}
@@ -606,10 +647,20 @@ export function Stepper({
         keyboardType="decimal-pad"
         inputMode="decimal"
         selectTextOnFocus
+        selectionColor={colors.accent}
         testID={testID}
-        style={[styles.stepperInput, font(700), { color: invalid ? colors.danger : colors.ink }]}
+        style={[styles.stepperInput, font(600), { color: invalid ? colors.danger : colors.ink }]}
       />
-      <IconButton icon="plus" label={moreLabel} onPress={onMore} variant="raised" size={44} />
+      <IconButton
+        icon="plus"
+        label={moreLabel}
+        onPress={() => {
+          haptic.selection();
+          onMore();
+        }}
+        variant="soft"
+        size={40}
+      />
     </View>
   );
 }
@@ -620,14 +671,15 @@ export type Option<V extends string> = {
   value: V;
   label: string;
   icon?: IconName;
-  /** Two icons side by side (e.g. "Foto + tale"). */
+  /** Two icons side by side (e.g. "Foto + tale"); only drawn by the web fallback. */
   icons?: readonly IconName[];
   a11y?: string;
 };
 
 /**
- * Segmented control: sunken track, raised selected segment with ink text. `stacked` puts the
- * icon over the label (log modes). `role="tab"` for screen switches, "radio" for settings.
+ * The native segmented control (UISegmentedControl on iOS; the library's own control on
+ * Android and web), tinted with the accent. Selection change = a selection haptic.
+ * `role` is passed on for tests and screen readers (tab = screen switch, radio = setting).
  */
 export function Segmented<V extends string>({
   options,
@@ -635,7 +687,6 @@ export function Segmented<V extends string>({
   onChange,
   label,
   role = 'radio',
-  stacked,
   disabled,
 }: {
   options: readonly Option<V>[];
@@ -643,79 +694,36 @@ export function Segmented<V extends string>({
   onChange: (v: V) => void;
   label: string;
   role?: 'radio' | 'tab';
+  /** Ignored: the native control has text segments only. */
   stacked?: boolean;
   disabled?: boolean;
 }) {
   const { colors, scheme } = useTheme();
+  const index = Math.max(
+    0,
+    options.findIndex((o) => o.value === value),
+  );
   return (
-    <View
-      accessibilityRole={role === 'tab' ? 'tablist' : 'radiogroup'}
+    <SegmentedControl
       accessibilityLabel={label}
-      style={[styles.segments, { backgroundColor: colors.surfaceSunken }]}
-    >
-      {options.map((o) => {
-        const selected = o.value === value;
-        const fg = selected ? colors.ink : colors.inkMuted;
-        const icons = o.icons ?? (o.icon ? [o.icon] : []);
-        return (
-          <Pressable
-            key={o.value}
-            accessibilityRole={role}
-            accessibilityLabel={o.a11y ?? o.label}
-            accessibilityState={{ selected, checked: selected, disabled: !!disabled }}
-            disabled={disabled}
-            onPress={() => onChange(o.value)}
-            style={[
-              styles.segment,
-              stacked ? styles.segmentStacked : styles.segmentRow,
-              selected && {
-                backgroundColor: scheme === 'dark' ? colors.line : colors.surfaceRaised,
-                ...(colors.shadow ? segmentShadow(colors.shadow) : {}),
-              },
-              disabled && !selected && styles.disabled,
-            ]}
-          >
-            {icons.length ? (
-              <View style={styles.segmentIcons}>
-                {icons.map((ic) => (
-                  <Icon
-                    key={ic}
-                    name={ic}
-                    size={icons.length > 1 ? 18 : 20}
-                    color={selected ? colors.accent : fg}
-                  />
-                ))}
-              </View>
-            ) : null}
-            <Text
-              style={[
-                stacked ? TEXT.caption : TEXT.small,
-                selected && font(700),
-                { color: fg },
-                styles.center,
-              ]}
-              numberOfLines={1}
-            >
-              {o.label}
-            </Text>
-          </Pressable>
-        );
-      })}
-    </View>
+      accessibilityRole={role === 'tab' ? 'tablist' : 'radiogroup'}
+      values={options.map((o) => o.label)}
+      selectedIndex={index}
+      enabled={!disabled}
+      appearance={scheme}
+      {...(IOS ? {} : { tintColor: colors.accent, activeFontStyle: { color: colors.accentInk } })}
+      style={styles.segmented}
+      onChange={(e) => {
+        const next = options[e.nativeEvent.selectedSegmentIndex];
+        if (!next || next.value === value) return;
+        haptic.selection();
+        onChange(next.value);
+      }}
+    />
   );
 }
 
-function segmentShadow(color: string): ViewStyle {
-  return {
-    shadowColor: color,
-    shadowOpacity: 0.08,
-    shadowRadius: 4,
-    shadowOffset: { width: 0, height: 1 },
-    elevation: 1,
-  };
-}
-
-/** Pills that wrap (meals, units). Selected = accent-soft with an accent border. */
+/** Capsules that wrap (meals, units). Selected = accent fill with a checkmark. */
 export function ChipGroup<V extends string>({
   options,
   value,
@@ -732,7 +740,11 @@ export function ChipGroup<V extends string>({
   const { colors } = useTheme();
   return (
     <View style={styles.field}>
-      {showLabel ? <T variant="smallStrong">{label}</T> : null}
+      {showLabel ? (
+        <T variant="footnote" tone="muted" style={styles.inset}>
+          {label}
+        </T>
+      ) : null}
       <View style={styles.chips} accessibilityRole="radiogroup" accessibilityLabel={label}>
         {options.map((o) => {
           const selected = o.value === value;
@@ -742,20 +754,26 @@ export function ChipGroup<V extends string>({
               accessibilityRole="radio"
               accessibilityLabel={o.a11y ?? o.label}
               accessibilityState={{ selected, checked: selected }}
-              onPress={() => onChange(o.value)}
+              onPress={() => {
+                if (!selected) haptic.selection();
+                onChange(o.value);
+              }}
               style={(state) => [
                 styles.chip,
-                {
-                  borderColor: selected ? colors.accent : colors.line,
-                  backgroundColor: selected ? colors.accentSoft : colors.surfaceRaised,
-                },
+                { backgroundColor: selected ? colors.accent : colors.surfaceRaised },
                 pressedStyle(state),
               ]}
             >
               {selected ? (
-                <Icon name="check" size={16} color={colors.accent} strokeWidth={2.5} />
+                <Icon name="check" size={13} color={colors.accentInk} weight="bold" />
               ) : null}
-              <Text style={[TEXT.smallStrong, { color: selected ? colors.accent : colors.ink }]}>
+              <Text
+                style={[
+                  TEXT.small,
+                  selected && font(600),
+                  { color: selected ? colors.accentInk : colors.ink },
+                ]}
+              >
                 {o.label}
               </Text>
             </Pressable>
@@ -766,40 +784,67 @@ export function ChipGroup<V extends string>({
   );
 }
 
-// --- grouped lists (settings, search results) -----------------------------------------------
+// --- inset-grouped lists --------------------------------------------------------------------
 
-/** A card of rows separated by inset hairlines, with an optional heading and footnote. */
+/**
+ * An inset-grouped list section (iOS Settings/Health): header above, rows separated by
+ * hairlines inset to the text, footer below.
+ */
 export function ListGroup({
   title,
   footer,
   children,
   testID,
+  right,
 }: {
   title?: string;
   footer?: ReactNode;
   children: ReactNode;
   testID?: string;
+  /** Something next to the header (kcal total, a menu button). */
+  right?: ReactNode;
 }) {
   const { colors } = useTheme();
-  const rows = Children.toArray(children).filter(isValidElement) as ReactElement[];
+  const rows = Children.toArray(children).filter(isValidElement) as ReactElement<{
+    icon?: unknown;
+  }>[];
   return (
     <View style={styles.group} testID={testID}>
       {title ? (
-        <T variant="smallStrong" tone="muted" accessibilityRole="header" style={styles.groupTitle}>
-          {title}
-        </T>
+        <View style={styles.groupHead}>
+          <T variant="footnote" tone="muted" accessibilityRole="header" style={styles.flex}>
+            {title}
+          </T>
+          {typeof right === 'string' ? (
+            <T variant="footnote" tone="muted" style={styles.tabular}>
+              {right}
+            </T>
+          ) : (
+            right
+          )}
+        </View>
       ) : null}
       <Card padded={false}>
         {rows.map((row, i) => (
           <Fragment key={row.key ?? i}>
-            {i > 0 ? <View style={[styles.separator, { backgroundColor: colors.line }]} /> : null}
+            {i > 0 ? (
+              <View
+                style={[
+                  styles.separator,
+                  {
+                    backgroundColor: colors.line,
+                    marginLeft: row.props.icon ? SPACE.l + 30 + SPACE.m : SPACE.l,
+                  },
+                ]}
+              />
+            ) : null}
             {row}
           </Fragment>
         ))}
       </Card>
       {footer ? (
         typeof footer === 'string' ? (
-          <T variant="caption" tone="muted" style={styles.groupFooter}>
+          <T variant="footnote" tone="muted" style={styles.groupFooter}>
             {footer}
           </T>
         ) : (
@@ -810,19 +855,22 @@ export function ListGroup({
   );
 }
 
-/** One settings-style row: icon well, label (+ sub-text), value or chevron or a control. */
+/** One list row: icon well, label (+ secondary text), value, chevron or a control. */
 export function ListRow({
   icon,
   label,
   sublabel,
   value,
   onPress,
+  onLongPress,
   external,
   destructive,
+  tinted,
   right,
   accessibilityLabel,
   accessibilityRole,
   disabled,
+  chevron,
   testID,
 }: {
   icon?: IconName;
@@ -830,36 +878,47 @@ export function ListRow({
   sublabel?: string;
   value?: string;
   onPress?: () => void;
+  onLongPress?: () => void;
   external?: boolean;
   destructive?: boolean;
+  /** Accent label without an icon (an "Add" row). */
+  tinted?: boolean;
   right?: ReactNode;
   accessibilityLabel?: string;
   accessibilityRole?: 'button' | 'link';
   disabled?: boolean;
+  /** Show the disclosure chevron (default: when pressable and nothing on the right). */
+  chevron?: boolean;
   testID?: string;
 }) {
   const { colors } = useTheme();
+  const showChevron = chevron ?? (!!onPress && !right && !destructive && !tinted);
   const content = (
     <>
-      {icon ? <IconWell icon={icon} size={32} tone={destructive ? 'danger' : 'accent'} /> : null}
+      {icon ? <IconWell icon={icon} tone={destructive ? 'danger' : 'accent'} /> : null}
       <View style={styles.flex}>
-        <T variant="bodyStrong" tone={destructive ? 'danger' : 'ink'}>
+        <T variant="body" tone={destructive ? 'danger' : tinted ? 'accent' : 'ink'}>
           {label}
         </T>
         {sublabel ? (
-          <T variant="caption" tone="muted">
+          <T variant="footnote" tone="muted">
             {sublabel}
           </T>
         ) : null}
       </View>
       {value ? (
-        <T variant="small" tone="muted">
+        <T variant="body" tone="muted" style={styles.tabular}>
           {value}
         </T>
       ) : null}
       {right}
-      {onPress && !right ? (
-        <Icon name={external ? 'externalLink' : 'chevronRight'} size={18} color={colors.inkMuted} />
+      {showChevron || (external && onPress) ? (
+        <Icon
+          name={external ? 'externalLink' : 'chevronRight'}
+          size={14}
+          color={colors.inkFaint}
+          weight="semibold"
+        />
       ) : null}
     </>
   );
@@ -877,6 +936,7 @@ export function ListRow({
       accessibilityState={{ disabled: !!disabled }}
       disabled={disabled}
       onPress={onPress}
+      onLongPress={onLongPress}
       testID={testID}
       style={({ pressed }) => [
         styles.row,
@@ -892,8 +952,8 @@ export function ListRow({
 // --- feedback -------------------------------------------------------------------------------
 
 /**
- * A message box. `danger` for errors (read aloud), `success` for "Gemt", `info` for hints.
- * Optional title and actions (quiet buttons).
+ * A message in the content. `danger` for errors (read aloud), `success` for "Gemt", `info`
+ * for hints. Optional title and actions (quiet buttons).
  */
 export function Alert({
   children,
@@ -917,16 +977,10 @@ export function Alert({
       accessibilityRole={isDanger ? 'alert' : undefined}
       accessibilityLiveRegion="polite"
       testID={testID}
-      style={[
-        styles.alert,
-        {
-          backgroundColor: isDanger ? colors.dangerSoft : colors.accentSoft,
-          borderColor: isDanger ? colors.danger : 'transparent',
-        },
-      ]}
+      style={[styles.alert, { backgroundColor: colors.surfaceRaised }]}
     >
       <View style={styles.alertIcon}>
-        <Icon name={icon} size={20} color={fg} />
+        <Icon name={icon} size={18} color={fg} />
       </View>
       <View style={[styles.flex, styles.alertBody]}>
         {title ? <T variant="bodyStrong">{title}</T> : null}
@@ -937,7 +991,7 @@ export function Alert({
   );
 }
 
-/** An icon well, one sentence, one action. */
+/** An empty state (ContentUnavailableView): a symbol in a soft circle, one sentence, one action. */
 export function EmptyState({
   icon,
   title,
@@ -950,37 +1004,38 @@ export function EmptyState({
   action?: ReactNode;
 }) {
   return (
-    <Card style={styles.empty} gap={SPACE.m}>
-      <IconWell icon={icon} size={48} />
+    <View style={styles.empty}>
+      <IconWell icon={icon} size={64} soft />
       {title ? (
-        <T variant="heading" style={styles.center}>
+        <T variant="title3" style={styles.textCenter}>
           {title}
         </T>
       ) : null}
-      <T variant="small" tone="muted" style={styles.center}>
+      <T variant="small" tone="muted" style={styles.textCenter}>
         {text}
       </T>
       {action}
-    </Card>
+    </View>
   );
 }
 
 export function Loading({ label }: { label: string }) {
-  const { colors } = useTheme();
   return (
     <View accessibilityLabel={label} style={styles.loading}>
-      <ActivityIndicator color={colors.accent} />
+      <ActivityIndicator />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  center: { textAlign: 'center' },
+  center: { alignItems: 'center', justifyContent: 'center' },
+  textCenter: { textAlign: 'center' },
   tabular: { fontVariant: ['tabular-nums'] },
+  inset: { paddingHorizontal: SPACE.l },
   page: {
     paddingHorizontal: GUTTER,
-    paddingTop: SPACE.l,
+    paddingTop: SPACE.s,
     paddingBottom: SPACE.xxxl,
     maxWidth: MAX_WIDTH,
     width: '100%',
@@ -994,45 +1049,40 @@ const styles = StyleSheet.create({
     width: '100%',
     alignSelf: 'center',
   },
-  header: { flexDirection: 'row', alignItems: 'center', gap: SPACE.m, minHeight: MIN_TOUCH },
   sectionHeading: {
     flexDirection: 'row',
     alignItems: 'baseline',
     gap: SPACE.m,
-    paddingHorizontal: SPACE.xs,
+    paddingHorizontal: SPACE.l,
   },
-  brandMark: { alignItems: 'center', justifyContent: 'center' },
-  card: { borderWidth: 1, borderRadius: RADIUS.card },
+  card: { borderRadius: RADIUS.card },
   unpadded: { overflow: 'hidden' },
-  well: { alignItems: 'center', justifyContent: 'center' },
   button: {
-    borderRadius: RADIUS.control,
-    borderWidth: 1,
+    borderRadius: RADIUS.pill,
     alignItems: 'center',
     justifyContent: 'center',
     flexDirection: 'row',
     gap: SPACE.s,
   },
   buttonText: { textAlign: 'center', flexShrink: 1 },
-  disabled: { opacity: 0.5 },
-  disabledStrong: { opacity: 0.35 },
-  pressed: { opacity: 0.85, transform: [{ scale: 0.98 }] },
-  iconButton: { alignItems: 'center', justifyContent: 'center' },
-  field: { gap: SPACE.s },
+  disabled: { opacity: 0.45 },
+  disabledStrong: { opacity: 0.3 },
+  pressed: { opacity: 0.8 },
+  pressedQuiet: { opacity: 0.4 },
+  field: { gap: 6 },
   inputWrap: { justifyContent: 'center' },
   inputIcon: { position: 'absolute', left: 14, zIndex: 1 },
   input: {
-    minHeight: 52,
+    minHeight: 44,
     borderWidth: 1,
     borderRadius: RADIUS.control,
     paddingRight: SPACE.l,
-    paddingVertical: SPACE.m,
-    fontSize: 16,
+    paddingVertical: 11,
+    fontSize: 17,
   },
-  multiline: { minHeight: 128, textAlignVertical: 'top', paddingTop: 14, lineHeight: 22 },
+  multiline: { minHeight: 132, textAlignVertical: 'top', paddingTop: 12 },
   check: {
     minHeight: MIN_TOUCH,
-    borderWidth: 1,
     borderRadius: RADIUS.control,
     paddingHorizontal: SPACE.l,
     paddingVertical: SPACE.m,
@@ -1041,10 +1091,10 @@ const styles = StyleSheet.create({
     gap: SPACE.m,
   },
   box: {
-    width: 24,
-    height: 24,
-    borderWidth: 2,
-    borderRadius: 7,
+    width: 22,
+    height: 22,
+    borderWidth: 1.5,
+    borderRadius: 11,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -1064,51 +1114,43 @@ const styles = StyleSheet.create({
     minHeight: 44,
     padding: 0,
   },
-  segments: { flexDirection: 'row', borderRadius: RADIUS.control, padding: 4, gap: 4 },
-  segment: {
-    flex: 1,
-    minHeight: 44,
-    borderRadius: RADIUS.control - 4,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 2,
-  },
-  segmentRow: { flexDirection: 'row', gap: 6 },
-  segmentStacked: { paddingVertical: SPACE.s, gap: 4, minHeight: 60 },
-  segmentIcons: { flexDirection: 'row', gap: 2 },
+  segmented: { minHeight: 32 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACE.s },
   chip: {
-    minHeight: 44,
+    minHeight: 36,
     paddingHorizontal: 14,
-    borderWidth: 1,
     borderRadius: RADIUS.pill,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: 5,
   },
-  group: { gap: SPACE.s },
-  groupTitle: { paddingHorizontal: SPACE.xs },
-  groupFooter: { paddingHorizontal: SPACE.xs },
-  // Inset to the text, past the 32 icon well (iOS settings style).
-  separator: { height: StyleSheet.hairlineWidth, marginLeft: SPACE.l + 32 + SPACE.m },
+  group: { gap: 6 },
+  groupHead: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACE.s,
+    paddingHorizontal: SPACE.l,
+    minHeight: 20,
+  },
+  groupFooter: { paddingHorizontal: SPACE.l },
+  separator: { height: StyleSheet.hairlineWidth },
   row: {
-    minHeight: 56,
+    minHeight: MIN_TOUCH,
     flexDirection: 'row',
     alignItems: 'center',
     gap: SPACE.m,
     paddingHorizontal: SPACE.l,
-    paddingVertical: SPACE.m,
+    paddingVertical: 11,
   },
   alert: {
     flexDirection: 'row',
     gap: SPACE.m,
-    borderRadius: RADIUS.control,
-    borderWidth: 1,
+    borderRadius: RADIUS.card,
     padding: SPACE.m,
   },
   alertIcon: { paddingTop: 1 },
   alertBody: { gap: 4 },
   alertActions: { flexDirection: 'row', flexWrap: 'wrap', columnGap: SPACE.l },
-  empty: { alignItems: 'center', paddingVertical: SPACE.xxl },
+  empty: { alignItems: 'center', gap: SPACE.m, paddingVertical: SPACE.xxl, paddingHorizontal: SPACE.l },
   loading: { paddingVertical: 48 },
 });

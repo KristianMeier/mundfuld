@@ -5,6 +5,7 @@ import { da } from '@/i18n/da';
 import { formatDa } from '@/lib/format';
 import { fraction, macroBars, ringArc } from '@/lib/progress';
 import { PLATE_MACROS, RADIUS, SPACE } from '@/theme/tokens';
+import { ROUNDED } from '@/theme/type';
 import { useTheme } from '@/theme/use-theme';
 import { IconButton, T } from './ui';
 
@@ -203,14 +204,14 @@ function MacroRow({
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   center: { textAlign: 'center' },
-  tabular: { fontVariant: ['tabular-nums'] },
+  tabular: { ...ROUNDED, fontVariant: ['tabular-nums'] },
   plate: { borderRadius: RADIUS.plate, padding: SPACE.xl, gap: SPACE.l },
   top: { flexDirection: 'row', alignItems: 'center', gap: SPACE.xl },
   side: { flex: 1, gap: SPACE.m },
   edit: { position: 'absolute', top: -8, right: -8 },
   ring: { width: RING, height: RING, alignItems: 'center', justifyContent: 'center' },
   ringCenter: { alignItems: 'center', paddingHorizontal: STROKE + 6 },
-  ringNumber: { fontVariant: ['tabular-nums'], textAlign: 'center' },
+  ringNumber: { ...ROUNDED, fontVariant: ['tabular-nums'], textAlign: 'center' },
   divider: { height: StyleSheet.hairlineWidth },
   macros: { gap: SPACE.m },
   macro: { gap: 6 },

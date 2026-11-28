@@ -8,13 +8,15 @@ import {
   normalizeBarcode,
 } from '@mundfuld/shared';
 import { type BarcodeScanningResult, CameraView, useCameraPermissions } from 'expo-camera';
-import { router, useLocalSearchParams } from 'expo-router';
+import { Stack, router, useLocalSearchParams } from 'expo-router';
 import { DIARY_HREF } from '@/lib/routes';
 import * as WebBrowser from 'expo-web-browser';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { BackHandler, Linking, StyleSheet, View } from 'react-native';
 import { type BarcodeAmount, BarcodeAmountInput } from '@/components/barcode-amount';
+import { sf } from '@/components/icon';
 import { MealChips } from '@/components/meal-chips';
+import { haptic } from '@/lib/haptics';
 import {
   Alert,
   Button,
@@ -158,6 +160,7 @@ export default function BarcodeScreen() {
     const ean = normalizeBarcode(result.data);
     if (!ean) return; // misread or another format – keep looking
     handled.current = true;
+    haptic.light();
     void lookup(ean);
   }
 
@@ -182,6 +185,7 @@ export default function BarcodeScreen() {
         meal,
         items: [{ foodId: p.food.id, ...amount, logSource: 'barcode' }],
       });
+      haptic.success();
       leave();
     } catch (err) {
       setError(errorMessage(err));
@@ -191,14 +195,27 @@ export default function BarcodeScreen() {
   }
 
   function searchManually() {
-    router.push({ pathname: '/search', params: { dato: date, maaltid: meal } });
+    router.replace({ pathname: '/add', params: { dato: date, maaltid: meal } });
   }
 
   const back = view === 'scan' ? leave : scanAgain;
 
   return (
     <Screen gap={SPACE.xl}>
-      <Header title={da.barcode.title} onBack={back} backLabel={da.barcode.back} />
+      <Header title={da.barcode.title} />
+      <Stack.Toolbar placement="left">
+        {view === 'scan' ? (
+          <Stack.Toolbar.Button accessibilityLabel={da.barcode.back} onPress={back}>
+            <Stack.Toolbar.Label>{da.common.close}</Stack.Toolbar.Label>
+          </Stack.Toolbar.Button>
+        ) : (
+          <Stack.Toolbar.Button
+            icon={sf('chevronLeft')}
+            accessibilityLabel={da.barcode.back}
+            onPress={back}
+          />
+        )}
+      </Stack.Toolbar>
 
       {error ? <Alert>{error}</Alert> : null}
 

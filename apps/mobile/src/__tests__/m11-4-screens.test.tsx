@@ -5,6 +5,7 @@ import { Alert as RNAlert, Text } from 'react-native';
 import BarcodeScreen from '@/app/barcode';
 import HistoryScreen from '@/app/(tabs)/history';
 import SettingsScreen from '@/app/(tabs)/settings';
+import SourcesScreen from '@/app/(tabs)/settings/sources';
 import { da } from '@/i18n/da';
 import type { AuthService } from '@/lib/auth';
 import { localDateString } from '@/lib/format';
@@ -408,13 +409,14 @@ describe('settings screen', () => {
         index: () => null,
         goals: () => null,
         settings: Screen,
+        'settings/sources': SourcesScreen,
       },
       { initialUrl: '/settings' },
     );
     return { auth, calls, storage };
   }
 
-  it('shows goals, sources (FCDB verbatim) and saves "Send automatisk" with PATCH', async () => {
+  it('shows goals and saves "Send automatisk" with PATCH', async () => {
     const { calls } = await renderSettings(
       settingsRoute((c) =>
         c.method === 'PATCH'
@@ -426,10 +428,6 @@ describe('settings screen', () => {
       ),
     );
     expect(await screen.findByText('2.000 kcal pr. dag · 120 g protein pr. dag')).toBeTruthy();
-    expect(await screen.findByText('Importeret version: FCDB 6.1')).toBeTruthy();
-    expect(screen.getByTestId('fcdb-attribution')).toHaveTextContent(da.settings.fcdbCitation, {
-      exact: false,
-    });
 
     await fireEvent(screen.getByTestId('auto-send'), 'valueChange', true);
     await waitFor(() => expect(screen.getByTestId('status')).toHaveTextContent(da.settings.saved));
@@ -439,6 +437,18 @@ describe('settings screen', () => {
       body: { autoSendTranscript: true },
     });
     expect(screen.getByTestId('auto-send').props.value).toBe(true);
+  });
+
+  it('pushes "Kilder og licenser" with the FCDB attribution verbatim and the dataset version', async () => {
+    await renderSettings(settingsRoute());
+    await fireEvent.press(await screen.findByRole('button', { name: da.settings.sourcesTitle }));
+    await waitFor(() => expect(screen).toHavePathname('/settings/sources'));
+    expect(await screen.findByText('Importeret version: FCDB 6.1')).toBeTruthy();
+    expect(screen.getByTestId('fcdb-attribution')).toHaveTextContent(da.settings.fcdbCitation, {
+      exact: false,
+    });
+    await fireEvent.press(screen.getByRole('link', { name: da.settings.fcdbLicenseRow }));
+    expect(mockOpenBrowser).toHaveBeenCalledWith(da.settings.fcdbLicenseUrl);
   });
 
   it('has a Beta-features section and switches Garmin on with PATCH { betaFeatures }', async () => {

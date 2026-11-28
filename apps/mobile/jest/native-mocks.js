@@ -67,3 +67,142 @@ jest.mock('expo-apple-authentication', () => {
 jest.mock('expo-document-picker', () => ({
   getDocumentAsync: async () => ({ canceled: true, assets: null }),
 }));
+
+// --- DESIGN-APP.md native UI ------------------------------------------------------------------
+// SF Symbols / Material Symbols: an empty view (icons are decorative).
+jest.mock('expo-symbols', () => {
+  const React = require('react');
+  const { View } = require('react-native');
+  return { SymbolView: (props) => React.createElement(View, { testID: props.testID }) };
+});
+jest.mock('expo-haptics', () => ({
+  selectionAsync: async () => undefined,
+  impactAsync: async () => undefined,
+  notificationAsync: async () => undefined,
+  ImpactFeedbackStyle: { Light: 'light', Medium: 'medium', Heavy: 'heavy' },
+  NotificationFeedbackType: { Success: 'success', Warning: 'warning', Error: 'error' },
+}));
+// The native segmented control: one pressable segment per value, with the role the control
+// was given (tablist → tab, radiogroup → radio), so tests press segments by name.
+jest.mock('@react-native-segmented-control/segmented-control', () => {
+  const React = require('react');
+  const { Pressable, Text, View } = require('react-native');
+  function SegmentedControl(props) {
+    const role = props.accessibilityRole === 'tablist' ? 'tab' : 'radio';
+    return React.createElement(
+      View,
+      { accessibilityRole: props.accessibilityRole, accessibilityLabel: props.accessibilityLabel },
+      (props.values ?? []).map((value, i) =>
+        React.createElement(
+          Pressable,
+          {
+            key: value,
+            accessibilityRole: role,
+            accessibilityLabel: value,
+            accessibilityState: {
+              selected: i === props.selectedIndex,
+              checked: i === props.selectedIndex,
+              disabled: props.enabled === false,
+            },
+            disabled: props.enabled === false,
+            onPress: () =>
+              props.onChange?.({ nativeEvent: { selectedSegmentIndex: i, value } }),
+          },
+          React.createElement(Text, null, value),
+        ),
+      ),
+    );
+  }
+  return { __esModule: true, default: SegmentedControl };
+});
+jest.mock('@react-native-community/datetimepicker', () => {
+  const React = require('react');
+  const { View } = require('react-native');
+  return {
+    __esModule: true,
+    default: () => React.createElement(View, { testID: 'date-picker' }),
+    DateTimePickerAndroid: { open: () => undefined, dismiss: async () => true },
+  };
+});
+// Swipe actions: render the row only (the same actions are in the edit sheet and menus).
+jest.mock('react-native-gesture-handler/ReanimatedSwipeable', () => {
+  const React = require('react');
+  return {
+    __esModule: true,
+    default: ({ children }) => React.createElement(React.Fragment, null, children),
+  };
+});
+jest.mock('react-native-gesture-handler', () => {
+  const React = require('react');
+  const { View } = require('react-native');
+  const gesture = () => ({});
+  return {
+    GestureHandlerRootView: ({ children, style }) => React.createElement(View, { style }, children),
+    GestureDetector: ({ children }) => React.createElement(React.Fragment, null, children),
+    Directions: { RIGHT: 1, LEFT: 2, UP: 4, DOWN: 8 },
+    useFlingGesture: gesture,
+    useCompetingGestures: gesture,
+    useSimultaneousGestures: gesture,
+  };
+});
+
+// Expo Router's native header composition (Stack.Title/Toolbar/SearchBar) only works inside a
+// native stack; screen tests render pages under a Slot. These stand-ins render the header in
+// the page instead: the title as a header text, toolbar buttons as buttons with their label,
+// the search bar as a text field (testID "search-input"). Link context menus render the
+// trigger only.
+jest.mock('expo-router', () => {
+  const React = require('react');
+  const { Pressable, Text, TextInput, View } = require('react-native');
+  const actual = jest.requireActual('expo-router');
+  const Title = ({ children }) =>
+    React.createElement(Text, { accessibilityRole: 'header', testID: 'screen-title' }, children);
+  const Toolbar = ({ children }) => React.createElement(View, null, children);
+  Toolbar.Button = ({ accessibilityLabel, onPress, disabled, children, hidden }) =>
+    hidden
+      ? null
+      : React.createElement(
+          Pressable,
+          {
+            accessibilityRole: 'button',
+            accessibilityLabel,
+            accessibilityState: { disabled: !!disabled },
+            disabled,
+            onPress,
+          },
+          children,
+        );
+  Toolbar.Label = ({ children }) => React.createElement(Text, null, children);
+  Toolbar.Menu = ({ children }) => React.createElement(View, null, children);
+  Toolbar.MenuAction = ({ children, onPress }) =>
+    React.createElement(Pressable, { accessibilityRole: 'button', onPress }, children);
+  Toolbar.Spacer = () => null;
+  Toolbar.View = ({ children }) => React.createElement(View, null, children);
+  Toolbar.Icon = () => null;
+  Toolbar.Badge = () => null;
+  Toolbar.SearchBarSlot = () => null;
+  const SearchBar = ({ placeholder, onChangeText }) =>
+    React.createElement(TextInput, {
+      testID: 'search-input',
+      accessibilityLabel: placeholder,
+      placeholder,
+      onChangeText: (text) => onChangeText?.({ nativeEvent: { text } }),
+    });
+  const RealStack = actual.Stack;
+  const Stack = (props) => React.createElement(RealStack, props);
+  Object.assign(Stack, RealStack, { Title, Toolbar, SearchBar });
+  const RealLink = actual.Link;
+  const Link = ({ children, href, asChild }) => {
+    const items = React.Children.toArray(children);
+    const trigger = items.find((c) => c.type === Link.Trigger);
+    if (!trigger) return React.createElement(RealLink, { href, asChild }, children);
+    return React.createElement(React.Fragment, null, trigger.props.children);
+  };
+  Object.assign(Link, RealLink, {
+    Trigger: ({ children }) => React.createElement(React.Fragment, null, children),
+    Menu: () => null,
+    MenuAction: () => null,
+    Preview: () => null,
+  });
+  return { ...actual, Stack, Link };
+});
