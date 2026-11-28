@@ -15,7 +15,9 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Linking, StyleSheet, View } from 'react-native';
 import { type BarcodeAmount, BarcodeAmountInput } from '@/components/barcode-amount';
 import { sf } from '@/components/icon';
-import { MealChips } from '@/components/meal-chips';
+import { Sheet } from '@/components/sheet';
+import { MealPicker } from '@/log/meal-picker';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { haptic } from '@/lib/haptics';
 import {
   Alert,
@@ -65,6 +67,7 @@ function errorMessage(err: unknown): string {
 export default function BarcodeScreen() {
   const { api } = useSession();
   const { colors } = useTheme();
+  const insets = useSafeAreaInsets();
   const sourcesOn = useBetaFlags().has('sources');
   const params = useLocalSearchParams<{ dato?: string; maaltid?: string }>();
   const parsedDate = IsoDate.safeParse(params.dato);
@@ -78,6 +81,8 @@ export default function BarcodeScreen() {
   const [denied, setDenied] = useState(false);
   const [manual, setManual] = useState('');
   const [manualInvalid, setManualInvalid] = useState(false);
+  /** "Indtast tal" while the camera runs: the number field in a native sheet. */
+  const [manualOpen, setManualOpen] = useState(false);
   const [code, setCode] = useState<string | null>(null);
   const [product, setProduct] = useState<BarcodeProduct | null>(null);
   const [amount, setAmount] = useState<BarcodeAmount | null>(null);
@@ -88,6 +93,8 @@ export default function BarcodeScreen() {
   const [error, setError] = useState<string | null>(null);
   // The scanner fires many times per second; only the first valid code counts.
   const handled = useRef(false);
+  /** The camera was allowed in this visit: after an error the scanner starts again. */
+  const cameraAllowed = useRef(false);
 
   const lookup = useCallback(
     async (ean: string) => {
@@ -107,23 +114,16 @@ export default function BarcodeScreen() {
         }
         setError(errorMessage(err));
         setView('scan');
+        if (cameraAllowed.current) {
+          handled.current = false;
+          setScanning(true);
+        }
       }
     },
     [api],
   );
 
-  const scanAgain = useCallback(() => {
-    setView('scan');
-    setProduct(null);
-    setAmount(null);
-    setError(null);
-  }, []);
-
-  async function toggleCamera() {
-    if (scanning) {
-      setScanning(false);
-      return;
-    }
+  async function startCamera() {
     setError(null);
     let granted = permission?.granted ?? false;
     if (!granted) {
@@ -137,9 +137,40 @@ export default function BarcodeScreen() {
       }
     }
     setDenied(!granted);
+    cameraAllowed.current = granted;
     if (!granted) return;
     handled.current = false;
     setScanning(true);
+  }
+
+  async function toggleCamera() {
+    if (scanning) {
+      setScanning(false);
+      return;
+    }
+    await startCamera();
+  }
+
+  // The camera starts by itself when the screen opens (also from the "Scan stregkode" quick
+  // action) – if it is allowed or the system can still ask. A denied camera shows the help.
+  const autoStarted = useRef(false);
+  useEffect(() => {
+    if (!permission || autoStarted.current) return;
+    autoStarted.current = true;
+    if (permission.granted || permission.canAskAgain) void startCamera();
+    else setDenied(true);
+    // startCamera only uses state setters and the permission that triggered this effect.
+  }, [permission]);
+
+  function scanAgain() {
+    setView('scan');
+    setProduct(null);
+    setAmount(null);
+    setError(null);
+    if (cameraAllowed.current) {
+      handled.current = false;
+      setScanning(true);
+    }
   }
 
   function onScanned(result: BarcodeScanningResult) {
@@ -154,7 +185,9 @@ export default function BarcodeScreen() {
   function submitManual() {
     const ean = normalizeBarcode(manual);
     setManualInvalid(ean === null);
-    if (ean) void lookup(ean);
+    if (!ean) return;
+    setManualOpen(false);
+    void lookup(ean);
   }
 
   function leave() {
@@ -187,8 +220,8 @@ export default function BarcodeScreen() {
 
   const back = view === 'scan' ? leave : scanAgain;
 
-  return (
-    <Screen gap={SPACE.xl}>
+  const toolbar = (
+    <>
       <Header title={da.barcode.title} />
       <Stack.Toolbar placement="left">
         {view === 'scan' ? (
@@ -203,55 +236,98 @@ export default function BarcodeScreen() {
           />
         )}
       </Stack.Toolbar>
+    </>
+  );
+
+  const manualField = (
+    <>
+      <TextField
+        label={da.barcode.manualLabel}
+        placeholder={da.barcode.manualPlaceholder}
+        value={manual}
+        onChangeText={setManual}
+        keyboardType="number-pad"
+        keyboardDone
+        maxLength={20}
+        autoComplete="off"
+        returnKeyType="search"
+        onSubmitEditing={submitManual}
+        error={manualInvalid ? da.barcode.invalid : null}
+        {...(manualOpen ? { autoFocus: true } : {})}
+      />
+      <Button
+        label={da.barcode.manualSubmit}
+        icon="search"
+        variant="secondary"
+        onPress={submitManual}
+      />
+    </>
+  );
+
+  // DESIGN-APP.md "Stregkode: full-screen modal with live camera": the preview fills the
+  // screen under the bar, a frame shows where to hold the code, "Indtast tal" at the bottom.
+  if (view === 'scan' && scanning) {
+    return (
+      <View style={styles.live}>
+        {toolbar}
+        <CameraView
+          style={StyleSheet.absoluteFill}
+          facing="back"
+          barcodeScannerSettings={{ barcodeTypes: [...BARCODE_TYPES] }}
+          onBarcodeScanned={onScanned}
+          accessibilityLabel={da.barcode.cameraLabel}
+          testID="barcode-camera"
+        />
+        <View style={styles.frame} pointerEvents="none">
+          <View style={[styles.frameBox, { borderColor: colors.plateRing }]} />
+          <T variant="smallStrong" style={styles.frameHint} accessibilityLiveRegion="polite">
+            {da.barcode.frameHint}
+          </T>
+        </View>
+        <View style={[styles.liveBottom, { paddingBottom: Math.max(insets.bottom, SPACE.l) }]}>
+          {error ? <Alert>{error}</Alert> : null}
+          <Button
+            label={da.barcode.typeNumber}
+            icon="keyboard"
+            variant="secondary"
+            onPress={() => setManualOpen(true)}
+          />
+        </View>
+        <Sheet
+          native
+          visible={manualOpen}
+          title={da.barcode.manualTitle}
+          onClose={() => setManualOpen(false)}
+        >
+          {manualField}
+        </Sheet>
+      </View>
+    );
+  }
+
+  return (
+    <Screen gap={SPACE.xl}>
+      {toolbar}
 
       {error ? <Alert>{error}</Alert> : null}
 
       {view === 'scan' ? (
         <>
-          <Card gap={SPACE.l} style={scanning ? undefined : styles.hero}>
-            {scanning ? (
-              <View style={[styles.cameraBox, { backgroundColor: '#000' }]}>
-                <CameraView
-                  style={StyleSheet.absoluteFill}
-                  facing="back"
-                  barcodeScannerSettings={{ barcodeTypes: [...BARCODE_TYPES] }}
-                  onBarcodeScanned={onScanned}
-                  accessibilityLabel={da.barcode.cameraLabel}
-                  testID="barcode-camera"
-                />
-                <View style={styles.frame} pointerEvents="none">
-                  <View style={[styles.frameBox, { borderColor: colors.plateRing }]} />
-                </View>
-              </View>
-            ) : (
-              <>
-                <IconWell icon="barcode" size={56} />
-                <T style={styles.center}>{da.barcode.intro}</T>
-              </>
-            )}
-            {requesting || scanning ? (
-              <T
-                variant="small"
-                tone="muted"
-                style={styles.center}
-                accessibilityLiveRegion="polite"
-              >
-                {requesting ? da.barcode.askingCamera : da.barcode.scanning}
+          <Card gap={SPACE.l} style={styles.hero}>
+            <IconWell icon="barcode" size={56} />
+            <T style={styles.center}>{da.barcode.intro}</T>
+            {requesting ? (
+              <T variant="small" tone="muted" style={styles.center}>
+                {da.barcode.askingCamera}
               </T>
             ) : null}
             <Button
-              label={scanning ? da.barcode.stop : da.barcode.start}
-              icon={scanning ? 'stop' : 'camera'}
-              variant={scanning ? 'secondary' : 'primary'}
+              label={da.barcode.start}
+              icon="camera"
               style={styles.full}
               onPress={() => void toggleCamera()}
               busy={requesting}
             />
-            {!scanning ? (
-              <T variant="caption" tone="muted" style={styles.center}>
-                {da.barcode.cameraExplain}
-              </T>
-            ) : null}
           </Card>
 
           {denied ? (
@@ -273,26 +349,7 @@ export default function BarcodeScreen() {
             </Alert>
           ) : null}
 
-          <Card gap={SPACE.m}>
-            <TextField
-              label={da.barcode.manualLabel}
-              placeholder={da.barcode.manualPlaceholder}
-              value={manual}
-              onChangeText={setManual}
-              keyboardType="number-pad"
-              maxLength={20}
-              autoComplete="off"
-              returnKeyType="search"
-              onSubmitEditing={submitManual}
-              error={manualInvalid ? da.barcode.invalid : null}
-            />
-            <Button
-              label={da.barcode.manualSubmit}
-              icon="search"
-              variant="secondary"
-              onPress={submitManual}
-            />
-          </Card>
+          <Card gap={SPACE.m}>{manualField}</Card>
         </>
       ) : null}
 
@@ -443,7 +500,7 @@ export default function BarcodeScreen() {
                 initialUnit="portion"
                 onChange={setAmount}
               />
-              <MealChips value={meal} onChange={setMeal} label={da.barcode.meal} />
+              <MealPicker value={meal} onChange={setMeal} label={da.barcode.meal} />
               <Button
                 label={busy ? da.common.loading : da.barcode.save}
                 icon="check"
@@ -468,14 +525,29 @@ const styles = StyleSheet.create({
   full: { alignSelf: 'stretch' },
   hero: { alignItems: 'center', paddingVertical: SPACE.xxl },
   code: { fontVariant: ['tabular-nums'], letterSpacing: 1 },
-  cameraBox: {
-    width: '100%',
-    aspectRatio: 4 / 3,
-    borderRadius: RADIUS.control,
-    overflow: 'hidden',
+  live: { flex: 1, backgroundColor: '#000' },
+  frame: {
+    ...StyleSheet.absoluteFill,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: SPACE.l,
   },
-  frame: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center' },
-  frameBox: { width: '72%', height: '42%', borderWidth: 3, borderRadius: RADIUS.control },
+  frameBox: { width: '78%', aspectRatio: 1.8, borderWidth: 3, borderRadius: RADIUS.control },
+  frameHint: {
+    color: '#ffffff',
+    textAlign: 'center',
+    paddingHorizontal: SPACE.xl,
+    textShadowColor: 'rgba(0,0,0,0.6)',
+    textShadowRadius: 4,
+  },
+  liveBottom: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    paddingHorizontal: SPACE.xl,
+    gap: SPACE.m,
+  },
   badge: {
     alignSelf: 'flex-start',
     borderRadius: RADIUS.pill,
