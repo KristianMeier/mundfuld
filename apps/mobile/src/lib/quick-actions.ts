@@ -30,6 +30,14 @@ export const QUICK_ACTIONS: RouterAction[] = [
 ];
 
 /**
+ * Removes the quick actions (sign-out, account deletion, an ended demo): a signed-out app icon
+ * must not offer "Log med stemme". The tabs register them again on the next sign-in.
+ */
+export function clearQuickActions(): void {
+  QuickActions.setItems([]).catch(() => undefined);
+}
+
+/**
  * Registers the quick actions and routes them. Use it in a layout that only exists for a
  * signed-in user (the tabs), never in the root layout (the hook navigates on mount).
  */

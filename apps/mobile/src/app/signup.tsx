@@ -108,6 +108,15 @@ export default function SignupScreen() {
         align="center"
         onPress={() => router.replace('/login?form=1')}
       />
+      {/* Back to the login screen's three choices (Apple · Opret konto · Prøv uden konto). */}
+      <Button
+        label={da.auth.backToLogin}
+        variant="quiet"
+        align="center"
+        disabled={busy}
+        onPress={() => router.replace('/login')}
+        testID="back-to-choices"
+      />
     </BrandScreen>
   );
 }
