@@ -17,7 +17,8 @@
     "module": "preserve",
     "moduleResolution": "bundler",
     "paths": {
-      "@mundfuld/shared": ["../../packages/shared/src/index.ts"]
+      "@mundfuld/shared": ["../../packages/shared/src/index.ts"],
+      "@mundfuld/shared/fit": ["../../packages/shared/src/fit.ts"]
     }
   },
   "angularCompilerOptions": {

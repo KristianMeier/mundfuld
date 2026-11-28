@@ -4,6 +4,7 @@ import { Router, provideRouter } from '@angular/router';
 import axe from 'axe-core';
 import type { DiaryDay, DiaryEntry, HistoryResponse } from '@mundfuld/shared';
 import { AccountService, HistoryService } from './core/api/account.service';
+import { ActivityService } from './core/api/activity.service';
 import { BarcodeService } from './core/api/barcode.service';
 import { DiaryService, FoodService } from './core/api/diary.service';
 import { ProfileService } from './core/api/profile.service';
@@ -70,7 +71,13 @@ beforeAll(() => {
 });
 
 beforeEach(async () => {
-  const profile = signal({ kcalTarget: 2000, proteinGTarget: 90, autoSendTranscript: false });
+  // The Garmin beta is on, so the diary's activity section and the settings switch are checked.
+  const profile = signal({
+    kcalTarget: 2000,
+    proteinGTarget: 90,
+    autoSendTranscript: false,
+    betaFeatures: ['garmin' as const],
+  });
   await TestBed.configureTestingModule({
     providers: [
       provideRouter([]),
@@ -117,6 +124,26 @@ beforeEach(async () => {
         useValue: { profile, load: vi.fn().mockResolvedValue(profile()), clear: vi.fn() },
       },
       { provide: AccountService, useValue: { sources: vi.fn().mockResolvedValue([]) } },
+      {
+        provide: ActivityService,
+        useValue: {
+          day: vi.fn().mockResolvedValue({
+            date: '2026-11-26',
+            activities: [
+              {
+                id: 'a1',
+                date: '2026-11-26',
+                startedAt: '2026-11-26T06:30:00.000Z',
+                sport: 'running',
+                durationS: 2712,
+                kcal: 450,
+                source: 'demo',
+              },
+            ],
+            burnedKcal: 450,
+          }),
+        },
+      },
       { provide: ReviewDraftService, useValue: { draft: signal(null), clear: vi.fn() } },
     ],
   }).compileComponents();

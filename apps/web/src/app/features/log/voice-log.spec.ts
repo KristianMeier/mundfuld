@@ -30,6 +30,7 @@ describe('VoiceLog', () => {
     kcalTarget: null,
     proteinGTarget: null,
     autoSendTranscript: false,
+    betaFeatures: [],
   });
 
   beforeEach(async () => {
@@ -42,7 +43,12 @@ describe('VoiceLog', () => {
     vi.stubGlobal('AudioContext', FakeAudioContext);
     vi.stubGlobal('isSecureContext', true);
     setMediaDevices(getUserMedia);
-    profile.set({ kcalTarget: null, proteinGTarget: null, autoSendTranscript: false });
+    profile.set({
+      kcalTarget: null,
+      proteinGTarget: null,
+      autoSendTranscript: false,
+      betaFeatures: [],
+    });
     await TestBed.configureTestingModule({
       imports: [VoiceLog],
       providers: [
@@ -159,7 +165,12 @@ describe('VoiceLog', () => {
   });
 
   it('skips the edit step when autoSendTranscript is on', async () => {
-    profile.set({ kcalTarget: null, proteinGTarget: null, autoSendTranscript: true });
+    profile.set({
+      kcalTarget: null,
+      proteinGTarget: null,
+      autoSendTranscript: true,
+      betaFeatures: [],
+    });
     const { el, settle, recordAndStop, parsed } = render();
     await recordAndStop();
     http.expectOne('/api/log/transcribe').flush({ transcript: 'en banan', aiRequestId: AI_ID });
@@ -173,7 +184,12 @@ describe('VoiceLog', () => {
   });
 
   it('auto-send that fails shows the transcript to edit', async () => {
-    profile.set({ kcalTarget: null, proteinGTarget: null, autoSendTranscript: true });
+    profile.set({
+      kcalTarget: null,
+      proteinGTarget: null,
+      autoSendTranscript: true,
+      betaFeatures: [],
+    });
     const { el, settle, recordAndStop } = render();
     await recordAndStop();
     http.expectOne('/api/log/transcribe').flush({ transcript: 'en banan', aiRequestId: AI_ID });

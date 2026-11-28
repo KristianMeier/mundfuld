@@ -18,7 +18,11 @@ const OUT = join(import.meta.dirname, '../packages/shared/test/fixtures/fit');
 const FIT_EPOCH_S = 631_065_600;
 
 type Msg = Record<string, unknown>;
-const M = Profile.MesgNum;
+/** FIT global message numbers, checked against the SDK profile below. */
+const M = { FILE_ID: 0, SESSION: 18, LAP: 19, RECORD: 20, EVENT: 21, ACTIVITY: 34 } as const;
+for (const [name, num] of Object.entries(M)) {
+  if (Profile.MesgNum[name] !== num) throw new Error(`MesgNum.${name} is not ${num}`);
+}
 
 /** Degrees → FIT semicircles. */
 const semicircles = (deg: number) => Math.round(deg * (2 ** 31 / 180));

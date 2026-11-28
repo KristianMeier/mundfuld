@@ -11,14 +11,19 @@ import {
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import {
+  type ActivitiesDay,
   type DiaryDay,
   type DiaryEntry,
   type FoodDetail,
   MEAL_ORDER,
   type Meal,
+  hasBetaFeature,
+  kcalBudget,
   mealForTime,
 } from '@mundfuld/shared';
+import { ActivityFileError, ActivityService } from '../../core/api/activity.service';
 import { DiaryService, FoodService, apiErrorMessage } from '../../core/api/diary.service';
+import { ProfileService } from '../../core/api/profile.service';
 import { SavedMealsService } from '../../core/api/saved-meals.service';
 import { addDays, formatDayDa, isValidDateString, localDateString } from '../../shared/format/date';
 import { DaNumberPipe } from '../../shared/format/number';
@@ -79,8 +84,9 @@ import { Icon } from '../../shared/ui/icon';
               data-testid="summary"
               [attr.aria-label]="t.diary.summaryLabel"
             >
-              @if (d.targets.kcal !== null) {
-                @let left = d.targets.kcal - d.totals.kcal;
+              @let budget = budgetOf(d);
+              @if (budget !== null && d.targets.kcal !== null) {
+                @let left = budget - d.totals.kcal;
                 <div class="flex items-center gap-5">
                   <div class="relative size-[136px] shrink-0">
                     <svg viewBox="0 0 132 132" class="size-full -rotate-90" aria-hidden="true">
@@ -102,7 +108,7 @@ import { Icon } from '../../shared/ui/icon';
                         stroke-width="11"
                         stroke-linecap="round"
                         [attr.stroke-dasharray]="ring.circumference"
-                        [attr.stroke-dashoffset]="ringOffset(d.totals.kcal, d.targets.kcal)"
+                        [attr.stroke-dashoffset]="ringOffset(d.totals.kcal, budget)"
                         class="transition-[stroke-dashoffset] duration-700 ease-out"
                       />
                     </svg>
@@ -133,8 +139,12 @@ import { Icon } from '../../shared/ui/icon';
                       <dt class="text-[13px] font-semibold text-[var(--color-plate-muted)]">
                         {{ t.diary.goalLabel }}
                       </dt>
-                      <dd class="text-lg leading-6 font-bold">
-                        {{ d.targets.kcal | daNumber }} kcal
+                      <dd class="text-lg leading-6 font-bold" data-testid="goal-kcal">
+                        @if (burned() > 0) {
+                          {{ t.activity.goalPlusBurned(fmt(d.targets.kcal), fmt(burned())) }}
+                        } @else {
+                          {{ d.targets.kcal | daNumber }} kcal
+                        }
                       </dd>
                     </div>
                   </dl>
@@ -147,6 +157,14 @@ import { Icon } from '../../shared/ui/icon';
                     t.diary.eaten
                   }}</span>
                 </p>
+                @if (burned() > 0) {
+                  <p
+                    class="num text-sm font-semibold text-[var(--color-plate-muted)]"
+                    data-testid="burned"
+                  >
+                    {{ burned() | daNumber }} kcal {{ t.activity.burned }}
+                  </p>
+                }
                 <a
                   routerLink="/goals"
                   class="mt-1 inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-[var(--color-plate-ring)]"
@@ -229,6 +247,83 @@ import { Icon } from '../../shared/ui/icon';
                 /></span>
                 <p class="muted max-w-[32ch]">{{ t.diary.emptyDay }}</p>
               </div>
+            }
+
+            @if (garminOn()) {
+              <section aria-labelledby="activity-h" data-testid="activity">
+                <header class="mb-2 flex items-baseline justify-between px-1">
+                  <h2 id="activity-h" class="heading">{{ t.activity.title }}</h2>
+                  @if (burned() > 0) {
+                    <span class="muted num text-[15px] font-semibold"
+                      >{{ burned() | daNumber }} kcal {{ t.activity.burned }}</span
+                    >
+                  }
+                </header>
+                <div
+                  class="overflow-hidden rounded-[20px] border border-[var(--color-line)] bg-[var(--color-surface-raised)]"
+                >
+                  @if (activityList().length > 0) {
+                    <ul>
+                      @for (a of activityList(); track a.id) {
+                        <li
+                          class="flex min-h-14 items-center gap-3 border-[var(--color-line)] py-2 pr-2 pl-4 [&+&]:border-t"
+                          data-testid="activity-row"
+                        >
+                          <span class="min-w-0 flex-1">
+                            <span class="block font-medium">{{
+                              t.activity.sportName(a.sport)
+                            }}</span>
+                            <span class="muted num block text-sm"
+                              >{{ t.activity.duration(a.durationS)
+                              }}{{ a.source === 'demo' ? ' · ' + t.activity.demo : '' }}</span
+                            >
+                          </span>
+                          <span class="num shrink-0 font-semibold">
+                            @if (a.kcal !== null) {
+                              {{ a.kcal | daNumber }}
+                              <span class="muted text-sm font-medium">kcal</span>
+                            } @else {
+                              <span class="muted text-sm font-medium">{{ t.activity.noKcal }}</span>
+                            }
+                          </span>
+                          <button
+                            type="button"
+                            class="icon-btn size-11"
+                            [attr.aria-label]="
+                              t.activity.removeLabel(t.activity.sportName(a.sport))
+                            "
+                            [disabled]="busy()"
+                            (click)="removeActivity(a.id)"
+                          >
+                            <app-icon name="trash" [size]="18" />
+                          </button>
+                        </li>
+                      }
+                    </ul>
+                  }
+                  <div
+                    class="flex items-center border-[var(--color-line)] px-2 py-1"
+                    [class.border-t]="activityList().length > 0"
+                  >
+                    <label class="btn-quiet cursor-pointer text-[15px]" data-testid="fit-upload">
+                      <app-icon name="upload" [size]="18" />{{
+                        readingFile() ? t.activity.reading : t.activity.upload
+                      }}
+                      <input
+                        type="file"
+                        accept=".fit,.zip"
+                        class="sr-only"
+                        [disabled]="readingFile()"
+                        (change)="uploadActivityFile($event)"
+                        data-testid="fit-input"
+                      />
+                    </label>
+                  </div>
+                </div>
+                <p class="muted mt-2 px-1 text-[13px] leading-[19px]">
+                  {{ activityList().length > 0 ? t.activity.kcalNote : t.activity.uploadHint }}
+                </p>
+              </section>
             }
 
             @for (meal of meals; track meal) {
@@ -472,10 +567,93 @@ export class Diary {
     this.date() === this.today() ? mealForTime(new Date()) : 'dinner',
   );
 
+  private readonly profiles = inject(ProfileService);
+  private readonly activityApi = inject(ActivityService);
+  /** Beta "garmin": the activity section and target + burned only appear when it is on. */
+  protected readonly garminOn = computed(() => hasBetaFeature(this.profiles.profile(), 'garmin'));
+  protected readonly activities = signal<ActivitiesDay | null>(null);
+  protected readonly activityList = computed(() => this.activities()?.activities ?? []);
+  protected readonly burned = computed(() =>
+    this.garminOn() ? (this.activities()?.burnedKcal ?? 0) : 0,
+  );
+  protected readonly readingFile = signal(false);
+
   constructor() {
     effect(() => {
       void this.load(this.date());
     });
+    effect(() => {
+      const date = this.date();
+      if (this.garminOn()) void this.loadActivities(date);
+      else this.activities.set(null);
+    });
+    // The profile holds the beta switches; a failure here only hides beta features.
+    void this.profiles.load().catch(() => undefined);
+  }
+
+  /** The day's kcal budget: the user's target plus what the activities burned (if any). */
+  protected budgetOf(d: DiaryDay): number | null {
+    return kcalBudget(d.targets.kcal, this.burned());
+  }
+
+  protected async loadActivities(date: string): Promise<void> {
+    try {
+      const res = await this.activityApi.day(date);
+      if (date === this.date()) this.activities.set(res);
+    } catch {
+      // Activities are a beta extra: the diary still works without them.
+      if (date === this.date()) this.activities.set(null);
+    }
+  }
+
+  /** "Tilføj fra .FIT-fil": parse on the device, send only the summary, show where it landed. */
+  protected async uploadActivityFile(event: Event): Promise<void> {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = ''; // the same file can be picked again
+    if (!file) return;
+    this.readingFile.set(true);
+    this.error.set(null);
+    this.notice.set(null);
+    try {
+      const parsed = await this.activityApi.readFile(file);
+      const res = await this.activityApi.add(parsed);
+      const dates = [...new Set(res.added.map((a) => a.date))];
+      let message: string;
+      if (res.added.length === 0) message = da.activity.duplicates(res.duplicates);
+      else if (dates.length === 1 && dates[0] === this.date()) {
+        message = da.activity.added(res.added.length);
+      } else {
+        message = da.activity.addedOn(
+          res.added.length,
+          dates.map((d) => formatDayDa(d)).join(', '),
+        );
+      }
+      if (res.added.length > 0 && res.duplicates > 0) {
+        message += ` ${da.activity.duplicates(res.duplicates)}`;
+      }
+      this.notice.set(message);
+      this.status.set(message);
+      await this.loadActivities(this.date());
+    } catch (err) {
+      this.error.set(err instanceof ActivityFileError ? err.message : apiErrorMessage(err));
+    } finally {
+      this.readingFile.set(false);
+    }
+  }
+
+  protected async removeActivity(id: string): Promise<void> {
+    this.busy.set(true);
+    this.error.set(null);
+    try {
+      await this.activityApi.remove(id);
+      this.status.set(da.activity.removed);
+      await this.loadActivities(this.date());
+    } catch (err) {
+      this.error.set(apiErrorMessage(err));
+    } finally {
+      this.busy.set(false);
+    }
   }
 
   protected async load(date: string): Promise<void> {

@@ -1,7 +1,15 @@
 import { DOCUMENT } from '@angular/common';
 import { Component, type ElementRef, computed, inject, signal, viewChild } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
-import { DELETE_ACCOUNT_CONFIRMATION, type DataSourcesResponse } from '@mundfuld/shared';
+import {
+  BETA_FEATURES,
+  type BetaFeature,
+  DELETE_ACCOUNT_CONFIRMATION,
+  type DataSourcesResponse,
+  type IconName,
+  hasBetaFeature,
+  withBetaFeature,
+} from '@mundfuld/shared';
 import { AccountService, downloadBlob } from '../../core/api/account.service';
 import { apiErrorMessage } from '../../core/api/diary.service';
 import { ProfileService } from '../../core/api/profile.service';
@@ -71,6 +79,34 @@ import { ReviewDraftService } from '../log/review-draft';
           </label>
         </div>
         <p id="auto-send-hint" class="muted mt-2 px-1 text-sm">{{ t.autoSendHint }}</p>
+      </section>
+
+      <section aria-labelledby="beta-h" data-testid="beta-section">
+        <h2 id="beta-h" class="muted mb-2 px-1 text-sm font-semibold">{{ beta.title }}</h2>
+        <div class="group">
+          @for (f of betaFeatures; track f) {
+            <label class="group-row cursor-pointer">
+              <span class="icon-well"><app-icon [name]="betaIcons[f]" [size]="18" /></span>
+              <span class="min-w-0 flex-1">
+                <span class="block font-semibold">{{ beta.features[f].title }}</span>
+                <span class="muted block text-sm" [id]="'beta-' + f + '-desc'">{{
+                  beta.features[f].description
+                }}</span>
+              </span>
+              <input
+                type="checkbox"
+                role="switch"
+                class="switch"
+                [checked]="betaOn(f)"
+                [disabled]="savingBeta()"
+                (change)="toggleBeta(f, $event)"
+                [attr.aria-describedby]="'beta-' + f + '-desc'"
+                [attr.data-testid]="'beta-' + f"
+              />
+            </label>
+          }
+        </div>
+        <p class="muted mt-2 px-1 text-sm">{{ beta.hint }}</p>
       </section>
 
       <section aria-labelledby="theme-h">
@@ -228,6 +264,11 @@ export class Settings {
     () => this.profiles.profile()?.autoSendTranscript ?? false,
   );
 
+  protected readonly beta = da.beta;
+  protected readonly betaFeatures = BETA_FEATURES;
+  protected readonly betaIcons: Record<BetaFeature, IconName> = { garmin: 'activity' };
+  protected readonly savingBeta = signal(false);
+
   protected readonly exporting = signal(false);
 
   protected readonly confirmText = signal('');
@@ -273,6 +314,28 @@ export class Settings {
       this.error.set(apiErrorMessage(err));
     } finally {
       this.savingAutoSend.set(false);
+    }
+  }
+
+  protected betaOn(feature: BetaFeature): boolean {
+    return hasBetaFeature(this.profiles.profile(), feature);
+  }
+
+  /** One switch per beta feature; the server stores the whole list (PATCH { betaFeatures }). */
+  protected async toggleBeta(feature: BetaFeature, event: Event): Promise<void> {
+    const input = event.target as HTMLInputElement;
+    const value = input.checked;
+    this.savingBeta.set(true);
+    this.error.set(null);
+    try {
+      const current = this.profiles.profile()?.betaFeatures ?? [];
+      await this.profiles.patch({ betaFeatures: withBetaFeature(current, feature, value) });
+      this.status.set(da.beta.saved);
+    } catch (err) {
+      input.checked = !value;
+      this.error.set(apiErrorMessage(err));
+    } finally {
+      this.savingBeta.set(false);
     }
   }
 

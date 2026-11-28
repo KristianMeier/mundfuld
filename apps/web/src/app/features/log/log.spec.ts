@@ -45,7 +45,12 @@ describe('Log', () => {
         {
           provide: ProfileService,
           useValue: {
-            profile: signal({ kcalTarget: null, proteinGTarget: null, autoSendTranscript: false }),
+            profile: signal({
+              kcalTarget: null,
+              proteinGTarget: null,
+              autoSendTranscript: false,
+              betaFeatures: [],
+            }),
           },
         },
         { provide: FoodService, useValue: { detail: vi.fn() } },

@@ -38,7 +38,12 @@ describe('Settings', () => {
 
   beforeEach(async () => {
     vi.clearAllMocks();
-    profile.set({ kcalTarget: 2000, proteinGTarget: 120, autoSendTranscript: false });
+    profile.set({
+      kcalTarget: 2000,
+      proteinGTarget: 120,
+      autoSendTranscript: false,
+      betaFeatures: [],
+    });
     profiles.load.mockResolvedValue(profile());
     profiles.patch.mockImplementation(async (p: Partial<Profile>) => {
       profile.update((x) => (x ? { ...x, ...p } : x));
@@ -107,6 +112,40 @@ describe('Settings', () => {
     await settle();
     expect(profiles.patch).toHaveBeenCalledWith({ autoSendTranscript: true });
     expect(toggle.checked).toBe(true);
+  });
+
+  it('has a Beta-features section with one switch per feature (title + description)', async () => {
+    const { el } = await render();
+    const section = el.querySelector('[data-testid=beta-section]')!;
+    expect(section.querySelector('h2')?.textContent).toContain(da.beta.title);
+    expect(section.textContent).toContain(da.beta.features.garmin.title);
+    expect(section.textContent).toContain(da.beta.features.garmin.description);
+    const toggle = section.querySelector<HTMLInputElement>('[data-testid=beta-garmin]')!;
+    expect(toggle.getAttribute('role')).toBe('switch');
+    expect(toggle.checked).toBe(false);
+  });
+
+  it('switches the Garmin beta on and off on the server', async () => {
+    const { el, settle } = await render();
+    const toggle = el.querySelector<HTMLInputElement>('[data-testid=beta-garmin]')!;
+    toggle.click();
+    await settle();
+    expect(profiles.patch).toHaveBeenCalledWith({ betaFeatures: ['garmin'] });
+    expect(toggle.checked).toBe(true);
+    toggle.click();
+    await settle();
+    expect(profiles.patch).toHaveBeenLastCalledWith({ betaFeatures: [] });
+    expect(toggle.checked).toBe(false);
+  });
+
+  it('reverts the beta switch if saving fails', async () => {
+    profiles.patch.mockRejectedValueOnce(new Error('offline'));
+    const { el, settle } = await render();
+    const toggle = el.querySelector<HTMLInputElement>('[data-testid=beta-garmin]')!;
+    toggle.click();
+    await settle();
+    expect(toggle.checked).toBe(false);
+    expect(el.querySelector('[role=alert]')?.textContent).toContain(da.common.genericError);
   });
 
   it('reverts the toggle and shows a message if saving fails', async () => {
