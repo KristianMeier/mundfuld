@@ -16,6 +16,7 @@ import { cronRouter } from './routes/cron.js';
 import { demoRouter } from './routes/demo.js';
 import { savedMealsRouter } from './routes/saved-meals.js';
 import { enabledProviders } from './services/social-auth.js';
+import { activitiesRouter } from './routes/activities.js';
 import { type FoodParser, parserFromEnv } from './services/claude.js';
 import type { AppDb } from './services/food-search.js';
 import { DEFAULT_AI_DAILY_LIMIT } from './services/log-parse.js';
@@ -113,6 +114,7 @@ export function createApp(deps: AppDeps = defaultDeps()): Express {
   api.use('/diary', authed, diaryRouter(deps.db));
   api.use('/history', authed, historyRouter(deps.db));
   api.use('/saved-meals', authed, savedMealsRouter(deps.db));
+  api.use('/activities', authed, activitiesRouter(deps.db));
   // Export, delete and the consent endpoint must work before a Google/Apple user has consented.
   api.use(
     '/me',

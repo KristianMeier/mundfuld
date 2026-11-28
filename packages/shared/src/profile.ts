@@ -5,6 +5,7 @@ import {
   PROTEIN_TARGET_MAX,
   PROTEIN_TARGET_MIN,
 } from './nutrition.js';
+import { BetaFeature } from './beta.js';
 
 /** Optional daily targets chosen by the user. null = no target. */
 export const GoalsInput = z.object({
@@ -21,6 +22,8 @@ export const Profile = z.object({
   kcalTarget: z.nullable(z.number()),
   proteinGTarget: z.nullable(z.number()),
   autoSendTranscript: z.boolean(),
+  /** Switched-on beta features (Indstillinger → Beta-features). */
+  betaFeatures: z.array(BetaFeature),
 });
 export type Profile = z.infer<typeof Profile>;
 

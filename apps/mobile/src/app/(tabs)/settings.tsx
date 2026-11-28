@@ -1,8 +1,13 @@
 import {
+  BETA_FEATURES,
+  type BetaFeature,
   DELETE_ACCOUNT_CONFIRMATION,
   type DataSourcesResponse,
+  type IconName,
   type Profile,
   exportFileName,
+  hasBetaFeature,
+  withBetaFeature,
 } from '@mundfuld/shared';
 import { router, useFocusEffect } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
@@ -47,6 +52,14 @@ const THEMES: Option<ThemePreference>[] = [
   { value: 'dark', label: da.theme.dark, icon: 'moon' },
 ];
 const version = Constants.expoConfig?.version ?? null;
+const BETA_ICONS: Record<BetaFeature, IconName> = { garmin: 'activity' };
+/** A profile row before onboarding: no targets, defaults for the settings. */
+const EMPTY_PROFILE: Profile = {
+  kcalTarget: null,
+  proteinGTarget: null,
+  autoSendTranscript: false,
+  betaFeatures: [],
+};
 
 function message(err: unknown): string {
   if (err instanceof ApiError) return err.message;
@@ -73,6 +86,7 @@ export default function SettingsScreen() {
   const [error, setError] = useState<string | null>(null);
   const [status, setStatus] = useState('');
   const [savingAutoSend, setSavingAutoSend] = useState(false);
+  const [savingBeta, setSavingBeta] = useState(false);
   const [exporting, setExporting] = useState(false);
 
   const [deleteOpen, setDeleteOpen] = useState(false);
@@ -116,7 +130,7 @@ export default function SettingsScreen() {
 
   async function toggleAutoSend(value: boolean) {
     const before = profile;
-    setProfile({ kcalTarget: null, proteinGTarget: null, ...profile, autoSendTranscript: value });
+    setProfile({ ...EMPTY_PROFILE, ...profile, autoSendTranscript: value });
     setSavingAutoSend(true);
     setError(null);
     try {
@@ -128,6 +142,25 @@ export default function SettingsScreen() {
       setError(message(err));
     } finally {
       setSavingAutoSend(false);
+    }
+  }
+
+  /** One switch per beta feature; the server stores the whole list (PATCH { betaFeatures }). */
+  async function toggleBeta(feature: BetaFeature, value: boolean) {
+    const before = profile;
+    const betaFeatures = withBetaFeature(profile?.betaFeatures ?? [], feature, value);
+    setProfile({ ...EMPTY_PROFILE, ...profile, betaFeatures });
+    setSavingBeta(true);
+    setError(null);
+    try {
+      const res = await api.patchProfile({ betaFeatures });
+      setProfile(res.profile);
+      setStatus(da.beta.saved);
+    } catch (err) {
+      setProfile(before); // the switch springs back
+      setError(message(err));
+    } finally {
+      setSavingBeta(false);
     }
   }
 
@@ -208,6 +241,30 @@ export default function SettingsScreen() {
             />
           }
         />
+      </ListGroup>
+
+      <ListGroup title={da.beta.title} footer={da.beta.hint}>
+        {BETA_FEATURES.map((f) => (
+          <ListRow
+            key={f}
+            icon={BETA_ICONS[f]}
+            label={da.beta.features[f].title}
+            sublabel={da.beta.features[f].description}
+            right={
+              <Switch
+                accessibilityLabel={da.beta.features[f].title}
+                accessibilityHint={da.beta.features[f].description}
+                value={hasBetaFeature(profile, f)}
+                disabled={savingBeta || profile === null}
+                onValueChange={(v) => void toggleBeta(f, v)}
+                trackColor={{ true: colors.accent, false: colors.surfaceSunken }}
+                thumbColor={Platform.OS === 'android' ? colors.surfaceRaised : undefined}
+                ios_backgroundColor={colors.surfaceSunken}
+                testID={`beta-${f}`}
+              />
+            }
+          />
+        ))}
       </ListGroup>
 
       <View style={styles.group}>

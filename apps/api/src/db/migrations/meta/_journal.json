@@ -64,6 +64,13 @@
       "when": 1795733533581,
       "tag": "0008_saved_meals",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1795868142954,
+      "tag": "0009_beta_features_activities",
+      "breakpoints": true
     }
   ]
 }

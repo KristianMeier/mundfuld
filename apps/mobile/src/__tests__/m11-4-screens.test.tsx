@@ -367,7 +367,12 @@ describe('history screen', () => {
 // --- settings -------------------------------------------------------------------------------
 
 describe('settings screen', () => {
-  const profile = { kcalTarget: 2000, proteinGTarget: 120, autoSendTranscript: false };
+  const profile = {
+    kcalTarget: 2000,
+    proteinGTarget: 120,
+    autoSendTranscript: false,
+    betaFeatures: [],
+  };
   const sources = {
     sources: [{ name: 'fcdb', version: '6.1', doi: null, importedAt: '2026-11-20T10:00:00Z' }],
   };
@@ -413,7 +418,10 @@ describe('settings screen', () => {
     const { calls } = await renderSettings(
       settingsRoute((c) =>
         c.method === 'PATCH'
-          ? { status: 200, body: { profile: { ...profile, autoSendTranscript: true } } }
+          ? {
+              status: 200,
+              body: { profile: { ...profile, autoSendTranscript: true, betaFeatures: [] } },
+            }
           : undefined,
       ),
     );
@@ -431,6 +439,30 @@ describe('settings screen', () => {
       body: { autoSendTranscript: true },
     });
     expect(screen.getByTestId('auto-send').props.value).toBe(true);
+  });
+
+  it('has a Beta-features section and switches Garmin on with PATCH { betaFeatures }', async () => {
+    const { calls } = await renderSettings(
+      settingsRoute((c) =>
+        c.method === 'PATCH'
+          ? { status: 200, body: { profile: { ...profile, betaFeatures: ['garmin'] } } }
+          : undefined,
+      ),
+    );
+    expect(await screen.findByText(da.beta.title)).toBeTruthy();
+    expect(screen.getByText(da.beta.features.garmin.title)).toBeTruthy();
+    expect(screen.getByText(da.beta.features.garmin.description)).toBeTruthy();
+    await waitFor(() => expect(screen.getByTestId('beta-garmin').props.disabled).toBeFalsy());
+    expect(screen.getByTestId('beta-garmin').props.value).toBe(false);
+
+    await fireEvent(screen.getByTestId('beta-garmin'), 'valueChange', true);
+    await waitFor(() => expect(screen.getByTestId('status')).toHaveTextContent(da.beta.saved));
+    expect(calls.find((c) => c.method === 'PATCH')).toEqual({
+      url: '/api/profile',
+      method: 'PATCH',
+      body: { betaFeatures: ['garmin'] },
+    });
+    expect(screen.getByTestId('beta-garmin').props.value).toBe(true);
   });
 
   it('springs the switch back and shows the error when saving fails', async () => {

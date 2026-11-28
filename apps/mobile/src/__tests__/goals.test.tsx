@@ -3,7 +3,12 @@ import GoalsScreen from '@/app/goals';
 import { da } from '@/i18n/da';
 import { type Routes, fakeFetch, layoutWith } from '@/test-utils/fake-api';
 
-const profile = { kcalTarget: 2200, proteinGTarget: null, autoSendTranscript: false };
+const profile = {
+  kcalTarget: 2200,
+  proteinGTarget: null,
+  autoSendTranscript: false,
+  betaFeatures: [],
+};
 
 async function renderGoals(r: Routes, url = '/goals') {
   const { fetchImpl, calls } = fakeFetch(r);
@@ -47,7 +52,12 @@ describe('goals screen', () => {
       {
         'GET /api/profile': { profile: null },
         'PUT /api/profile': {
-          profile: { kcalTarget: null, proteinGTarget: null, autoSendTranscript: false },
+          profile: {
+            kcalTarget: null,
+            proteinGTarget: null,
+            autoSendTranscript: false,
+            betaFeatures: [],
+          },
         },
       },
       '/goals?onboarding=1',

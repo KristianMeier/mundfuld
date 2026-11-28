@@ -1,3 +1,23 @@
+/** FIT sport enum names (as the FIT SDK spells them) → Danish, for activities. */
+const SPORTS: Partial<Record<string, string>> = {
+  running: 'Løb',
+  walking: 'Gåtur',
+  cycling: 'Cykling',
+  eBiking: 'Elcykel',
+  swimming: 'Svømning',
+  hiking: 'Vandretur',
+  training: 'Træning',
+  fitnessEquipment: 'Fitness',
+  rowing: 'Roning',
+  crossCountrySkiing: 'Langrend',
+  alpineSkiing: 'Skiløb',
+  tennis: 'Tennis',
+  soccer: 'Fodbold',
+  yoga: 'Yoga',
+  hiit: 'HIIT',
+  multisport: 'Multisport',
+};
+
 /** All user-facing Danish UI text lives here (SPEC.md section 18). */
 export const da = {
   appName: 'Mundfuld.app',
@@ -470,6 +490,55 @@ export const da = {
       'Mundfuld er ikke medicinsk rådgivning. Tal med din læge, hvis du har en spiseforstyrrelse eller sygdom.',
     privacy: 'Privatliv',
   },
+  /** Indstillinger → "Beta-features" (one switch per key in BETA_FEATURES). */
+  beta: {
+    title: 'Beta-features',
+    hint: 'Nye funktioner, vi stadig afprøver. De kan ændre sig eller forsvinde igen.',
+    features: {
+      garmin: {
+        title: 'Garmin-aktivitet',
+        description: 'Læg træning fra en .FIT-fil til dagens kaloriebudget.',
+      },
+    },
+    saved: 'Gemt ✓',
+  },
+  /** Activities in the diary (beta "garmin", SPEC.md 15.1). Shared wording with the app. */
+  activity: {
+    title: 'Aktivitet',
+    /** FIT sport enum name → Danish; unknown sports read "Aktivitet". */
+    sportName: (sport: string): string => SPORTS[sport] ?? 'Aktivitet',
+    duration: (seconds: number): string => {
+      const min = Math.max(1, Math.round(seconds / 60));
+      const h = Math.floor(min / 60);
+      return h > 0 ? `${h} t ${min % 60} min` : `${min} min`;
+    },
+    noKcal: 'ingen kalorier i filen',
+    demo: 'demo',
+    kcalNote: 'Kalorier som uret har registreret dem (kan indeholde hvileforbrænding).',
+    burned: 'forbrændt',
+    goalPlusBurned: (goal: string, burned: string) => `${goal} + ${burned} forbrændt`,
+    upload: 'Tilføj fra .FIT-fil',
+    uploadHint:
+      'Eksportér aktiviteten fra Garmin Connect (“Eksportér original”) og vælg .fit- eller .zip-filen. Filen læses på din enhed – kun dato, sport, varighed og kalorier sendes til Mundfuld.',
+    reading: 'Læser filen…',
+    added: (n: number) => (n === 1 ? '1 aktivitet tilføjet ✓' : `${n} aktiviteter tilføjet ✓`),
+    addedOn: (n: number, date: string) =>
+      n === 1 ? `1 aktivitet tilføjet ${date} ✓` : `${n} aktiviteter tilføjet ${date} ✓`,
+    duplicates: (n: number) =>
+      n === 1
+        ? 'Aktiviteten er allerede tilføjet.'
+        : `${n} af aktiviteterne var allerede tilføjet.`,
+    errors: {
+      NOT_FIT:
+        'Filen er ikke en .FIT-fil. Vælg den .fit- eller .zip-fil, Garmin Connect giver dig.',
+      CORRUPT: 'Filen er beskadiget og kan ikke læses.',
+      NO_ACTIVITY: 'Filen indeholder ingen aktivitet.',
+      TOO_BIG: 'Filen er for stor (højst 25 MB).',
+    },
+    remove: 'Fjern',
+    removeLabel: (name: string) => `Fjern ${name.toLowerCase()}`,
+    removed: 'Aktiviteten er fjernet',
+  },
   /**
    * /privatliv (SPEC.md 11). Plain language. Not legal advice – see docs/decisions/M9.md.
    * Keep in sync with what the code actually does (retention, processors, cookies).
@@ -477,7 +546,7 @@ export const da = {
   privacy: {
     title: 'Privatliv',
     back: '← Tilbage',
-    updated: 'Senest opdateret 27. november 2026',
+    updated: 'Senest opdateret 28. november 2026',
     intro:
       'Mundfuld.app er en app til at holde styr på, hvad du spiser. Her kan du læse, hvilke oplysninger vi gemmer, hvorfor, hvor de ligger, og hvem der hjælper os med at behandle dem.',
     sections: [
@@ -487,7 +556,8 @@ export const da = {
         items: [
           'Din konto: fornavn, email, kodeord (kun som et hash – en envejskode, som vi ikke kan læse kodeordet ud fra) og tidspunktet for, hvornår du gav samtykke og bekræftede, at du er 18 år.',
           'Din kostdagbog: hvad du har spist, hvor meget, hvornår og næringsværdierne for det.',
-          'Dine valg: mål for kalorier og protein (hvis du har sat dem), favoritter, gemte måltider og indstillingen “Send automatisk”.',
+          'Dine valg: mål for kalorier og protein (hvis du har sat dem), favoritter, gemte måltider, indstillingen “Send automatisk” og hvilke beta-features du har slået til.',
+          'Hvis du slår “Garmin-aktivitet” til og tilføjer en .FIT-fil: dato, starttidspunkt, sportsgren, varighed og kalorier for hver aktivitet. Filen læses på din egen telefon eller computer – GPS-spor, puls og alt andet i filen sendes aldrig til os.',
           'Det, du skriver eller siger, når du logger mad med AI (som tekst), plus tekniske oplysninger om kaldet (fx hvor lang tid det tog). Teksten slettes automatisk efter 30 dage.',
           'Login-sessioner: tidspunkt, IP-adresse og browser, så du kan forblive logget ind og vi kan opdage misbrug.',
         ],

@@ -62,3 +62,8 @@ jest.mock('expo-apple-authentication', () => {
       ),
   };
 });
+
+// The .FIT file picker (beta "garmin"); src/__tests__/garmin.test.tsx overrides it.
+jest.mock('expo-document-picker', () => ({
+  getDocumentAsync: async () => ({ canceled: true, assets: null }),
+}));

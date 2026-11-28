@@ -3,6 +3,7 @@ import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { eq } from 'drizzle-orm';
 import {
+  ActivitiesDay,
   ApiErrorBody,
   DEMO_SEED_DAYS,
   DemoStartResponse,
@@ -13,7 +14,7 @@ import {
 } from '@mundfuld/shared';
 import { diaryEntries, foods, sessions, users } from '../db/schema.js';
 import { type FoodParser, createMockParser } from '../services/claude.js';
-import { DEMO_FOODS, demoDay } from '../services/demo-plan.js';
+import { DEMO_ACTIVITIES, DEMO_FOODS, demoDay } from '../services/demo-plan.js';
 import type { AppDb } from '../services/food-search.js';
 import { demoFixture, insertDemoFoods } from '../../test/demo-foods.js';
 import { TEST_ORIGIN, createTestApp } from '../../test/test-app.js';
@@ -147,6 +148,38 @@ describe('POST /api/demo/start', () => {
       );
       expect(r.kcal).toBe(n.kcal);
       expect(r.protein).toBe(n.protein);
+    }
+  });
+
+  it('switches the garmin beta on and seeds demo activities over the 14 days', async () => {
+    const { agent } = await startDemo();
+    const profile = await agent.get('/api/profile');
+    expect(profile.body.profile.betaFeatures).toEqual(['garmin']);
+
+    const days = await Promise.all(
+      Array.from({ length: DEMO_SEED_DAYS }, (_, i) =>
+        agent.get('/api/activities').query({ date: addIsoDays(TODAY, -i) }),
+      ),
+    );
+    const all = days.flatMap((r) => ActivitiesDay.parse(r.body).activities);
+    expect(all).toHaveLength(DEMO_ACTIVITIES.length);
+    expect(all.every((a) => a.source === 'demo' && a.kcal !== null && a.kcal > 0)).toBe(true);
+    const today = ActivitiesDay.parse(days[0]?.body);
+    expect(today.activities.map((a) => a.sport)).toEqual(['running']);
+    expect(today.burnedKcal).toBe(DEMO_ACTIVITIES.find((a) => a.daysAgo === 0)?.kcal);
+    // Nothing outside the 14 days.
+    const earlier = await agent.get('/api/activities').query({ date: addIsoDays(TODAY, -14) });
+    expect(ActivitiesDay.parse(earlier.body).activities).toEqual([]);
+  });
+
+  it('plans realistic demo activities (FIT sport names, 15–120 min, 100–700 kcal)', () => {
+    for (const a of DEMO_ACTIVITIES) {
+      expect(a.daysAgo).toBeLessThan(DEMO_SEED_DAYS);
+      expect(a.sport).toMatch(/^(running|walking|cycling|training|hiking|swimming)$/);
+      expect(a.durationMin).toBeGreaterThanOrEqual(15);
+      expect(a.durationMin).toBeLessThanOrEqual(120);
+      expect(a.kcal).toBeGreaterThanOrEqual(100);
+      expect(a.kcal).toBeLessThanOrEqual(700);
     }
   });
 

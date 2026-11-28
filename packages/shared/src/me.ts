@@ -1,4 +1,5 @@
 import * as z from 'zod/mini';
+import { BetaFeatures } from './beta.js';
 
 /** The word the user must type to delete the account (SPEC.md F11). */
 export const DELETE_ACCOUNT_CONFIRMATION = 'SLET';
@@ -7,8 +8,21 @@ export const DELETE_ACCOUNT_CONFIRMATION = 'SLET';
 export const DeleteAccountInput = z.object({ confirm: z.literal(DELETE_ACCOUNT_CONFIRMATION) });
 export type DeleteAccountInput = z.infer<typeof DeleteAccountInput>;
 
-/** PATCH /api/profile: settings that can change one at a time. */
-export const ProfilePatchInput = z.object({ autoSendTranscript: z.boolean() });
+/**
+ * PATCH /api/profile: settings that can change one at a time. At least one field;
+ * `betaFeatures` replaces the whole list of switched-on beta features.
+ */
+export const ProfilePatchInput = z
+  .object({
+    autoSendTranscript: z.optional(z.boolean()),
+    betaFeatures: z.optional(BetaFeatures),
+  })
+  .check(
+    z.refine(
+      (p) => p.autoSendTranscript !== undefined || p.betaFeatures !== undefined,
+      'Nothing to change',
+    ),
+  );
 export type ProfilePatchInput = z.infer<typeof ProfilePatchInput>;
 
 /** Version of the GET /api/me/export format. Bump when fields change meaning. */
@@ -59,6 +73,8 @@ export const UserExport = z.object({
       kcalTarget: z.nullable(z.number()),
       proteinGTarget: z.nullable(z.number()),
       autoSendTranscript: z.boolean(),
+      /** Added with the beta features (additive, so the format version stays 1). */
+      betaFeatures: z.array(z.string()),
       createdAt: z.string(),
       updatedAt: z.string(),
     }),
@@ -99,6 +115,19 @@ export const UserExport = z.object({
           unitCount: z.nullable(z.number()),
         }),
       ),
+    }),
+  ),
+  /** Activities from .FIT files or the demo (beta "garmin"). Additive: format version stays 1. */
+  activities: z.array(
+    z.object({
+      id: z.string(),
+      date: z.string(),
+      startedAt: z.string(),
+      sport: z.string(),
+      durationS: z.number(),
+      kcal: z.nullable(z.number()),
+      source: z.string(),
+      createdAt: z.string(),
     }),
   ),
   aiRequests: z.array(

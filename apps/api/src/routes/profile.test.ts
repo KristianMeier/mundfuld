@@ -27,6 +27,7 @@ describe('/api/profile', () => {
       kcalTarget: 2000,
       proteinGTarget: 150,
       autoSendTranscript: false,
+      betaFeatures: [],
     });
   });
 

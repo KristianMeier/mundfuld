@@ -131,6 +131,18 @@ Angular 22 (apps/web) · Express 5 + TypeScript (apps/api) · Neon Postgres (Fra
 - Deploy-tjek: `vercel.cmd env ls production` (kun navne), `vercel.cmd crons ls`, og manuelt cron-kald med `CRON_SECRET` læst fra `.env` ind i en variabel (aldrig echo): `curl -H "Authorization: Bearer $CS" https://www.mundfuld.app/api/cron/demo-cleanup` → 200 + JSON.
 - Skærmbilleder tages mod produktion med demo-knappen; slet demo-brugeren bagefter med "Opret rigtig konto".
 
+## Beta-features og Garmin (SPEC 15.1)
+- Beslutninger: `docs/decisions/beta-garmin.md`. Migration `0009_beta_features_activities` (`profiles.beta_features text[]` + tabellen `activities`) (kørt mod Neon 28. nov.).
+- Beta-features: nøgler i `BETA_FEATURES` (`packages/shared/src/beta.ts`, første: `garmin`). `PATCH /api/profile { betaFeatures }` erstatter listen (valideret; ukendte nøgler i databasen droppes ved læsning). Indstillinger har sektionen "Beta-features" (én kontakt pr. feature, tekster i `da.beta`). En features UI vises kun med kontakten slået til. Ny feature: nøgle + `da.beta.features.<nøgle>` (web og app) + ikon i `betaIcons`/`BETA_ICONS`.
+- .FIT parses **på enheden** med vores egen minimale FIT-dekoder (`packages/shared/src/fit-decoder.ts`, kun session/activity-felterne; records springes over) i `@mundfuld/shared/fit` (subpath, ikke i index; web lazy chunk). `parseActivityFile` tager .fit eller Garmin Connects .zip ("Eksportér original", fflate). Kun `{ date, startedAt, sport, durationS, kcal }` sendes – aldrig GPS/puls. kcal = `session.total_calories` (kan indeholde hvileforbrænding; mærkes "ifølge uret"), `null` hvis feltet mangler. Lokal dato fra `activity.local_timestamp`.
+- API: `GET /api/activities?date=` → `{ activities, burnedKcal }`, `POST /api/activities { activities }` (kræver `garmin`, ellers 403; dubletter på `(user_id, started_at)` springes over og tælles), `DELETE /api/activities/:id`. Med i eksporten og i `me.test.ts`.
+- Dagbogen (web + app) med `garmin`: sektionen "Aktivitet" + pladen viser mål + forbrændt ("2.000 + 450 forbrændt", `kcalBudget` i shared). Uden mål kun "x kcal forbrændt".
+- Demo-brugere får `garmin` og `DEMO_ACTIVITIES` (10 stk., `source 'demo'`) i `services/demo-plan.ts`.
+- Fixtures: `npx tsx scripts/make-fit-fixtures.ts` skriver rigtige .FIT-filer med SDK'ets encoder til `packages/shared/test/fixtures/fit/`. `fit.sdk-crosscheck.test.ts` kræver samme resumé fra SDK'et og vores dekoder. Web/app-specs bruger `@mundfuld/shared/testing/fit` (`packages/shared/test/fit-writer.ts`).
+- App: `expo-document-picker` (nyt native modul → **ny EAS-build**) + `File.arrayBuffer()`. Ikke testet på en rigtig telefon endnu.
+- **`@garmin/fitsdk` må aldrig blive en runtime-afhængighed:** FIT-licensen tillader brug af protokollen i egen software, men forbyder at distribuere SDK'et (pkt. 2c). Det er kun devDependency i `packages/shared` (fixtures + krydstest).
+- "Indsæt din egen Garmin-nøgle" er **ikke bygget** – Garmins Personal API er kun til egne data, ikke til en app med flere brugere (se beslutningsfilen).
+
 ## Database og data
 - Én Neon-database (`mundfuld-db`, Frankfurt) deles af lokal udvikling og produktion.
 - FCDB-felter = deklarationskolonnerne (kcal 359, protein 317, kulhydrat 318, fedt 141, fibre 168, sukker 245, salt 327); resten i `foods.extra`. Godkendt af Kristian.

@@ -6,6 +6,7 @@ import {
   ProfilePatchInput,
   type ProfileResponse,
   apiError,
+  knownBetaFeatures,
 } from '@mundfuld/shared';
 import { profiles } from '../db/schema.js';
 import { userIdOf } from '../middleware/require-auth.js';
@@ -18,6 +19,7 @@ export async function loadProfile(db: AppDb, userId: string): Promise<Profile | 
     kcalTarget: row.kcalTarget,
     proteinGTarget: row.proteinGTarget,
     autoSendTranscript: row.autoSendTranscript,
+    betaFeatures: knownBetaFeatures(row.betaFeatures),
   };
 }
 
@@ -54,7 +56,10 @@ export function profileRouter(getDb: () => AppDb): Router {
     res.json(body);
   });
 
-  /** Changes single settings (F11: "Send automatisk"). Without a profile row, targets stay null. */
+  /**
+   * Changes single settings (F11: "Send automatisk", beta features). Without a profile row,
+   * targets stay null. `betaFeatures` replaces the whole list.
+   */
   router.patch('/', async (req, res) => {
     const parsed = ProfilePatchInput.safeParse(req.body);
     if (!parsed.success) {
@@ -63,10 +68,17 @@ export function profileRouter(getDb: () => AppDb): Router {
     }
     const userId = userIdOf(res.locals);
     const db = getDb();
+    const set: Partial<typeof profiles.$inferInsert> = {};
+    if (parsed.data.autoSendTranscript !== undefined) {
+      set.autoSendTranscript = parsed.data.autoSendTranscript;
+    }
+    if (parsed.data.betaFeatures !== undefined) {
+      set.betaFeatures = knownBetaFeatures(parsed.data.betaFeatures);
+    }
     await db
       .insert(profiles)
-      .values({ userId, kcalTarget: null, proteinGTarget: null, ...parsed.data })
-      .onConflictDoUpdate({ target: profiles.userId, set: parsed.data });
+      .values({ userId, kcalTarget: null, proteinGTarget: null, ...set })
+      .onConflictDoUpdate({ target: profiles.userId, set });
     const body: ProfileResponse = { profile: await loadProfile(db, userId) };
     res.json(body);
   });

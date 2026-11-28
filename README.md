@@ -106,7 +106,7 @@ Choices worth mentioning:
 
 ## Privacy and security
 
-Diet data can be health data, so even as a portfolio project Mundfuld asks for explicit consent and 18+ at sign-up, stores data in the EU (Neon Frankfurt, Vercel `fra1`), and never stores photos or audio – they are sent to Anthropic (Claude) and ElevenLabs for processing only. Transcripts are cleared after 30 days by a cron job, and the user can export all their data as JSON or delete the account (cascading delete of everything). The app only tracks: it never asks for weight, height or age. Read the full (Danish) privacy page: **[mundfuld.app/privatliv](https://www.mundfuld.app/privatliv)**.
+Diet data can be health data, so even as a portfolio project Mundfuld asks for explicit consent and 18+ at sign-up, stores data in the EU (Neon Frankfurt, Vercel `fra1`), and never stores photos or audio – they are sent to Anthropic (Claude) and ElevenLabs for processing only. Transcripts are cleared after 30 days by a cron job, and the user can export all their data as JSON or delete the account (cascading delete of everything). The app only tracks: it never asks for weight, height or age. The beta "Garmin activity" reads a .FIT file on the device (browser or phone) and sends only date, sport, duration and the watch's calories to the server – GPS tracks and heart rate never leave the device. Read the full (Danish) privacy page: **[mundfuld.app/privatliv](https://www.mundfuld.app/privatliv)**.
 
 On the technical side: API keys exist only in server environment variables; `helmet` (CSP, HSTS, nosniff, frame options) on the API; every query filters on the user id from the session, never from the request body; all input is validated with Zod; cron endpoints require a bearer secret compared in constant time.
 
@@ -131,6 +131,7 @@ Other commands: `npm test`, `npm run lint`, `npm run format:check`, `npm run typ
 
 - **FCDB** – Marija Langwagen, Jette Jakobsen and Anders Poulsen: The Danish Food Composition Database, version 6.1, May 2026, National Food Institute, Technical University of Denmark. https://doi.org/10.11583/DTU.32312844 – licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Nutrition values come from it unchanged; see [data/README.md](data/README.md).
 - **Open Food Facts** – barcode products, data under the [Open Database License (ODbL)](https://opendatacommons.org/licenses/odbl/1-0/). Shown as "Data fra Open Food Facts" in the app.
+- **FIT protocol** (Garmin) – .FIT activity files are decoded on the device (beta) by a small decoder of our own; Garmin's FIT SDK is used only in development to generate test files and cross-check the decoder (its licence does not allow redistributing it).
 
 ## How this was built
 

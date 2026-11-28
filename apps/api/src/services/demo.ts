@@ -8,8 +8,8 @@ import {
   nutritionForGrams,
 } from '@mundfuld/shared';
 import type { Auth } from '../auth.js';
-import { diaryEntries, foods, profiles, sessions, users } from '../db/schema.js';
-import { DEMO_FOODS, DEMO_FOOD_IDS, demoDay } from './demo-plan.js';
+import { activities, diaryEntries, foods, profiles, sessions, users } from '../db/schema.js';
+import { DEMO_ACTIVITIES, DEMO_FOODS, DEMO_FOOD_IDS, demoDay } from './demo-plan.js';
 import type { AppDb } from './food-search.js';
 
 /** Demo users created in the last hour across all visitors (cheap global brake on abuse). */
@@ -138,6 +138,21 @@ export async function startDemo(
     });
   }
 
+  const activityValues: (typeof activities.$inferInsert)[] = DEMO_ACTIVITIES.filter(
+    (a) => a.daysAgo < DEMO_SEED_DAYS,
+  ).map((a) => {
+    const date = addIsoDays(opts.localDate, -a.daysAgo);
+    return {
+      userId,
+      date,
+      startedAt: new Date(`${date}T${a.utc}:00Z`),
+      sport: a.sport,
+      durationS: a.durationMin * 60,
+      kcal: a.kcal,
+      source: 'demo',
+    };
+  });
+
   await Promise.all([
     db.update(users).set({ isDemo: true, demoExpiresAt: expiresAt }).where(eq(users.id, userId)),
     db.update(sessions).set({ expiresAt }).where(eq(sessions.userId, userId)),
@@ -145,8 +160,11 @@ export async function startDemo(
       userId,
       kcalTarget: DEMO_TARGETS.kcal,
       proteinGTarget: DEMO_TARGETS.protein,
+      // The demo shows the Garmin beta (with demo activities) so it can be seen without a watch.
+      betaFeatures: ['garmin'],
     }),
     values.length > 0 ? db.insert(diaryEntries).values(values) : Promise.resolve(),
+    db.insert(activities).values(activityValues),
   ]);
 
   return { userId, expiresAt, entries: values.length, cookies: headers.getSetCookie() };
