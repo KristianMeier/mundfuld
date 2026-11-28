@@ -102,7 +102,7 @@
           },
           {
             "NSPrivacyAccessedAPIType": "NSPrivacyAccessedAPICategoryDiskSpace",
-            "NSPrivacyAccessedAPITypeReasons": ["E174.1", "85F4.1"]
+            "NSPrivacyAccessedAPITypeReasons": ["E174.1"]
           }
         ]
       },
@@ -144,7 +144,7 @@
       [
         "expo-camera",
         {
-          "cameraPermission": "Mundfuld bruger kameraet til at tage et billede af din mad eller scanne en stregkode. Billedet sendes til analyse for at finde maden og gemmes ikke af Mundfuld.",
+          "cameraPermission": "Mundfuld bruger kameraet til at tage et billede af din mad, som sendes til analyse og ikke gemmes af Mundfuld, eller til at scanne en stregkode, hvor kun nummeret sendes.",
           "microphonePermission": "Mundfuld bruger mikrofonen, når du fortæller, hvad du har spist. Optagelsen sendes til analyse for at finde maden og gemmes ikke af Mundfuld.",
           "barcodeScannerEnabled": true
         }
@@ -153,7 +153,7 @@
         "expo-image-picker",
         {
           "photosPermission": "Mundfuld bruger dine billeder, når du vælger et billede af din mad. Billedet sendes til analyse for at finde maden og gemmes ikke af Mundfuld.",
-          "cameraPermission": "Mundfuld bruger kameraet til at tage et billede af din mad eller scanne en stregkode. Billedet sendes til analyse for at finde maden og gemmes ikke af Mundfuld.",
+          "cameraPermission": "Mundfuld bruger kameraet til at tage et billede af din mad, som sendes til analyse og ikke gemmes af Mundfuld, eller til at scanne en stregkode, hvor kun nummeret sendes.",
           "microphonePermission": "Mundfuld bruger mikrofonen, når du fortæller, hvad du har spist. Optagelsen sendes til analyse for at finde maden og gemmes ikke af Mundfuld."
         }
       ],
