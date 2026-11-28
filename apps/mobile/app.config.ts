@@ -1,4 +1,5 @@
 import type { ConfigContext, ExpoConfig } from 'expo/config';
+import { withEntitlementsPlist } from 'expo/config-plugins';
 
 /**
  * app.json plus the parts of "Fortsæt med Google/Apple" that must stay out of a build until
@@ -23,11 +24,20 @@ export function withSocialLogin(config: ExpoConfig, env: NodeJS.ProcessEnv): Exp
   if (scheme) plugins.push(['@react-native-google-signin/google-signin', { iosUrlScheme: scheme }]);
   const apple = (env['EXPO_PUBLIC_APPLE_SIGN_IN'] ?? '').trim().toLowerCase() === 'true';
   if (apple) plugins.push('expo-apple-authentication');
-  return {
+  const result: ExpoConfig = {
     ...config,
     ios: { ...config.ios, ...(apple ? { usesAppleSignIn: true } : {}) },
     plugins,
   };
+  // SDK 58 applies an installed module's config plugin automatically, so expo-apple-authentication
+  // adds the Sign in with Apple entitlement even when it is not listed. Strip it while Apple
+  // sign-in is off: the App ID's provisioning profile does not have the capability yet.
+  return apple
+    ? result
+    : withEntitlementsPlist(result, (c) => {
+        delete c.modResults['com.apple.developer.applesignin'];
+        return c;
+      });
 }
 
 export default ({ config }: ConfigContext): ExpoConfig =>
