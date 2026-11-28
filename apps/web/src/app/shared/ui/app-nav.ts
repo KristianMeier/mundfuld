@@ -8,7 +8,7 @@ import { Icon } from './icon';
 import { Logo } from './logo';
 
 /** Pages without the app chrome (signed out, or the first-run goal step). */
-const BARE = ['/login', '/signup', '/onboarding'];
+const BARE = ['/login', '/signup', '/onboarding', '/samtykke'];
 /** Top-level destinations: the phone tab bar is shown only here (sub-pages have a back button). */
 const TOP_LEVEL = ['/', '/historik', '/indstillinger'];
 

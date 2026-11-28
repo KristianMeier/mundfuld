@@ -4,14 +4,17 @@ import { Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../core/auth/auth.service';
 import { da } from '../../shared/i18n/da';
 import { AuthShell } from './auth-shell';
+import { SocialButtons } from './social-buttons';
 
 export const MIN_PASSWORD_LENGTH = 10;
 
 @Component({
   selector: 'app-signup',
-  imports: [ReactiveFormsModule, RouterLink, AuthShell],
+  imports: [ReactiveFormsModule, RouterLink, AuthShell, SocialButtons],
   template: `
     <app-auth-shell>
+      <app-social-buttons [showConsentNote]="true" />
+
       <form class="card flex flex-col gap-4" [formGroup]="form" (ngSubmit)="submit()" novalidate>
         <h2 class="heading text-xl">{{ t.auth.signupTitle }}</h2>
 

@@ -1,5 +1,5 @@
 import type { Routes } from '@angular/router';
-import { authGuard, guestGuard, onboardedGuard } from './core/auth/guards';
+import { authGuard, consentGuard, guestGuard, onboardedGuard } from './core/auth/guards';
 
 export const routes: Routes = [
   {
@@ -57,6 +57,13 @@ export const routes: Routes = [
     canActivate: [authGuard],
     title: 'Kom i gang – Mundfuld.app',
     loadComponent: () => import('./features/goals/goals').then((m) => m.Goals),
+  },
+  {
+    // Google/Apple users accept health-data processing and confirm 18+ here (SPEC.md 11).
+    path: 'samtykke',
+    canActivate: [consentGuard],
+    title: 'Samtykke – Mundfuld.app',
+    loadComponent: () => import('./features/auth/consent').then((m) => m.Consent),
   },
   {
     path: 'login',

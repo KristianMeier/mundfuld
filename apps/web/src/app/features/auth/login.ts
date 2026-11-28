@@ -1,16 +1,17 @@
-import { Component, inject, input, signal } from '@angular/core';
+import { Component, computed, inject, input, signal } from '@angular/core';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { isDemoLogin } from '@mundfuld/shared';
-import { AuthService } from '../../core/auth/auth.service';
+import { AuthService, socialErrorMessage } from '../../core/auth/auth.service';
 import { localDateString } from '../../shared/format/date';
 import { da } from '../../shared/i18n/da';
 import { Icon } from '../../shared/ui/icon';
 import { AuthShell } from './auth-shell';
+import { SocialButtons } from './social-buttons';
 
 @Component({
   selector: 'app-login',
-  imports: [ReactiveFormsModule, RouterLink, AuthShell, Icon],
+  imports: [ReactiveFormsModule, RouterLink, AuthShell, Icon, SocialButtons],
   template: `
     <app-auth-shell>
       @if (slettet() === '1') {
@@ -19,11 +20,17 @@ import { AuthShell } from './auth-shell';
         </p>
       }
 
+      @if (socialError(); as message) {
+        <p class="alert" role="alert" data-testid="social-error">{{ message }}</p>
+      }
+
+      <app-social-buttons />
+
       <form class="card flex flex-col gap-4" [formGroup]="form" (ngSubmit)="submit()" novalidate>
         <h2 class="heading text-xl">{{ t.auth.loginTitle }}</h2>
 
-        @if (error()) {
-          <p class="alert" role="alert">{{ error() }}</p>
+        @if (formError()) {
+          <p class="alert" role="alert">{{ formError() }}</p>
         }
 
         <div>
@@ -104,10 +111,13 @@ export class Login {
 
   /** ?slettet=1 after account deletion (F11): shows a Danish confirmation. */
   readonly slettet = input<string | undefined>();
+  /** ?error=<code> when a Google/Apple login failed (Better Auth's errorCallbackURL). */
+  readonly error = input<string | undefined>();
+  protected readonly socialError = computed(() => socialErrorMessage(this.error()));
 
   protected readonly t = da;
   protected readonly busy = signal(false);
-  protected readonly error = signal<string | null>(null);
+  protected readonly formError = signal<string | null>(null);
   protected readonly submitted = signal(false);
   protected readonly demoBusy = signal(false);
   protected readonly demoError = signal<string | null>(null);
@@ -137,7 +147,7 @@ export class Login {
   }
 
   protected async submit(): Promise<void> {
-    this.error.set(null);
+    this.formError.set(null);
     const raw = this.form.getRawValue();
     // demo / demo: a fresh demo user instead of a real account (used as the app review login).
     if (isDemoLogin(raw.email, raw.password)) {
@@ -146,7 +156,7 @@ export class Login {
         await this.auth.startDemo(localDateString());
         await this.router.navigateByUrl('/');
       } catch (e) {
-        this.error.set(e instanceof Error ? e.message : da.common.genericError);
+        this.formError.set(e instanceof Error ? e.message : da.common.genericError);
       } finally {
         this.busy.set(false);
       }
@@ -160,7 +170,7 @@ export class Login {
       await this.auth.signIn(email.trim(), password);
       await this.router.navigateByUrl('/');
     } catch (e) {
-      this.error.set(e instanceof Error ? e.message : da.common.genericError);
+      this.formError.set(e instanceof Error ? e.message : da.common.genericError);
     } finally {
       this.busy.set(false);
     }

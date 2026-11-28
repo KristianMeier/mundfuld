@@ -4,6 +4,8 @@ import { AuthService } from '../../core/auth/auth.service';
 import { da } from '../../shared/i18n/da';
 import { Login } from './login';
 
+const noProviders = () => Promise.resolve({ google: false, apple: false });
+
 describe('Login – demo (F12)', () => {
   const startDemo = vi.fn();
   const signIn = vi.fn();
@@ -12,7 +14,10 @@ describe('Login – demo (F12)', () => {
     startDemo.mockReset().mockResolvedValue(undefined);
     await TestBed.configureTestingModule({
       imports: [Login],
-      providers: [provideRouter([]), { provide: AuthService, useValue: { startDemo, signIn } }],
+      providers: [
+        provideRouter([]),
+        { provide: AuthService, useValue: { startDemo, signIn, providers: noProviders } },
+      ],
     }).compileComponents();
     vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
   });
@@ -72,5 +77,44 @@ describe('Login – demo (F12)', () => {
     expect(signIn).not.toHaveBeenCalled();
     expect(el.querySelector('[role=alert]')).toBeNull();
     expect(TestBed.inject(Router).navigateByUrl).toHaveBeenCalledWith('/');
+  });
+});
+
+describe('Login – Google/Apple', () => {
+  async function render(providers: { google: boolean; apple: boolean }, error?: string) {
+    await TestBed.configureTestingModule({
+      imports: [Login],
+      providers: [
+        provideRouter([]),
+        {
+          provide: AuthService,
+          useValue: { providers: () => Promise.resolve(providers), signInSocial: vi.fn() },
+        },
+      ],
+    }).compileComponents();
+    const fixture = TestBed.createComponent(Login);
+    if (error) fixture.componentRef.setInput('error', error);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    return fixture.nativeElement as HTMLElement;
+  }
+
+  it('hides the buttons when no provider is configured', async () => {
+    const el = await render({ google: false, apple: false });
+    expect(el.querySelector('[data-testid^=social-]')).toBeNull();
+  });
+
+  it('shows the configured buttons', async () => {
+    const el = await render({ google: true, apple: true });
+    expect(el.querySelector('[data-testid=social-google]')).not.toBeNull();
+    expect(el.querySelector('[data-testid=social-apple]')).not.toBeNull();
+  });
+
+  it('explains a failed provider login from ?error=', async () => {
+    const el = await render({ google: true, apple: false }, 'account_not_linked');
+    expect(el.querySelector('[data-testid=social-error]')?.textContent).toContain(
+      da.auth.errors.accountNotLinked,
+    );
   });
 });

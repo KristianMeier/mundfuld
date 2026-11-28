@@ -11,6 +11,7 @@ import { SavedMealsService } from './core/api/saved-meals.service';
 import { AuthService } from './core/auth/auth.service';
 import { Login } from './features/auth/login';
 import { Signup } from './features/auth/signup';
+import { Consent } from './features/auth/consent';
 import { Diary } from './features/diary/diary';
 import { History } from './features/history/history';
 import { ReviewDraftService } from './features/log/review-draft';
@@ -85,6 +86,10 @@ beforeEach(async () => {
           startDemo: vi.fn(),
           signIn: vi.fn(),
           signUp: vi.fn(),
+          // Both buttons shown, so axe checks them too.
+          providers: vi.fn().mockResolvedValue({ google: true, apple: true }),
+          signInSocial: vi.fn(),
+          acceptConsent: vi.fn(),
         },
       },
       { provide: DiaryService, useValue: { day: vi.fn().mockResolvedValue(day) } },
@@ -147,6 +152,7 @@ describe('axe (serious/critical) on the main screens', () => {
   it.each([
     ['login', Login],
     ['signup', Signup],
+    ['consent', Consent],
     ['privacy', Privacy],
     ['diary', Diary],
     ['search', Search],

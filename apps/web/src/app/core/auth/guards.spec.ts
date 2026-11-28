@@ -8,7 +8,7 @@ import {
 } from '@angular/router';
 import { ProfileService } from '../api/profile.service';
 import { AuthService } from './auth.service';
-import { authGuard, guestGuard, onboardedGuard } from './guards';
+import { authGuard, consentGuard, guestGuard, onboardedGuard } from './guards';
 
 // Runs the guards exactly like the router does, so an inject() after `await`
 // (NG0203) would fail here too.
@@ -35,15 +35,34 @@ function setup(user: object | null, profile: object | null | Error) {
   });
 }
 
+const AT = '2026-11-28T10:00:00.000Z';
+const consented = { id: '1', healthDataConsentAt: AT, adultConfirmedAt: AT };
+
 describe('guards', () => {
   it('authGuard sends guests to /login', async () => {
     setup(null, null);
     expect(await run(authGuard)).toBe('/login');
   });
 
-  it('authGuard lets logged-in users through', async () => {
-    setup({ id: '1' }, null);
+  it('authGuard lets logged-in users with consent through', async () => {
+    setup(consented, null);
     expect(await run(authGuard)).toBe(true);
+  });
+
+  it('authGuard sends a Google/Apple user without consent to /samtykke', async () => {
+    setup({ id: '1', healthDataConsentAt: null, adultConfirmedAt: null }, null);
+    expect(await run(authGuard)).toBe('/samtykke');
+  });
+
+  it('consentGuard is only for signed-in users who still need it', async () => {
+    setup({ id: '1', healthDataConsentAt: null, adultConfirmedAt: null }, null);
+    expect(await run(consentGuard)).toBe(true);
+    TestBed.resetTestingModule();
+    setup(consented, null);
+    expect(await run(consentGuard)).toBe('/');
+    TestBed.resetTestingModule();
+    setup(null, null);
+    expect(await run(consentGuard)).toBe('/login');
   });
 
   it('guestGuard sends logged-in users to the app', async () => {

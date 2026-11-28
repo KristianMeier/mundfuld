@@ -4,6 +4,8 @@ import { AuthService } from '../../core/auth/auth.service';
 import { da } from '../../shared/i18n/da';
 import { Signup } from './signup';
 
+const noProviders = () => Promise.resolve({ google: false, apple: false });
+
 describe('Signup', () => {
   const signUp = vi.fn().mockResolvedValue(undefined);
 
@@ -11,7 +13,10 @@ describe('Signup', () => {
     signUp.mockClear();
     await TestBed.configureTestingModule({
       imports: [Signup],
-      providers: [provideRouter([]), { provide: AuthService, useValue: { signUp } }],
+      providers: [
+        provideRouter([]),
+        { provide: AuthService, useValue: { signUp, providers: noProviders } },
+      ],
     }).compileComponents();
   });
 
