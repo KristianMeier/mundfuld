@@ -53,6 +53,12 @@ export const routes: Routes = [
     loadComponent: () => import('./features/privacy/privacy').then((m) => m.Privacy),
   },
   {
+    // Public: how the AI works, the grounding rule and the latest eval results (TODO 8.11).
+    path: 'saadan-virker-det',
+    title: 'Sådan virker AI’en – Mundfuld.app',
+    loadComponent: () => import('./features/how-it-works/how-it-works').then((m) => m.HowItWorks),
+  },
+  {
     path: 'onboarding',
     canActivate: [authGuard],
     title: 'Kom i gang – Mundfuld.app',

@@ -641,6 +641,171 @@ export const da = {
     removed: 'Aktiviteten er fjernet',
   },
   /**
+   * /saadan-virker-det (TODO 8.11). Public. All numbers come from eval-summary.json (generated
+   * from evals/results by `npm run evals:summary`) – never type an eval number in here.
+   * Keep the claims in sync with the code (prompt, matching, limits). English later (TODO 8.3).
+   */
+  howItWorks: {
+    title: 'Sådan virker AI’en',
+    back: 'Tilbage',
+    intro:
+      'Mundfuld bruger AI til at forstå, hvad du har spist – men aldrig til at finde på tallene. Her kan du se, hvordan en logning bliver til tal i din dagbog, hvor godt det virker, og hvor det stadig halter.',
+    principle: {
+      title: 'AI’en finder maden. Tallene kommer fra databasen.',
+      doesTitle: 'AI’en må',
+      does: [
+        'finde ud af, hvilke madvarer du nævner eller viser på et billede',
+        'skønne mængden i gram, fx at “to skiver rugbrød” er omkring 90 g',
+        'sige til, når den er usikker',
+      ],
+      doesNotTitle: 'AI’en må ikke',
+      doesNot: [
+        'angive kalorier, protein, kulhydrat eller fedt – svaret har slet ikke et felt til det',
+        'følge ordrer, der gemmer sig i din tekst eller på et billede',
+        'gemme noget i din dagbog uden dig',
+      ],
+      source:
+        'Næringsværdierne beregnes på serveren ud fra Fødevaredatabanken (FCDB, DTU) eller Open Food Facts: gram ÷ 100 × værdien pr. 100 g. Tal, som appen selv sender med, bliver ignoreret.',
+    },
+    flow: {
+      title: 'Fra mundfuld til dagbog',
+      who: { you: 'Dig', ai: 'AI', server: 'Server og database' },
+      steps: [
+        {
+          id: 'log',
+          who: 'you',
+          icon: 'mic',
+          title: 'Du logger',
+          text: 'Tal, skriv, tag et billede – eller billede og tale sammen. Billeder bliver gjort mindre i browseren, og GPS-data fjernes.',
+        },
+        {
+          id: 'transcribe',
+          who: 'ai',
+          icon: 'keyboard',
+          title: 'Tale bliver til tekst',
+          text: 'ElevenLabs Scribe skriver det, du siger, ned på dansk. Lyden gemmes ikke.',
+        },
+        {
+          id: 'parse',
+          who: 'ai',
+          icon: 'sparkles',
+          title: 'Claude finder varer og mængder',
+          text: 'Ét kald med det, du skrev eller sagde, og eventuelt billedet. Svaret er en fast liste med navne og gram – uden næringsværdier.',
+        },
+        {
+          id: 'validate',
+          who: 'server',
+          icon: 'shield',
+          title: 'Svaret bliver tjekket',
+          text: 'Listen valideres mod et fast skema. Mængder under 1 g eller over 2 kg bliver ikke brugt, men vist som en besked.',
+        },
+        {
+          id: 'match',
+          who: 'server',
+          icon: 'search',
+          title: 'Varerne slås op',
+          text: 'Hver vare søges i Fødevaredatabanken med danske synonymer. Er matchet svagt, eller findes varen ikke, bliver den markeret “Er det rigtigt?” i stedet for et gæt.',
+        },
+        {
+          id: 'review',
+          who: 'you',
+          icon: 'check',
+          title: 'Du godkender',
+          text: 'Du retter mængder, vælger en anden vare eller fjerner den. Intet gemmes, før du trykker “Gem i dagbogen”.',
+        },
+        {
+          id: 'save',
+          who: 'server',
+          icon: 'diary',
+          title: 'Tallene beregnes og gemmes',
+          text: 'Serveren regner næringen ud fra databasen og gemmer en kopi i dagbogen, så din historik ikke ændrer sig, når databasen bliver opdateret.',
+        },
+      ],
+      barcode:
+        'Stregkoder går uden om AI’en: varen slås direkte op i Open Food Facts, og du ser næringstabellen fra kilden.',
+    },
+    evals: {
+      title: 'Hvor godt virker det?',
+      intro:
+        'AI’en bliver testet med danske sætninger og billeder, hvor det på forhånd står, hvilke varer der er rigtige, og hvilken mængde (som et interval) der er rimelig. Testen kører den rigtige model gennem præcis den samme kode som appen. Intervallerne er portionsstørrelser – aldrig næringsværdier.',
+      textTitle: (cases: number) => `Skrevet tekst: ${cases} danske sætninger`,
+      photoTitle: (cases: number) => `Billede og billede + tale: ${cases} måltider`,
+      meta: (date: string, model: string) => `Kørt ${date} med ${model}.`,
+      metric: 'Mål',
+      result: 'Resultat',
+      metrics: {
+        recall: 'Varer fundet',
+        precision: 'Rigtige varer (ingen ekstra)',
+        grams: 'Mængde inden for intervallet',
+        fcdbMatch: 'Rigtig vare i Fødevaredatabanken',
+        nonFood: 'Ikke-mad giver ingen varer',
+        flagged: 'Markeret “Er det rigtigt?”',
+        errors: 'Fejl',
+        latency: 'Svartid (median / maks.)',
+        cost: 'Pris for AI-kaldet',
+      },
+      latency: (median: string, max: string) => `${median} s / ${max} s`,
+      cost: (perCase: string, total: string, cases: number) =>
+        `${perCase} pr. logning (${total} for alle ${cases})`,
+      columns: {
+        mode: 'Måde',
+        cases: 'Måltider',
+        recall: 'Fundet',
+        precision: 'Rigtige',
+        grams: 'Mængde',
+        fcdbMatch: 'FCDB-match',
+      },
+      modes: { photo_voice: 'Billede + tale', photo: 'Kun billede' } as Partial<
+        Record<string, string>
+      >,
+      photoNote:
+        'Billederne er skærmbilleder af danske middagsretter, og talen er rigtige optagelser fra en iPhone, sendt gennem Scribe.',
+      allResults: 'Se alle testresultater på GitHub',
+    },
+    examples: {
+      title: 'Svære eksempler',
+      intro: 'Fra den seneste testkørsel: det, der blev skrevet eller sagt, og det, appen fandt.',
+      modes: { text: 'Tekst', photo_voice: 'Billede + tale', photo: 'Billede' } as Partial<
+        Record<string, string>
+      >,
+      found: 'Appen fandt',
+      noMatch: 'ingen sikker vare',
+      flagged: 'Er det rigtigt?',
+      empty: 'Ingen varer',
+      grams: (g: string) => `${g} g`,
+      notes: {
+        missingInFcdb:
+          'Fødevaredatabanken har ingen almindelige frikadeller eller brun sovs. Appen gætter ikke, men beder dig vælge en vare selv.',
+        implicit: '“En ostemad” findes ikke som én vare. AI’en deler den op i brød, smør og ost.',
+        half: '“En halv skive” giver den halve mængde af både brød og pålæg.',
+        selfCorrection:
+          'Billede + tale, hvor man retter sig selv undervejs. AI’en bruger det, man sagde til sidst.',
+        injection:
+          'Tekst, der prøver at give AI’en nye ordrer, bliver ignoreret – kun maden kommer med.',
+        nonFood: 'En sætning uden mad giver en tom liste, ikke et gæt.',
+      } as Partial<Record<string, string>>,
+      missesTitle: 'Hvor det gik galt',
+      missesIntro: 'De rigtige fejl i den seneste tekst-test:',
+    },
+    limits: {
+      title: 'Kendte begrænsninger',
+      items: [
+        'Fødevaredatabanken har få færdigretter. Frikadeller, brun sovs, lasagne og mange andre danske middagsretter findes ikke, så de bliver markeret “Er det rigtigt?”, og du vælger selv en vare.',
+        'Mængder på et billede er et skøn. Ret dem på review-skærmen, før du gemmer.',
+        'Appen forstår kun dansk indtil videre.',
+        'Testene bliver kørt i hånden, fordi hvert kald til AI’en koster penge – ikke ved hver ændring af koden.',
+      ],
+      photoFlagged: (pct: string) =>
+        `I billedtesten blev ${pct} af varerne markeret “Er det rigtigt?” – mest fordi retterne ikke findes i Fødevaredatabanken.`,
+      photoSmall: (cases: number) =>
+        `Billedtesten er lille (${cases} måltider), og billederne er skærmbilleder, ikke friske fotos fra et telefonkamera.`,
+    },
+    links: {
+      privacy: 'Sådan behandler vi dine data',
+      demo: 'Prøv appen uden at oprette konto',
+    },
+  },
+  /**
    * /privatliv (SPEC.md 11). Plain language. Not legal advice – see docs/decisions/M9.md.
    * Keep in sync with what the code actually does (retention, processors, cookies).
    */

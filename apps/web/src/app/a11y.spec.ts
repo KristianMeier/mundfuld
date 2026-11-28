@@ -16,6 +16,7 @@ import { Consent } from './features/auth/consent';
 import { Diary } from './features/diary/diary';
 import { History } from './features/history/history';
 import { ReviewDraftService } from './features/log/review-draft';
+import { HowItWorks } from './features/how-it-works/how-it-works';
 import { Privacy } from './features/privacy/privacy';
 import { Search } from './features/search/search';
 import { Settings } from './features/settings/settings';
@@ -182,6 +183,7 @@ describe('axe (serious/critical) on the main screens', () => {
     ['signup', Signup],
     ['consent', Consent],
     ['privacy', Privacy],
+    ['how it works', HowItWorks],
     ['diary', Diary],
     ['search', Search],
     ['history', History],

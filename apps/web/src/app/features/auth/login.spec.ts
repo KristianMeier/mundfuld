@@ -43,6 +43,13 @@ describe('Login – demo (F12)', () => {
     expect(el.querySelector('#demo-consent a')?.getAttribute('href')).toBe('/privatliv');
   });
 
+  it('links to "Sådan virker AI’en" and the privacy page in the footer', async () => {
+    const { el } = await setup();
+    const links = [...el.querySelectorAll('[data-testid=login-footer] a')];
+    expect(links.map((a) => a.getAttribute('href'))).toEqual(['/saadan-virker-det', '/privatliv']);
+    expect(links[0]?.textContent?.trim()).toBe(da.howItWorks.title);
+  });
+
   it('starts the demo with the local date and opens the diary', async () => {
     const { click } = await setup();
     await click();
