@@ -8,7 +8,7 @@ import {
   normalizeBarcode,
 } from '@mundfuld/shared';
 import { type BarcodeScanningResult, CameraView, useCameraPermissions } from 'expo-camera';
-import { Stack, router, useLocalSearchParams } from 'expo-router';
+import { type Href, Stack, router, useLocalSearchParams } from 'expo-router';
 import { DIARY_HREF } from '@/lib/routes';
 import * as WebBrowser from 'expo-web-browser';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -25,10 +25,13 @@ import {
   Card,
   Header,
   IconWell,
+  ListGroup,
+  ListRow,
   Loading,
   Screen,
   T,
   TextField,
+  useAnnounce,
 } from '@/components/ui';
 import { da } from '@/i18n/da';
 import { ApiError } from '@/lib/api';
@@ -206,10 +209,11 @@ export default function BarcodeScreen() {
         items: [{ foodId: p.food.id, ...amount, logSource: 'barcode' }],
       });
       haptic.success();
-      leave();
+      // Feedback wherever the scan started (Søg tab, "Tilføj" sheet, diary): close the modals
+      // and show that day in the diary, where the new row highlights.
+      router.dismissTo({ pathname: '/', params: { dato: date } } as Href);
     } catch (err) {
       setError(errorMessage(err));
-    } finally {
       setBusy(false);
     }
   }
@@ -219,6 +223,9 @@ export default function BarcodeScreen() {
   }
 
   const back = view === 'scan' ? leave : scanAgain;
+  const live = view === 'scan' && scanning;
+  // VoiceOver: say where to hold the code when the live camera opens.
+  useAnnounce(live ? da.barcode.frameHint : null);
 
   const toolbar = (
     <>
@@ -266,7 +273,7 @@ export default function BarcodeScreen() {
 
   // DESIGN-APP.md "Stregkode: full-screen modal with live camera": the preview fills the
   // screen under the bar, a frame shows where to hold the code, "Indtast tal" at the bottom.
-  if (view === 'scan' && scanning) {
+  if (live) {
     return (
       <View style={styles.live}>
         {toolbar}
@@ -280,7 +287,7 @@ export default function BarcodeScreen() {
         />
         <View style={styles.frame} pointerEvents="none">
           <View style={[styles.frameBox, { borderColor: colors.plateRing }]} />
-          <T variant="smallStrong" style={styles.frameHint} accessibilityLiveRegion="polite">
+          <T variant="smallStrong" style={styles.frameHint}>
             {da.barcode.frameHint}
           </T>
         </View>
@@ -451,31 +458,27 @@ export default function BarcodeScreen() {
                 );
               })}
             </View>
-
-            <T variant="caption" tone="muted">
-              {`${da.barcode.attribution} (`}
-              <T
-                variant="caption"
-                tone="accent"
-                accessibilityRole="link"
-                onPress={() => void WebBrowser.openBrowserAsync(da.barcode.licenseUrl)}
-              >
-                {da.barcode.license}
-              </T>
-              {') · '}
-              <T
-                variant="caption"
-                tone="accent"
-                accessibilityRole="link"
-                onPress={() =>
-                  void WebBrowser.openBrowserAsync(da.barcode.productUrl(product.barcode))
-                }
-              >
-                {product.barcode}
-              </T>
-              {` · ${da.barcode.checkData}`}
-            </T>
           </Card>
+
+          <ListGroup footer={`${da.barcode.attribution}. ${da.barcode.checkData}`}>
+            <ListRow
+              icon="externalLink"
+              label={da.barcode.productPage}
+              sublabel={product.barcode}
+              external
+              accessibilityRole="link"
+              onPress={() =>
+                void WebBrowser.openBrowserAsync(da.barcode.productUrl(product.barcode))
+              }
+            />
+            <ListRow
+              icon="info"
+              label={da.barcode.licenseRow}
+              external
+              accessibilityRole="link"
+              onPress={() => void WebBrowser.openBrowserAsync(da.barcode.licenseUrl)}
+            />
+          </ListGroup>
 
           {!product.complete ? (
             <Alert
@@ -502,7 +505,7 @@ export default function BarcodeScreen() {
               />
               <MealPicker value={meal} onChange={setMeal} label={da.barcode.meal} />
               <Button
-                label={busy ? da.common.loading : da.barcode.save}
+                label={busy ? da.review.saving : da.barcode.save}
                 icon="check"
                 onPress={() => void save(product)}
                 disabled={!amount}
