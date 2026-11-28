@@ -100,19 +100,22 @@ export const da = {
       accountNotLinked:
         'Der findes allerede en konto med den e-mail. Log ind med e-mail og adgangskode.',
     },
-    demoFailed: 'Demoen kunne ikke starte. Prøv igen om lidt.',
+    demoFailed: 'Prøveadgangen kunne ikke starte. Prøv igen om lidt.',
     demoButton: 'Prøv uden at oprette konto',
-    demoStarting: 'Gør demoen klar…',
+    demoStarting: 'Gør prøveadgangen klar…',
     demoConsent:
-      'Demoen viser 14 dages eksempeldata og slettes efter 24 timer. Det, du skriver, siger eller tager billeder af, sendes til Anthropic (Claude) og ElevenLabs for at finde maden – billeder og lyd gemmes ikke. Når du starter demoen, bekræfter du, at du er mindst 18 år, og giver samtykke til det.',
+      'Prøveadgangen viser 14 dages eksempeldata og slettes efter 24 timer. Det, du skriver, siger eller tager billeder af, sendes til Anthropic (Claude) og ElevenLabs for at finde maden – billeder og lyd gemmes ikke. Når du starter prøveadgangen, bekræfter du, at du er mindst 18 år, og giver samtykke til det.',
     brandHeadline: 'Sig, hvad du spiste. Mundfuld finder kalorierne.',
     /** The login screen's first view: three choices, then "Log ind" reveals the e-mail form. */
     welcomeTitle: 'Kom i gang',
     loginWithEmail: 'Log ind',
     loginWithEmailLabel: 'Log ind med e-mail',
     backToChoices: 'Andre muligheder',
-    demoAlertTitle: 'Prøv uden at oprette konto',
-    demoStart: 'Start demo',
+    /** User-facing it is "prøveadgang", never "demo" (App Store 2.2); code keeps "demo". */
+    demoAlertTitle: 'Prøv uden konto',
+    demoStart: 'Start',
+    /** Sign-up's quiet way back to the login screen's three choices. */
+    backToLogin: 'Tilbage til valgmuligheder',
   },
   diary: {
     today: 'I dag',
@@ -244,16 +247,16 @@ export const da = {
   diaryExtra: {
     demo: {
       row: (hours: number) =>
-        hours < 1 ? 'Demo – slettes om under 1 t' : `Demo – slettes om ${hours} t`,
-      rowNoTime: 'Demo – slettes efter 24 timer',
+        hours < 1 ? 'Prøveadgang – slettes om under 1 t' : `Prøveadgang – slettes om ${hours} t`,
+      rowNoTime: 'Prøveadgang – slettes efter 24 timer',
       create: 'Opret konto',
-      createLabel: 'Opret en rigtig konto. Demoen og dens data slettes.',
+      createLabel: 'Opret en rigtig konto. Prøveadgangen og dens data slettes.',
       confirmTitle: 'Opret en rigtig konto?',
-      confirmText: 'Demoen og alle dens data slettes nu. Det kan ikke fortrydes.',
-      confirmCreate: 'Slet demo og opret konto',
-      logoutTitle: 'Afslut demoen?',
-      confirmLogout: 'Slet demo og log ud',
-      ending: 'Sletter demoen…',
+      confirmText: 'Prøveadgangen og alle dens data slettes nu. Det kan ikke fortrydes.',
+      confirmCreate: 'Slet og opret konto',
+      logoutTitle: 'Afslut prøveadgangen?',
+      confirmLogout: 'Slet og log ud',
+      ending: 'Sletter prøveadgangen…',
     },
     undo: 'Fortryd',
     undoLabel: (name: string) => `Fortryd sletning af ${name}`,
@@ -523,6 +526,19 @@ export const da = {
     colDay: 'Dag',
     colKcal: 'kcal',
     colProtein: 'Protein (g)',
+    /** VoiceOver for a table row: "Mandag 24. nov., 1.850 kcal, 82 g protein". */
+    dayRowLabel: (day: string, date: string, kcal: string, protein: string, over: boolean) =>
+      `${day} ${date}, ${kcal} kcal, ${protein} g protein${over ? ', over målet' : ''}`,
+    dayRowEmptyLabel: (day: string, date: string) => `${day} ${date}, intet logget`,
+    dayRowHint: 'Åbner dagen i dagbogen',
+    weekRowLabel: (week: string, range: string, kcal: string, protein: string, basis: string) =>
+      `${week}, ${range}, ${kcal} kcal pr. dag, ${protein} g protein pr. dag. ${basis}`,
+    weekRowEmptyLabel: (week: string, range: string) => `${week}, ${range}, intet logget`,
+    /** The stacked tables at large text sizes: the numbers with their units. */
+    kcalValue: (kcal: string) => `${kcal} kcal`,
+    proteinValue: (g: string) => `${g} g protein`,
+    kcalPerDayValue: (kcal: string) => `${kcal} kcal pr. dag`,
+    proteinPerDayValue: (g: string) => `${g} g protein pr. dag`,
     /** Uge · Måned (DESIGN-APP.md "Historik"). */
     rangeLabel: 'Vis',
     week: 'Uge',
@@ -617,10 +633,6 @@ export const da = {
     betaRow: 'Ekstra funktioner',
     betaRowValue: (n: number) => `${n} slået til`,
     betaRowLabel: (n: number) => `Ekstra funktioner, ${n} slået til`,
-    /** "Log ud" for a demo user: the demo is deleted (DELETE /api/me), so ask first. */
-    demoLogoutTitle: 'Afslut demoen?',
-    demoLogoutText: 'Demoen og dine data slettes.',
-    demoLogoutConfirm: 'Log ud og slet',
   },
   // --- end of M11 step 4 ---
   /** Indstillinger → "Ekstra funktioner" (App Store 2.2: no "beta" wording in the app). */
@@ -688,7 +700,7 @@ export const da = {
       return h > 0 ? `${h} t ${min % 60} min` : `${min} min`;
     },
     noKcal: 'ingen kalorier i filen',
-    demo: 'demo',
+    demo: 'eksempel',
     kcalNote: 'Kalorier som uret har registreret dem (kan indeholde hvileforbrænding).',
     burned: 'forbrændt',
     goalPlusBurned: (goal: string, burned: string) => `${goal} + ${burned} forbrændt`,

@@ -131,7 +131,7 @@ describe('demo helpers', () => {
     expect(demoHoursLeft('2026-11-28T12:20:00Z', now)).toBe(1);
     expect(demoHoursLeft('2026-11-28T11:00:00Z', now)).toBe(0);
     expect(demoHoursLeft(null, now)).toBeNull();
-    expect(demoRowText('2026-11-29T11:00:00Z', now)).toBe('Demo – slettes om 23 t');
+    expect(demoRowText('2026-11-29T11:00:00Z', now)).toBe('Prøveadgang – slettes om 23 t');
     expect(demoRowText(null, now)).toBe(da.diaryExtra.demo.rowNoTime);
   });
 
@@ -144,8 +144,10 @@ describe('demo helpers', () => {
   it('asks first, then deletes the demo and signs out', async () => {
     const api = { deleteAccount: jest.fn(async () => undefined) };
     const signOut = jest.fn(async () => undefined);
+    const onConfirmed = jest.fn(() => expect(api.deleteAccount).not.toHaveBeenCalled());
     answerAlert(da.diaryExtra.demo.confirmLogout);
-    await expect(confirmEndDemo({ api, signOut }, 'login')).resolves.toBe(true);
+    await expect(confirmEndDemo({ api, signOut, onConfirmed }, 'login')).resolves.toBe(true);
+    expect(onConfirmed).toHaveBeenCalledTimes(1);
     expect(api.deleteAccount).toHaveBeenCalled();
     expect(signOut).toHaveBeenCalled();
   });
@@ -153,8 +155,10 @@ describe('demo helpers', () => {
   it('does nothing when cancelled, and keeps the session when the delete fails', async () => {
     const api = { deleteAccount: jest.fn(async () => undefined) };
     const signOut = jest.fn(async () => undefined);
+    const onConfirmed = jest.fn();
     answerAlert(da.common.cancel);
-    await expect(confirmEndDemo({ api, signOut })).resolves.toBe(false);
+    await expect(confirmEndDemo({ api, signOut, onConfirmed })).resolves.toBe(false);
+    expect(onConfirmed).not.toHaveBeenCalled();
     expect(api.deleteAccount).not.toHaveBeenCalled();
 
     api.deleteAccount.mockRejectedValueOnce(new Error('Ingen forbindelse'));
