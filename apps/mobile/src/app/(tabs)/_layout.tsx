@@ -6,6 +6,7 @@ import { T } from '@/components/ui';
 import { da } from '@/i18n/da';
 import { haptic } from '@/lib/haptics';
 import { SPACE } from '@/theme/tokens';
+import { useQuickActions } from '@/lib/quick-actions';
 import { useTheme } from '@/theme/use-theme';
 
 /**
@@ -17,6 +18,8 @@ import { useTheme } from '@/theme/use-theme';
  */
 export default function TabsLayout() {
   const { colors } = useTheme();
+  // Long-press the app icon: Log med stemme · Tag billede · Scan stregkode.
+  useQuickActions();
   return (
     <NativeTabs tintColor={colors.accent} minimizeBehavior="onScrollDown">
       <NativeTabs.BottomAccessory>

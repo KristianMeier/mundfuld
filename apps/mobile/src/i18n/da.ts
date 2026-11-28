@@ -27,6 +27,12 @@ const SPORTS: Partial<Record<string, string>> = {
 
 export const da = {
   appName: 'Mundfuld.app',
+  /** Long-press the app icon (DESIGN-APP.md "Native-only features"). */
+  quickActions: {
+    voice: 'Log med stemme',
+    photo: 'Tag billede',
+    barcode: 'Scan stregkode',
+  },
   tagline: 'Log din mad med billede, tale eller tekst.',
   tabs: {
     diary: 'I dag',

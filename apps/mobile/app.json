@@ -71,7 +71,38 @@
       ],
       "@react-native-community/datetimepicker",
       "expo-asset",
-      "expo-font"
+      "expo-font",
+      [
+        "expo-quick-actions",
+        {
+          "iosActions": [
+            {
+              "id": "log-voice",
+              "title": "Log med stemme",
+              "icon": "symbol:mic.fill",
+              "params": {
+                "href": "/log?mode=voice"
+              }
+            },
+            {
+              "id": "log-photo",
+              "title": "Tag billede",
+              "icon": "symbol:camera",
+              "params": {
+                "href": "/log?mode=photo"
+              }
+            },
+            {
+              "id": "barcode",
+              "title": "Scan stregkode",
+              "icon": "symbol:barcode.viewfinder",
+              "params": {
+                "href": "/barcode"
+              }
+            }
+          ]
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true

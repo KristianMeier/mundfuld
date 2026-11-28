@@ -205,3 +205,17 @@ jest.mock('expo-router', () => {
   });
   return { ...actual, Stack, Link };
 });
+
+// App icon quick actions: registering does nothing; src/__tests__/quick-actions.test.ts checks
+// the items and their hrefs.
+jest.mock('expo-quick-actions', () => ({
+  setItems: jest.fn(async () => undefined),
+  isSupported: async () => true,
+  addListener: () => ({ remove: () => undefined }),
+  initial: undefined,
+  maxCount: 4,
+}));
+jest.mock('expo-quick-actions/router', () => ({
+  useQuickActionRouting: jest.fn(),
+  isRouterAction: () => true,
+}));
