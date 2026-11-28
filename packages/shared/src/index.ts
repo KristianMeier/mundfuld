@@ -11,3 +11,4 @@ export * from './barcode.js';
 export * from './saved-meals.js';
 export * from './demo.js';
 export * from './icons.js';
+export * from './auth.js';

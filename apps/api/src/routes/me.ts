@@ -1,12 +1,24 @@
 import { Router } from 'express';
 import { fromNodeHeaders } from 'better-auth/node';
-import { DeleteAccountInput, IsoDate, apiError, exportFileName } from '@mundfuld/shared';
+import { eq, sql } from 'drizzle-orm';
+import {
+  ConsentInput,
+  DeleteAccountInput,
+  IsoDate,
+  apiError,
+  exportFileName,
+} from '@mundfuld/shared';
 import type { Auth } from '../auth.js';
-import { userIdOf } from '../middleware/require-auth.js';
+import { users } from '../db/schema.js';
+import { requireConsent, userIdOf } from '../middleware/require-auth.js';
 import { deleteUserData, exportUserData, listDataSources } from '../services/account.js';
 import type { AppDb } from '../services/food-search.js';
 
-/** Mounted behind requireAuth. The user's own account: export, delete, data sources (F11). */
+/**
+ * Mounted behind requireAuth with `allowWithoutConsent`: export, delete and consent work for a
+ * Google/Apple user who has not accepted yet (they may want to leave instead); the rest
+ * checks consent itself. The user's own account: export, delete, data sources (F11).
+ */
 export function meRouter(getDb: () => AppDb, getAuth: () => Auth): Router {
   const router = Router();
 
@@ -24,8 +36,35 @@ export function meRouter(getDb: () => AppDb, getAuth: () => Auth): Router {
     res.json(data);
   });
 
-  router.get('/sources', async (_req, res) => {
+  router.get('/sources', requireConsent, async (_req, res) => {
     res.json(await listDataSources(getDb()));
+  });
+
+  /**
+   * Consent for users created through Google or Apple (they never saw the sign-up form).
+   * Body { healthDataConsent: true, isAdult: true }. Existing timestamps are kept.
+   */
+  router.post('/consent', async (req, res) => {
+    if (!ConsentInput.safeParse(req.body).success) {
+      res
+        .status(400)
+        .json(
+          apiError(
+            'VALIDATION_FAILED',
+            'Sæt kryds i begge felter: samtykke og at du er mindst 18 år.',
+          ),
+        );
+      return;
+    }
+    await getDb()
+      .update(users)
+      .set({
+        healthDataConsentAt: sql`coalesce(${users.healthDataConsentAt}, now())`,
+        adultConfirmedAt: sql`coalesce(${users.adultConfirmedAt}, now())`,
+      })
+      .where(eq(users.id, userIdOf(res.locals)));
+    res.set('Cache-Control', 'no-store');
+    res.status(204).end();
   });
 
   /**

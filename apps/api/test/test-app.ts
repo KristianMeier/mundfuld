@@ -6,6 +6,7 @@ import { type FoodParser, createMockParser } from '../src/services/claude.js';
 import type { AppDb } from '../src/services/food-search.js';
 import { type Transcriber, createMockTranscriber } from '../src/services/scribe.js';
 import type { OffClient } from '../src/services/off.js';
+import type { SocialProvidersConfig } from '../src/services/social-auth.js';
 import { fixtureOffClient } from './off.js';
 import { createTestDb } from './test-db.js';
 
@@ -23,6 +24,8 @@ export type TestAppOptions = {
   demoAiLimit?: number;
   demoPerIpPerHour?: number;
   demoMaxPerHour?: number;
+  /** Google/Apple config (default: none, so env keys never leak into tests). Never real keys. */
+  socialProviders?: SocialProvidersConfig;
   /** CRON_SECRET for the cron routes (default: none, so they refuse everything). */
   cronSecret?: string;
 };
@@ -37,6 +40,7 @@ export async function createTestApp(opts: TestAppOptions = {}): Promise<{
   const auth = createAuth(db, {
     baseURL: TEST_ORIGIN,
     secret: 'test-secret-for-vitest-only-0123456789',
+    socialProviders: opts.socialProviders ?? {},
   });
   const parser = opts.parser ?? createMockParser();
   const transcriber = opts.transcriber ?? createMockTranscriber();

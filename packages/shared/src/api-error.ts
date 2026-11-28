@@ -29,6 +29,7 @@ export const ErrorCode = z.enum([
   'OFF_UNAVAILABLE',
   'DEMO_BUSY',
   'DEMO_EXPIRED',
+  'CONSENT_REQUIRED',
   'EMPTY_MEAL',
   'TOO_MANY',
   'INTERNAL_ERROR',
