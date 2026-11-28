@@ -1,5 +1,5 @@
 import { fireEvent, renderRouter, screen, waitFor } from 'expo-router/testing-library';
-import DiaryScreen from '@/app/(tabs)/index';
+import DiaryScreen from '@/app/(tabs)/(diary)/index';
 import { da } from '@/i18n/da';
 import { formatDayDa, localDateString } from '@/lib/format';
 import { type Routes, dayWith, entry, fakeFetch, layoutWith } from '@/test-utils/fake-api';

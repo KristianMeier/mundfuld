@@ -21,6 +21,7 @@ import {
   skippedLabel,
   unmatchedCount,
 } from '@/lib/review';
+import { haptic } from '@/lib/haptics';
 import { startPick } from '@/lib/pick-store';
 import { useSession } from '@/lib/session';
 import { MIN_TOUCH, RADIUS, SPACE } from '@/theme/tokens';
@@ -79,7 +80,7 @@ export function ReviewView({
       }
       setOpen((o) => ({ ...o, [target]: 'none' }));
     });
-    router.push('/search?pick=1');
+    router.push('/pick');
   }
 
   const totals = reviewTotals(rows);
@@ -127,6 +128,7 @@ export function ReviewView({
     setBusy(true);
     try {
       await api.saveEntries(body);
+      haptic.success();
       onSaved();
     } catch (err) {
       setError(errorInfo(err).message);
@@ -328,9 +330,9 @@ function ReviewLine({
             {sourceLabel(c)}
           </T>
           {row.needsReview ? (
-            <View style={[styles.badge, { backgroundColor: colors.accentSoft }]}>
-              <Icon name="info" size={14} color={colors.accent} />
-              <T variant="caption" tone="accent">
+            <View style={styles.badge}>
+              <Icon name="question" size={15} color={colors.warning} />
+              <T variant="footnote" tone="muted">
                 {da.review.needsReview}
               </T>
             </View>

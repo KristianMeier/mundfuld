@@ -1,5 +1,5 @@
 import { fireEvent, renderRouter, screen, waitFor } from 'expo-router/testing-library';
-import SearchScreen from '@/app/search';
+import { SearchScreen } from '@/screens/search-screen';
 import { da } from '@/i18n/da';
 import { cancelPick, isPicking, startPick } from '@/lib/pick-store';
 import {
@@ -44,17 +44,23 @@ function routes(extra: Routes = {}): Routes {
   };
 }
 
-async function renderSearch(r: Routes, url = '/search?dato=2026-11-26&maaltid=lunch') {
+async function renderSearch(r: Routes, url = '/add?dato=2026-11-26&maaltid=lunch') {
   const { fetchImpl, calls } = fakeFetch(r);
   await renderRouter(
-    { _layout: layoutWith(fetchImpl), index: () => null, search: SearchScreen },
+    {
+      _layout: layoutWith(fetchImpl),
+      index: () => null,
+      add: () => <SearchScreen mode="add" />,
+      pick: () => <SearchScreen mode="pick" />,
+      'search/index': () => <SearchScreen mode="tab" />,
+    },
     { initialUrl: url },
   );
   return calls;
 }
 
 async function searchAndOpen() {
-  await fireEvent.changeText(await screen.findByLabelText(t.label), 'rugbrød');
+  await fireEvent.changeText(await screen.findByTestId('search-input'), 'rugbrød');
   await fireEvent.press(await screen.findByRole('button', { name: /^Rugbrød, fuldkorn/ }));
   await screen.findByLabelText(da.search.count);
 }
@@ -135,7 +141,7 @@ describe('search screen', () => {
         },
       }),
     );
-    await fireEvent.changeText(await screen.findByLabelText(t.label), 'skyr');
+    await fireEvent.changeText(await screen.findByTestId('search-input'), 'skyr');
     expect(await screen.findByText(t.noResults)).toBeTruthy();
     expect(calls.some((c) => c.path.includes('/search/off'))).toBe(false);
     await fireEvent.press(screen.getByRole('button', { name: t.offSearch }));
@@ -186,7 +192,7 @@ describe('search screen', () => {
         },
       }),
     );
-    await fireEvent.changeText(await screen.findByLabelText(t.label), 'rugbrød');
+    await fireEvent.changeText(await screen.findByTestId('search-input'), 'rugbrød');
     expect(await screen.findByText(new RegExp(t.incomplete))).toBeTruthy();
     await fireEvent.press(screen.getByRole('button', { name: /^Rugbrød, fuldkorn/ }));
     expect(await screen.findByText(t.incompleteError)).toBeTruthy();
@@ -195,7 +201,7 @@ describe('search screen', () => {
   it('pick mode: "Vælg" hands the food back instead of saving', async () => {
     const onPick = jest.fn();
     startPick(onPick);
-    const calls = await renderSearch(routes(), '/search?pick=1');
+    const calls = await renderSearch(routes(), '/pick');
     expect(screen.queryByText(da.savedMeals.title)).toBeNull();
     await searchAndOpen();
     expect(screen.queryByRole('button', { name: t.save })).toBeNull();
@@ -212,7 +218,7 @@ describe('search screen', () => {
   });
 
   it('without a registered handler, pick=1 saves as usual', async () => {
-    await renderSearch(routes(), '/search?pick=1');
+    await renderSearch(routes(), '/pick');
     await searchAndOpen();
     expect(screen.getByRole('button', { name: t.save })).toBeTruthy();
   });

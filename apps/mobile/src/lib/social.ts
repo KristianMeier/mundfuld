@@ -23,15 +23,17 @@ export class SocialUnavailableError extends Error {
 }
 
 /**
- * Which buttons to show: Apple only on iOS, Google on both when its client ids are set (iOS
- * needs its own client id as well). App Store guideline 4.8: an iOS app that offers Google
- * login must also offer Sign in with Apple, so on iOS Google only appears together with Apple.
+ * Which buttons to show (iOS only; the web preview shows none): Apple when it is enabled,
+ * Google when both its client ids are set. App Store guideline 4.8: an app that offers Google
+ * login must also offer Sign in with Apple, so Google only appears together with Apple.
  */
 export function socialProvidersFor(config: SocialConfig, platform: string): AuthProviders {
   const apple = platform === 'ios' && config.appleEnabled;
   const google =
     !!config.googleWebClientId &&
-    (platform === 'android' || (platform === 'ios' && !!config.googleIosClientId && apple));
+    platform === 'ios' &&
+    !!config.googleIosClientId &&
+    apple;
   return { google, apple };
 }
 

@@ -2,7 +2,7 @@ import * as Native from 'expo-secure-store';
 import { Platform } from 'react-native';
 
 /**
- * expo-secure-store (Keychain / Android Keystore) on iOS and Android. The web build exists only
+ * expo-secure-store (Keychain) on iOS. The web build exists only
  * for design previews (`expo start --web`), where SecureStore has no implementation, so it falls
  * back to localStorage there. The shipped apps never take the web branch.
  */

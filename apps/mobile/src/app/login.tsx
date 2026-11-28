@@ -45,7 +45,7 @@ export default function LoginScreen() {
   }
 
   return (
-    <Screen gap={SPACE.xl}>
+    <Screen bare gap={SPACE.xl}>
       <View style={styles.brand}>
         <BrandMark size={72} />
         <T variant="title" style={styles.center}>

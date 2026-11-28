@@ -28,3 +28,4 @@ evals/results/*.json
 .DS_Store
 Thumbs.db
 npm-debug.log*
+.worktrees/

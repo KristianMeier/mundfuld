@@ -1,5 +1,7 @@
-import { fireEvent, renderRouter, screen, waitFor, within } from 'expo-router/testing-library';
-import DiaryScreen from '@/app/(tabs)/index';
+import { fireEvent, renderRouter, screen, waitFor } from 'expo-router/testing-library';
+import { ActionSheetIOS } from 'react-native';
+import DiaryScreen from '@/app/(tabs)/(diary)/index';
+import EntrySheet from '@/app/entry';
 import { da } from '@/i18n/da';
 import { addDays } from '@/lib/dates';
 import { localDateString } from '@/lib/format';
@@ -41,9 +43,11 @@ async function renderDiary(r: Routes, extraScreens: Record<string, () => null> =
     {
       _layout: layoutWith(fetchImpl),
       index: DiaryScreen,
-      search: () => null,
+      entry: EntrySheet,
+      add: () => null,
       goals: () => null,
       log: () => null,
+      barcode: () => null,
       ...extraScreens,
     },
     { initialUrl: '/' },
@@ -51,11 +55,21 @@ async function renderDiary(r: Routes, extraScreens: Record<string, () => null> =
   return calls;
 }
 
+/** The next action sheet (a meal's "…" menu) answers with the option called `label`. */
+function chooseAction(label: string) {
+  return jest
+    .spyOn(ActionSheetIOS, 'showActionSheetWithOptions')
+    .mockImplementationOnce((options, callback) => callback(options.options.indexOf(label)));
+}
+
+const editRugbroed = () =>
+  screen.findByRole('button', { name: t.editLabel(entry.foodName, '2 skiver · 90 g') });
+
 describe('diary screen', () => {
   it('shows totals against the target and the entries of today', async () => {
     await renderDiary(routes());
     expect(await screen.findByText('Rugbrød, fuldkorn')).toBeTruthy();
-    expect(screen.getByTestId('day-title')).toHaveTextContent(da.diary.today);
+    expect(screen.getByTestId('screen-title')).toHaveTextContent(da.diary.today);
     expect(screen.getByTestId('kcal-total')).toHaveTextContent('1.811');
     expect(screen.getByText(da.diary.left)).toBeTruthy();
     expect(screen.getByText('2 skiver · 90 g')).toBeTruthy();
@@ -65,9 +79,11 @@ describe('diary screen', () => {
   it('navigates to the previous day and back to today', async () => {
     const calls = await renderDiary(routes());
     await screen.findByText('Rugbrød, fuldkorn');
+    // "I dag" in the navigation bar only when another day is shown.
+    expect(screen.queryByRole('button', { name: t.backToToday })).toBeNull();
 
     await fireEvent.press(screen.getByRole('button', { name: t.prevDay }));
-    await waitFor(() => expect(screen.getByTestId('day-title')).toHaveTextContent(t.yesterday));
+    await waitFor(() => expect(screen.getByTestId('screen-title')).toHaveTextContent(t.yesterday));
     await waitFor(() =>
       expect(calls.some((c) => c.path === `/api/diary?date=${addDays(today, -1)}`)).toBe(true),
     );
@@ -75,16 +91,16 @@ describe('diary screen', () => {
 
     await fireEvent.press(screen.getByRole('button', { name: t.backToToday }));
     expect(await screen.findByText('Rugbrød, fuldkorn')).toBeTruthy();
-    expect(screen.getByTestId('day-title')).toHaveTextContent(da.diary.today);
+    expect(screen.getByTestId('screen-title')).toHaveTextContent(da.diary.today);
   });
 
-  it('edits the amount and meal of an entry with PATCH', async () => {
+  it('opens the entry sheet and saves amount and meal with PATCH', async () => {
     const calls = await renderDiary(
       routes({ [`PATCH /api/diary/entries/${ENTRY_ID}`]: { ...entry, meal: 'lunch' } }),
     );
-    await fireEvent.press(
-      await screen.findByRole('button', { name: t.editLabel(entry.foodName, '2 skiver · 90 g') }),
-    );
+    await fireEvent.press(await editRugbroed());
+    await waitFor(() => expect(screen).toHavePathname('/entry'));
+    expect(screen).toHaveSearchParams({ id: ENTRY_ID, dato: today });
     const count = await screen.findByLabelText(da.search.count);
     expect(count.props.value).toBe('2');
     await fireEvent.press(screen.getByRole('button', { name: da.search.more }));
@@ -98,27 +114,26 @@ describe('diary screen', () => {
       unitCount: 2.5,
       meal: 'lunch',
     });
-    expect(await screen.findByText(t.edit.saved)).toBeTruthy();
+    await waitFor(() => expect(screen).toHavePathname('/'));
   });
 
-  it('deletes an entry with DELETE', async () => {
+  it('deletes an entry with DELETE from the entry sheet', async () => {
     const calls = await renderDiary(routes({ [`DELETE /api/diary/entries/${ENTRY_ID}`]: 204 }));
-    await fireEvent.press(
-      await screen.findByRole('button', { name: t.editLabel(entry.foodName, '2 skiver · 90 g') }),
-    );
+    await fireEvent.press(await editRugbroed());
     await screen.findByLabelText(da.search.count);
     await fireEvent.press(screen.getByRole('button', { name: t.edit.delete }));
     await waitFor(() =>
       expect(calls.some((c) => c.method === 'DELETE' && c.path.endsWith(ENTRY_ID))).toBe(true),
     );
-    expect(await screen.findByText(t.edit.deleted)).toBeTruthy();
+    await waitFor(() => expect(screen).toHavePathname('/'));
   });
 
-  it('copies an empty meal from yesterday', async () => {
+  it('copies an empty meal from yesterday (meal menu)', async () => {
     const calls = await renderDiary(routes({ 'POST /api/diary/copy': { entries: [entry] } }));
     await screen.findByText('Rugbrød, fuldkorn');
-    // Breakfast has an entry; lunch is the first empty meal.
-    await fireEvent.press(screen.getAllByRole('button', { name: t.copyFromYesterday })[0]!);
+    const sheet = chooseAction(t.copyFromYesterday);
+    await fireEvent.press(screen.getByRole('button', { name: t.mealMenu(da.diary.meals.lunch) }));
+    expect(sheet).toHaveBeenCalledTimes(1);
     await waitFor(() => expect(calls.find((c) => c.path === '/api/diary/copy')).toBeTruthy());
     expect(calls.find((c) => c.path === '/api/diary/copy')?.body).toEqual({
       fromDate: addDays(today, -1),
@@ -131,11 +146,12 @@ describe('diary screen', () => {
   it('says so when there was nothing to copy', async () => {
     await renderDiary(routes({ 'POST /api/diary/copy': { entries: [] } }));
     await screen.findByText('Rugbrød, fuldkorn');
-    await fireEvent.press(screen.getAllByRole('button', { name: t.copyFromYesterday })[0]!);
+    chooseAction(t.copyFromYesterday);
+    await fireEvent.press(screen.getByRole('button', { name: t.mealMenu(da.diary.meals.lunch) }));
     expect(await screen.findByText(t.nothingToCopy)).toBeTruthy();
   });
 
-  it('saves a meal as a saved meal', async () => {
+  it('saves a meal as a saved meal (meal menu)', async () => {
     const calls = await renderDiary(
       routes({
         'POST /api/saved-meals': {
@@ -147,10 +163,10 @@ describe('diary screen', () => {
         },
       }),
     );
+    await screen.findByText('Rugbrød, fuldkorn');
+    chooseAction(da.savedMeals.saveAs);
     await fireEvent.press(
-      await screen.findByRole('button', {
-        name: da.savedMeals.saveAsLabel(da.diary.meals.breakfast),
-      }),
+      screen.getByRole('button', { name: t.mealMenu(da.diary.meals.breakfast) }),
     );
     await fireEvent.press(screen.getByRole('button', { name: da.savedMeals.save }));
     expect(await screen.findByText(da.savedMeals.nameRequired)).toBeTruthy();
@@ -173,22 +189,41 @@ describe('diary screen', () => {
     expect(screen).toHaveSearchParams({ onboarding: '1' });
   });
 
-  it('links to search with the date and meal', async () => {
+  it('"Tilføj" opens the search sheet with the date and meal', async () => {
     await renderDiary(routes());
     await screen.findByText('Rugbrød, fuldkorn');
     await fireEvent.press(screen.getByRole('button', { name: t.addTo(da.diary.meals.dinner) }));
-    await waitFor(() => expect(screen).toHavePathname('/search'));
+    await waitFor(() => expect(screen).toHavePathname('/add'));
     expect(screen).toHaveSearchParams({ dato: today, maaltid: 'dinner' });
   });
 
-  it('shows the quick actions and the goals button on the plate', async () => {
+  it('has barcode and calendar in the navigation bar and the goals button on the plate', async () => {
     await renderDiary(routes());
     await screen.findByText('Rugbrød, fuldkorn');
     expect(screen.getByRole('button', { name: t.goalsLabel })).toBeTruthy();
-    expect(screen.getByRole('button', { name: t.barcodeLabel })).toBeTruthy();
-    expect(screen.getByRole('button', { name: t.searchLabel })).toBeTruthy();
-    expect(
-      within(screen.getByRole('button', { name: da.diary.logFood })).getByText(da.diary.logFood),
-    ).toBeTruthy();
+    expect(screen.getByRole('button', { name: t.calendar })).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: t.barcodeLabel }));
+    await waitFor(() => expect(screen).toHavePathname('/barcode'));
+  });
+
+  it('"Log mad" in the navigation bar opens /log for the shown day', async () => {
+    await renderDiary(routes());
+    await screen.findByText('Rugbrød, fuldkorn');
+    await fireEvent.press(screen.getByRole('button', { name: da.diary.logFood }));
+    await waitFor(() => expect(screen).toHavePathname('/log'));
+    expect(screen).toHaveSearchParams({ dato: today, maaltid: expect.any(String) });
+  });
+
+  it('an empty day says what to do and offers Log mad', async () => {
+    await renderDiary(
+      routes({
+        'GET /api/diary': (c: { path: string }) => {
+          const date = new URLSearchParams(c.path.split('?')[1]).get('date') ?? today;
+          return dayWith(date, []);
+        },
+      }),
+    );
+    expect(await screen.findByText(t.emptyTitle)).toBeTruthy();
+    expect(screen.getByTestId('empty-log')).toBeTruthy();
   });
 });

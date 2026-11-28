@@ -9,7 +9,7 @@ import {
   useMemo,
   useState,
 } from 'react';
-import { useColorScheme } from 'react-native';
+import { Appearance, Platform, useColorScheme } from 'react-native';
 import { type Palette, dark, light } from './tokens';
 
 /** "System/Lys/Mørk" (SPEC.md 14.1). A device setting, like the web's localStorage theme. */
@@ -79,6 +79,17 @@ export function ThemeProvider({
     },
     [storage],
   );
+
+  // PlatformColor and the native bars follow the app's appearance, so the in-app choice is
+  // handed to the OS ("unspecified" = follow the phone). Web keeps its own colours.
+  useEffect(() => {
+    if (Platform.OS === 'web') return;
+    try {
+      Appearance.setColorScheme(preference === 'system' ? 'unspecified' : preference);
+    } catch {
+      // No native appearance module (tests): the colours then simply follow the phone.
+    }
+  }, [preference]);
 
   const value = useMemo(() => ({ preference, setPreference }), [preference, setPreference]);
   return createElement(ThemeContext.Provider, { value }, children);

@@ -50,7 +50,7 @@ export default function SignupScreen() {
   }
 
   return (
-    <Screen gap={SPACE.xl}>
+    <Screen bare gap={SPACE.xl}>
       <View style={styles.brand}>
         <BrandMark size={56} />
         <T variant="title" accessibilityRole="header" style={styles.center}>

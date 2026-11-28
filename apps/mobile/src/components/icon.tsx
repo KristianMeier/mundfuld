@@ -1,34 +1,104 @@
-import { type IconName, iconSvg } from '@mundfuld/shared';
+import type { IconName as SharedIconName } from '@mundfuld/shared';
+import { type SFSymbol, SymbolView } from 'expo-symbols';
 import { useMemo } from 'react';
+import type { ColorValue } from 'react-native';
 import { SvgXml } from 'react-native-svg';
 
-export type { IconName };
+/**
+ * The app's icons (DESIGN-APP.md "Icons"): SF Symbols through expo-symbols (the app is
+ * iOS-only; the web preview draws none). Names are the shared Lucide names (packages/shared) plus a
+ * few the app needs on its own, so screens keep the vocabulary of the web app.
+ */
+const SYMBOLS = {
+  mic: 'mic.fill',
+  camera: 'camera',
+  image: 'photo.on.rectangle',
+  keyboard: 'keyboard',
+  pencil: 'pencil',
+  barcode: 'barcode.viewfinder',
+  search: 'magnifyingglass',
+  plus: 'plus',
+  plusCircle: 'plus.circle.fill',
+  minus: 'minus',
+  chevronLeft: 'chevron.left',
+  chevronRight: 'chevron.right',
+  chevronDown: 'chevron.down',
+  arrowLeft: 'arrow.left',
+  diary: 'fork.knife',
+  history: 'chart.bar',
+  settings: 'gearshape',
+  close: 'xmark',
+  trash: 'trash',
+  check: 'checkmark',
+  star: 'star',
+  starFill: 'star.fill',
+  clock: 'clock',
+  bookmark: 'bookmark',
+  sun: 'sun.max',
+  moon: 'moon',
+  monitor: 'circle.lefthalf.filled',
+  download: 'square.and.arrow.up',
+  logOut: 'rectangle.portrait.and.arrow.right',
+  shield: 'hand.raised',
+  info: 'info.circle',
+  alert: 'exclamationmark.triangle',
+  question: 'exclamationmark.circle',
+  copy: 'doc.on.doc',
+  target: 'target',
+  stop: 'stop.fill',
+  refresh: 'arrow.clockwise',
+  user: 'person',
+  externalLink: 'arrow.up.right',
+  utensils: 'fork.knife',
+  sparkles: 'sparkles',
+  flash: 'bolt',
+  activity: 'figure.run',
+  flask: 'testtube.2',
+  upload: 'doc.badge.plus',
+  calendar: 'calendar',
+  more: 'ellipsis.circle',
+  move: 'arrow.right.arrow.left',
+  micCircle: 'mic.circle',
+  books: 'books.vertical',
+} as const satisfies Record<SharedIconName, SFSymbol> & Record<string, SFSymbol>;
+
+export type IconName = keyof typeof SYMBOLS;
+
+/** The SF Symbol name (native toolbar and menu items take it directly). */
+export function sf(name: IconName): SFSymbol {
+  return SYMBOLS[name];
+}
 
 /**
- * A Lucide icon from packages/shared/src/icons.ts (DESIGN.md "Icons"): 24 grid, stroke 2
- * (1.75 at ≥ 24). Always decorative – the button or row around it carries the label.
- * `filled` fills the shape too (a chosen favourite star).
+ * One icon. Always decorative – the button or row around it carries the label. `filled`
+ * picks the filled variant where there is one (a chosen favourite star).
  */
 export function Icon({
   name,
   size = 20,
   color,
-  strokeWidth,
   filled,
+  weight,
 }: {
   name: IconName;
   size?: number;
-  color: string;
+  color: ColorValue;
+  /** Ignored: kept so older call sites compile; symbols have their own weight. */
   strokeWidth?: number;
   filled?: boolean;
+  weight?: 'regular' | 'medium' | 'semibold' | 'bold';
 }) {
-  const stroke = strokeWidth ?? (size >= 24 ? 1.75 : 2);
-  const xml = useMemo(() => {
-    // react-native-svg does not know the HTML-only aria/focusable attributes.
-    const svg = iconSvg(name, size, color, stroke).replace(/ (aria-hidden|focusable)="[^"]*"/g, '');
-    return filled ? svg.replace('fill="none"', `fill="${color}"`) : svg;
-  }, [name, size, color, stroke, filled]);
-  return <SvgXml xml={xml} width={size} height={size} />;
+  const symbol = SYMBOLS[filled && name === 'star' ? 'starFill' : name];
+  return (
+    <SymbolView
+      name={symbol}
+      size={size}
+      tintColor={color}
+      {...(weight ? { weight } : {})}
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+    />
+  );
 }
 
 /** The Mundfuld mark (docs/brand/mark.svg): a speech bubble with a bite out of it. */

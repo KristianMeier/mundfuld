@@ -20,23 +20,6 @@
       },
       "backgroundColor": "#f3f5f3"
     },
-    "android": {
-      "package": "app.mundfuld",
-      "adaptiveIcon": {
-        "foregroundImage": "./assets/adaptive-icon.png",
-        "backgroundColor": "#1e6b5d"
-      },
-      "predictiveBackGestureEnabled": false,
-      "blockedPermissions": [
-        "android.permission.READ_EXTERNAL_STORAGE",
-        "android.permission.WRITE_EXTERNAL_STORAGE"
-      ],
-      "permissions": [
-        "android.permission.RECORD_AUDIO",
-        "android.permission.MODIFY_AUDIO_SETTINGS",
-        "android.permission.CAMERA"
-      ]
-    },
     "web": {
       "output": "single",
       "favicon": "./assets/icon.png"
@@ -59,7 +42,6 @@
       [
         "expo-secure-store",
         {
-          "configureAndroidBackup": true,
           "faceIDPermission": false
         }
       ],
@@ -67,7 +49,6 @@
         "expo-audio",
         {
           "microphonePermission": "Mundfuld.app bruger mikrofonen, når du vil fortælle, hvad du har spist. Lyden gemmes ikke.",
-          "recordAudioAndroid": true,
           "enableBackgroundRecording": false,
           "enableBackgroundPlayback": false
         }
@@ -77,7 +58,6 @@
         {
           "cameraPermission": "Mundfuld.app bruger kameraet, når du vil tage et billede af din mad eller scanne en stregkode. Billederne gemmes ikke.",
           "microphonePermission": "Mundfuld.app bruger mikrofonen, når du vil fortælle, hvad du har spist. Lyden gemmes ikke.",
-          "recordAudioAndroid": false,
           "barcodeScannerEnabled": true
         }
       ],
@@ -89,8 +69,40 @@
           "microphonePermission": "Mundfuld.app bruger mikrofonen, når du vil fortælle, hvad du har spist. Lyden gemmes ikke."
         }
       ],
+      "@react-native-community/datetimepicker",
       "expo-asset",
-      "expo-font"
+      "expo-font",
+      [
+        "expo-quick-actions",
+        {
+          "iosActions": [
+            {
+              "id": "log-voice",
+              "title": "Log med stemme",
+              "icon": "symbol:mic.fill",
+              "params": {
+                "href": "/log?mode=voice"
+              }
+            },
+            {
+              "id": "log-photo",
+              "title": "Tag billede",
+              "icon": "symbol:camera",
+              "params": {
+                "href": "/log?mode=photo"
+              }
+            },
+            {
+              "id": "barcode",
+              "title": "Scan stregkode",
+              "icon": "symbol:barcode.viewfinder",
+              "params": {
+                "href": "/barcode"
+              }
+            }
+          ]
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true
@@ -105,6 +117,10 @@
         "projectId": "ef1fe0b7-1499-46c8-b328-3e3c05da5e24"
       }
     },
-    "owner": "kristianmeier"
+    "owner": "kristianmeier",
+    "platforms": [
+      "ios",
+      "web"
+    ]
   }
 }

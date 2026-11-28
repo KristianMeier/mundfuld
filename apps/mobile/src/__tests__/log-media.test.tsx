@@ -1,7 +1,6 @@
 import type { FoodCandidate, ParseResult } from '@mundfuld/shared';
 import { Slot } from 'expo-router';
 import { act, fireEvent, renderRouter, screen, waitFor } from 'expo-router/testing-library';
-import { BackHandler } from 'react-native';
 import LogScreen from '@/app/log';
 import { da } from '@/i18n/da';
 import type { AuthService } from '@/lib/auth';
@@ -280,7 +279,7 @@ async function open(fetchImpl: typeof fetch) {
     );
   }
   await renderRouter(
-    { _layout: Layout, index: () => null, log: LogScreen, search: () => null },
+    { _layout: Layout, index: () => null, log: LogScreen, pick: () => null },
     { initialUrl: '/log' },
   );
 }
@@ -614,25 +613,6 @@ describe('review', () => {
     expect(screen.getByText(/^Vi har ikke taget 5 kg kartofler med/)).toBeTruthy();
   });
 
-  it('the Android back button goes from the review back to the input', async () => {
-    type Handler = Parameters<typeof BackHandler.addEventListener>[1];
-    const handlers: Handler[] = [];
-    jest.spyOn(BackHandler, 'addEventListener').mockImplementation((_event, handler) => {
-      handlers.push(handler);
-      return { remove: () => handlers.splice(handlers.indexOf(handler), 1) };
-    });
-    const server = fakeServer();
-    await toReview(server);
-    // React Navigation registers its own handler first; ours is the last (it runs first).
-    expect(handlers.length).toBeGreaterThan(0);
-    let handled: ReturnType<Handler> | undefined;
-    await act(async () => {
-      handled = handlers[handlers.length - 1]!({} as Parameters<Handler>[0]);
-    });
-    expect(handled).toBe(true);
-    expect(await screen.findByLabelText(da.log.textLabel)).toBeTruthy();
-    expect(screen.getByDisplayValue('to rugbrød og en frikadelle')).toBeTruthy();
-  });
 });
 
 describe('"Søg selv" from the review', () => {
@@ -649,7 +629,7 @@ describe('"Søg selv" from the review', () => {
     // The row without a match shows its alternatives panel, with "Søg selv".
     await fireEvent.press(screen.getAllByRole('button', { name: da.aiLog.review.searchSelf })[0]!);
     expect(isPicking()).toBe(true);
-    expect(screen).toHavePathnameWithParams('/search?pick=1');
+    expect(screen).toHavePathnameWithParams('/pick');
     cancelPick();
   });
 });

@@ -1,9 +1,9 @@
-# DESIGN-APP.md – Mundfuld iOS/Android app
+# DESIGN-APP.md – Mundfuld iOS app
 
 > The mobile app's own design direction. It **replaces the "Components", "Motion" and "Layout" parts of
 > `DESIGN.md` for `apps/mobile`**. Brand (name, mark, accent green, the spruce "plate", the macro colours)
 > stays shared with the web app. Everything else in the app follows the platform: Apple's Human Interface
-> Guidelines on iOS (iOS 26, Liquid Glass) and Material 3 on Android.
+> Guidelines (iOS 26, Liquid Glass). The app is iOS-only.
 >
 > Written 28 Nov 2026 after reviewing a TestFlight screen recording that looked like the website
 > (underlined links, text navigation, full-page spinners, no native navigation).
@@ -33,12 +33,12 @@
 
 ### Tabs – `expo-router/native-tabs` (real `UITabBarController`, Liquid Glass on iOS 26)
 
-| Tab | Label | SF Symbol (default / selected) | Android (Material symbol) |
-|---|---|---|---|
-| Diary | I dag | `fork.knife.circle` / `fork.knife.circle.fill` | `restaurant` |
-| History | Historik | `chart.bar` / `chart.bar.fill` | `bar_chart` |
-| Search | Søg | system search tab (`role="search"` if supported) | `search` |
-| Settings | Indstillinger | `gearshape` / `gearshape.fill` | `settings` |
+| Tab | Label | SF Symbol (default / selected) |
+|---|---|---|
+| Diary | I dag | `fork.knife.circle` / `fork.knife.circle.fill` |
+| History | Historik | `chart.bar` / `chart.bar.fill` |
+| Search | Søg | system search tab (`role="search"` if supported) |
+| Settings | Indstillinger | `gearshape` / `gearshape.fill` |
 
 - Remove the custom JS `TabBar` and the green "Log mad" pill. A custom pill in a native tab bar breaks
   Liquid Glass and looks non-native.
@@ -111,7 +111,7 @@
   goal line dashed. Week navigation by swipe + chevron buttons in the nav bar. Data cached; never a spinner page.
 
 ### Indstillinger
-- **Native grouped Form** (Expo UI SwiftUI `Form`/`List` on iOS, Compose on Android) – real rows with icon
+- **Native grouped Form** (Expo UI SwiftUI `Form`/`List`) – real rows with icon
   wells, toggles (`Switch`), pickers (Tema: System/Lys/Mørk as a menu picker), disclosure chevrons.
 - Groups: Mål · Logning (Send automatisk) · Udseende · Beta-features · Dine data (Eksportér, Slet konto
   in red) · Om (Privatliv, Kilder og licenser, version) · Log ud.
@@ -126,7 +126,7 @@
 |---|---|
 | Font | **SF Pro (system font)** with Dynamic Type for all UI text. Big numbers on the plate: SF Pro Rounded (via Expo UI / system `rounded` design) with tabular figures. Figtree stays for the web and the wordmark image only. |
 | Colours | `PlatformColor` semantic colours (`label`, `secondaryLabel`, `systemGroupedBackground`, `secondarySystemGroupedBackground`, `separator`). App tint = accent green. Plate and macro colours from `DESIGN.md`. |
-| Icons | **SF Symbols** (`expo-symbols`) on iOS; Material symbols on Android. Lucide only on web. |
+| Icons | **SF Symbols** (`expo-symbols`). Lucide only on the web app. |
 | Shapes | System list/sheet corner radii. Only the plate keeps its own 28 radius. |
 | Spacing | System list insets and margins (layout margins, readable content width). |
 | Haptics | `expo-haptics`: selection on segmented/tab changes, light impact on mic start/stop and barcode found, success on save, warning on delete confirm. |
@@ -143,11 +143,6 @@
    Expo approach before building.
 4. **Apple Health (optional, later):** write dietary energy and protein after save (opt-in, privacy
    policy + App Privacy labels must be updated; asks Kristian first – privacy decision).
-
-## Android
-
-Same structure with Material 3: native bottom navigation via Native Tabs, top app bar, modal bottom
-sheets, Material symbols, system back gesture. Do not copy iOS-only patterns (large titles, SF Symbols).
 
 ## What changes in the code (for Claude Code)
 

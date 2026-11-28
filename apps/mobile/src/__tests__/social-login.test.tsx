@@ -75,16 +75,10 @@ describe('SocialButtons', () => {
     expect(screen.getByRole('button', { name: da.auth.google })).toBeTruthy();
   });
 
-  it('shows only Google on Android', async () => {
-    await renderButtons({ config: configured, native: fakeNative(), platform: 'android' });
-    expect(screen.getByRole('button', { name: da.auth.google })).toBeTruthy();
-    expect(screen.queryByTestId('social-apple')).toBeNull();
-  });
-
   it('signs in with the Google ID token', async () => {
     const auth = fakeAuth();
     const native = fakeNative();
-    await renderButtons({ config: configured, native, platform: 'android' }, auth);
+    await renderButtons({ config: configured, native, platform: 'ios' }, auth);
     await fireEvent.press(screen.getByRole('button', { name: da.auth.google }));
     await waitFor(() =>
       expect(auth.signInSocial).toHaveBeenCalledWith('google', { token: 'google-id-token' }),
@@ -107,7 +101,7 @@ describe('SocialButtons', () => {
   it('does nothing when the user cancels', async () => {
     const auth = fakeAuth();
     const native = fakeNative({ google: jest.fn(async () => null) });
-    await renderButtons({ config: configured, native, platform: 'android' }, auth);
+    await renderButtons({ config: configured, native, platform: 'ios' }, auth);
     await fireEvent.press(screen.getByRole('button', { name: da.auth.google }));
     await waitFor(() => expect(native.google).toHaveBeenCalled());
     expect(auth.signInSocial).not.toHaveBeenCalled();
@@ -120,13 +114,13 @@ describe('SocialButtons', () => {
         throw new SocialUnavailableError();
       }),
     });
-    await renderButtons({ config: configured, native, platform: 'android' });
+    await renderButtons({ config: configured, native, platform: 'ios' });
     await fireEvent.press(screen.getByRole('button', { name: da.auth.google }));
     expect(await screen.findByText(da.auth.errors.socialUnavailable)).toBeTruthy();
   });
 
   it('says on sign-up that consent comes next', async () => {
-    await renderButtons({ config: configured, consentNote: true, platform: 'android' });
+    await renderButtons({ config: configured, consentNote: true, platform: 'ios' });
     expect(screen.getByText(da.auth.socialConsentNote)).toBeTruthy();
   });
 });

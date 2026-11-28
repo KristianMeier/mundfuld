@@ -7,10 +7,8 @@ import { useTheme } from '@/theme/use-theme';
 import { IconButton, T } from './ui';
 
 /**
- * Bottom sheet for short forms (edit entry, "Gem som måltid"). The Android back button, the
- * close button and a tap on the backdrop call onClose. KeyboardAvoidingView with behavior
- * "padding" on both platforms: Expo apps are edge-to-edge on Android, so the window no longer
- * resizes for the keyboard (docs.expo.dev/guides/keyboard-handling).
+ * Bottom sheet for short forms ("Gem som måltid", "Slet konto"). The close button and a tap on
+ * the backdrop call onClose; KeyboardAvoidingView keeps the field above the keyboard.
  */
 export function Sheet({
   visible,
@@ -31,8 +29,6 @@ export function Sheet({
       transparent
       animationType="slide"
       onRequestClose={onClose}
-      statusBarTranslucent
-      navigationBarTranslucent
     >
       <KeyboardAvoidingView behavior="padding" style={styles.flex}>
         <Pressable
