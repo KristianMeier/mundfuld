@@ -10,9 +10,17 @@ import {
   viewChild,
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { LOG_UPLOAD_MAX_BYTES, type Meal, type ParseResult } from '@mundfuld/shared';
+import {
+  LOG_UPLOAD_MAX_BYTES,
+  type Meal,
+  type ParseResult,
+  hasBetaFeature,
+} from '@mundfuld/shared';
 import { apiErrorCode, apiErrorMessage } from '../../core/api/diary.service';
 import { LogService, localTimeString } from '../../core/api/log.service';
+import { ProfileService } from '../../core/api/profile.service';
+import { NetworkService } from '../../core/offline/network.service';
+import { OfflineQueueService, isNetworkError } from '../../core/offline/offline-queue.service';
 import { da } from '../../shared/i18n/da';
 import {
   type CompressProblem,
@@ -91,6 +99,13 @@ import { Icon } from '../../shared/ui/icon';
         (change)="onFile($event)"
       />
 
+      @if (offline()) {
+        <p class="notice flex items-start gap-2" data-testid="offline-hint">
+          <app-icon name="wifiOff" [size]="18" />{{
+            withVoice() && photo() ? t.offline.commentNeedsNet : t.offline.offlineHint
+          }}
+        </p>
+      }
       @if (photo(); as p) {
         <figure class="flex flex-col gap-2">
           <img
@@ -120,7 +135,10 @@ import { Icon } from '../../shared/ui/icon';
             data-testid="record"
             aria-describedby="comment-hint"
             [attr.aria-disabled]="
-              busy() || recorder.state() === 'requesting' || recorder.state() === 'stopping'
+              busy() ||
+              recorder.state() === 'requesting' ||
+              recorder.state() === 'stopping' ||
+              (offline() && !recording())
             "
             (click)="toggleRecording()"
           >
@@ -258,6 +276,9 @@ import { Icon } from '../../shared/ui/icon';
 })
 export class PhotoLog implements OnDestroy {
   private readonly log = inject(LogService);
+  private readonly profiles = inject(ProfileService);
+  private readonly network = inject(NetworkService);
+  private readonly queue = inject(OfflineQueueService);
   protected readonly recorder = inject(Recorder);
 
   /** false = "Billede", true = "Billede + tale". */
@@ -278,6 +299,12 @@ export class PhotoLog implements OnDestroy {
   protected readonly error = signal<PhotoError | null>(null);
   protected readonly problem = signal<RecorderProblem | null>(null);
   private readonly sendStep = signal('');
+  /** Beta "offline": "Gemt – sendes, når du er online" after queueing. */
+  private readonly queued = signal('');
+
+  private readonly offlineOn = computed(() => hasBetaFeature(this.profiles.profile(), 'offline'));
+  /** No net and the beta switch on: the photo (never the comment) goes into the queue. */
+  protected readonly offline = computed(() => this.offlineOn() && !this.network.online());
 
   protected readonly tabId = computed(() => (this.withVoice() ? 'photoVoice' : 'photo'));
   protected readonly recording = computed(() => this.recorder.state() === 'recording');
@@ -295,7 +322,7 @@ export class PhotoLog implements OnDestroy {
     if (state === 'requesting') return da.log.steps.askingMic;
     if (state === 'recording') return da.log.steps.listening;
     if (state === 'stopping') return da.log.steps.transcribing;
-    return this.busy() ? this.sendStep() : '';
+    return this.busy() ? this.sendStep() : this.queued();
   });
 
   private readonly takeButton = viewChild<ElementRef<HTMLButtonElement>>('takeButton');
@@ -339,6 +366,7 @@ export class PhotoLog implements OnDestroy {
     if (this.preparing() || this.busy()) return;
     this.error.set(null);
     this.problem.set(null);
+    this.queued.set('');
     this.preparing.set(true);
     try {
       const image = await compressImage(file);
@@ -369,7 +397,7 @@ export class PhotoLog implements OnDestroy {
       this.recorder.stop();
       return;
     }
-    if (this.recorder.state() !== 'idle' || this.busy() || !this.photo()) return;
+    if (this.recorder.state() !== 'idle' || this.busy() || !this.photo() || this.offline()) return;
     this.problem.set(null);
     this.error.set(null);
     this.comment = null;
@@ -408,6 +436,7 @@ export class PhotoLog implements OnDestroy {
       this.error.set({ message: da.log.photo.together, code: null, action: 'recordAgain' });
       return;
     }
+    if (!comment && this.offline()) return this.enqueue(photo.blob);
     this.lastWithComment = !!comment;
     this.busy.set(true);
     this.stageSteps(!!comment);
@@ -424,6 +453,12 @@ export class PhotoLog implements OnDestroy {
       this.parsed.emit({ result, source: comment ? 'photo_voice' : 'photo' });
     } catch (err) {
       if (this.destroyed) return;
+      if (!comment && this.offlineOn() && isNetworkError(err)) {
+        // "Online" but no answer (dead Wi-Fi): queue the photo instead of showing an error.
+        this.clearTimers();
+        this.busy.set(false);
+        return await this.enqueue(photo.blob);
+      }
       const code = apiErrorCode(err);
       let action: PhotoError['action'] = 'retry';
       if (code === 'RATE_LIMITED') action = null;
@@ -435,6 +470,32 @@ export class PhotoLog implements OnDestroy {
     } finally {
       this.clearTimers();
       this.sendStep.set('');
+      this.busy.set(false);
+    }
+  }
+
+  /** Beta "offline": the compressed photo waits on the device until the browser is online. */
+  private async enqueue(image: Blob): Promise<void> {
+    this.busy.set(true);
+    try {
+      const meal = this.meal();
+      await this.queue.enqueue({
+        kind: 'photo',
+        image,
+        date: this.date(),
+        localTime: localTimeString(),
+        ...(meal ? { meal } : {}),
+      });
+      if (this.destroyed) return;
+      this.dropPhoto();
+      this.comment = null;
+      this.queued.set(da.offline.queued);
+      focusWhenReady(() => this.takeButton()?.nativeElement);
+    } catch {
+      if (!this.destroyed) {
+        this.error.set({ message: da.common.genericError, code: null, action: null });
+      }
+    } finally {
       this.busy.set(false);
     }
   }

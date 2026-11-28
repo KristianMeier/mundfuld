@@ -20,6 +20,7 @@ import { da } from '../../shared/i18n/da';
 import { ThemeSwitcher } from '../../shared/ui/theme-switcher';
 import { Icon } from '../../shared/ui/icon';
 import { ReviewDraftService } from '../log/review-draft';
+import { OfflineQueueService } from '../../core/offline/offline-queue.service';
 
 /**
  * Settings and data (SPEC.md F11): targets, "Send automatisk", theme, export, account
@@ -251,6 +252,7 @@ export class Settings {
   private readonly profiles = inject(ProfileService);
   private readonly auth = inject(AuthService);
   private readonly reviewDrafts = inject(ReviewDraftService);
+  private readonly offlineQueue = inject(OfflineQueueService);
   private readonly router = inject(Router);
   private readonly doc = inject(DOCUMENT);
 
@@ -272,6 +274,7 @@ export class Settings {
     refine: 'mic',
     multiMeal: 'clock',
     whatsMissing: 'target',
+    offline: 'wifiOff',
   };
   protected readonly savingBeta = signal(false);
 
@@ -385,6 +388,7 @@ export class Settings {
     this.auth.forgetSession();
     this.profiles.clear();
     this.reviewDrafts.clear();
+    void this.offlineQueue.clear().catch(() => undefined);
     this.closeDelete();
     await this.router.navigate(['/login'], { queryParams: { slettet: 1 } });
   }
@@ -394,6 +398,8 @@ export class Settings {
     this.profiles.clear();
     // An unsaved review holds the user's food text; never show it to the next user.
     this.reviewDrafts.clear();
+    // Beta "offline": queued logs are health data on the device; they go with the session.
+    void this.offlineQueue.clear().catch(() => undefined);
     await this.router.navigateByUrl('/login');
   }
 }

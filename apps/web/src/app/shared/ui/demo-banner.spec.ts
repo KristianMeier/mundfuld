@@ -4,6 +4,7 @@ import { Router, provideRouter } from '@angular/router';
 import { AccountService } from '../../core/api/account.service';
 import { ProfileService } from '../../core/api/profile.service';
 import { AuthService } from '../../core/auth/auth.service';
+import { OfflineQueueService } from '../../core/offline/offline-queue.service';
 import { ReviewDraftService } from '../../features/log/review-draft';
 import { da } from '../i18n/da';
 import { DemoBanner } from './demo-banner';
@@ -14,6 +15,7 @@ describe('DemoBanner (F12)', () => {
   const deleteAccount = vi.fn();
   const clearProfile = vi.fn();
   const clearDraft = vi.fn();
+  const clearQueue = vi.fn().mockResolvedValue(undefined);
 
   beforeEach(async () => {
     isDemo.set(false);
@@ -26,6 +28,7 @@ describe('DemoBanner (F12)', () => {
         { provide: AccountService, useValue: { deleteAccount } },
         { provide: ProfileService, useValue: { clear: clearProfile } },
         { provide: ReviewDraftService, useValue: { clear: clearDraft } },
+        { provide: OfflineQueueService, useValue: { clear: clearQueue } },
       ],
     }).compileComponents();
     vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
@@ -58,6 +61,7 @@ describe('DemoBanner (F12)', () => {
     expect(forgetSession).toHaveBeenCalled();
     expect(clearProfile).toHaveBeenCalled();
     expect(clearDraft).toHaveBeenCalled();
+    expect(clearQueue).toHaveBeenCalled();
     expect(TestBed.inject(Router).navigateByUrl).toHaveBeenCalledWith('/signup');
   });
 });

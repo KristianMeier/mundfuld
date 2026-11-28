@@ -31,12 +31,22 @@ import { da } from '../../shared/i18n/da';
 import { type Amount, AmountPicker } from '../../shared/ui/amount-picker';
 import { Icon } from '../../shared/ui/icon';
 import { SourceInfo } from '../../shared/ui/source-info';
+import { OfflineQueue } from './offline-queue';
 import { WhatsMissing } from './whats-missing';
 
 /** The diary (SPEC.md F3): one day, four meals, totals against optional targets. */
 @Component({
   selector: 'app-diary',
-  imports: [FormsModule, RouterLink, DaNumberPipe, AmountPicker, Icon, SourceInfo, WhatsMissing],
+  imports: [
+    FormsModule,
+    RouterLink,
+    DaNumberPipe,
+    AmountPicker,
+    Icon,
+    SourceInfo,
+    WhatsMissing,
+    OfflineQueue,
+  ],
   template: `
     <main class="page-wide">
       <div class="lg:grid lg:grid-cols-[360px_minmax(0,1fr)] lg:items-start lg:gap-10">
@@ -241,6 +251,9 @@ import { WhatsMissing } from './whats-missing';
         </div>
 
         <div class="mt-8 flex flex-col gap-7 lg:mt-0">
+          @if (offlineOn()) {
+            <app-offline-queue />
+          }
           @if (day(); as d) {
             @if (d.totals.kcal === 0 && isEmpty(d)) {
               <div class="flex flex-col items-center gap-3 px-6 pt-2 text-center">
@@ -586,6 +599,8 @@ export class Diary {
   protected readonly whatsMissingOn = computed(() =>
     hasBetaFeature(this.profiles.profile(), 'whatsMissing'),
   );
+  /** Beta "offline": logs made without net, waiting to be sent or reviewed. */
+  protected readonly offlineOn = computed(() => hasBetaFeature(this.profiles.profile(), 'offline'));
   /** Beta "sources": ⓘ in the entry dialog. */
   protected readonly sourcesOn = computed(() => hasBetaFeature(this.profiles.profile(), 'sources'));
   protected readonly activities = signal<ActivitiesDay | null>(null);

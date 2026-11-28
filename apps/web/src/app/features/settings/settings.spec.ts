@@ -5,6 +5,7 @@ import type { Profile } from '@mundfuld/shared';
 import { AccountService } from '../../core/api/account.service';
 import { ProfileService } from '../../core/api/profile.service';
 import { AuthService } from '../../core/auth/auth.service';
+import { OfflineQueueService } from '../../core/offline/offline-queue.service';
 import { da } from '../../shared/i18n/da';
 import { ReviewDraftService } from '../log/review-draft';
 import { Settings } from './settings';
@@ -34,6 +35,7 @@ describe('Settings', () => {
   };
   const auth = { signOut: vi.fn(), forgetSession: vi.fn() };
   const drafts = { clear: vi.fn() };
+  const offlineQueue = { clear: vi.fn().mockResolvedValue(undefined) };
   let navigate: ReturnType<typeof vi.fn>;
 
   beforeEach(async () => {
@@ -61,6 +63,7 @@ describe('Settings', () => {
         { provide: AccountService, useValue: account },
         { provide: AuthService, useValue: auth },
         { provide: ReviewDraftService, useValue: drafts },
+        { provide: OfflineQueueService, useValue: offlineQueue },
       ],
     }).compileComponents();
     const router = TestBed.inject(Router);
@@ -202,6 +205,7 @@ describe('Settings', () => {
     expect(auth.forgetSession).toHaveBeenCalled();
     expect(profiles.clear).toHaveBeenCalled();
     expect(drafts.clear).toHaveBeenCalled();
+    expect(offlineQueue.clear).toHaveBeenCalled();
     expect(navigate).toHaveBeenCalledWith(['/login'], { queryParams: { slettet: 1 } });
   });
 
@@ -230,5 +234,7 @@ describe('Settings', () => {
     expect(auth.signOut).toHaveBeenCalled();
     expect(profiles.clear).toHaveBeenCalled();
     expect(drafts.clear).toHaveBeenCalled();
+    // Beta "offline": the queued logs (health data) never outlive the session.
+    expect(offlineQueue.clear).toHaveBeenCalled();
   });
 });
