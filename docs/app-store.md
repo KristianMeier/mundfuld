@@ -35,6 +35,14 @@ Danish (the app is Danish only); the rest of this file is English like the other
    APK build with the review account (light mode), screens: diary, log (Tal), review, history,
    barcode.
 6. **Support URL:** https://www.mundfuld.app · **Privacy URL:** https://www.mundfuld.app/privatliv
+7. **Google/Apple login (when turned on, `docs/social-login-setup.md`):**
+   - Guideline 4.8: the iOS app offers Google only together with Sign in with Apple (enforced in
+     `apps/mobile/src/lib/social.ts`). Apple's button is the system `AppleAuthenticationButton`.
+   - App Privacy / Data safety: the email (and name, if the user shares it) now also comes from
+     Google or Apple; Apple's private relay address counts as the email address.
+   - Sign in with Apple needs the capability on the App ID `app.mundfuld` (EAS sets it during the
+     build when `EXPO_PUBLIC_APPLE_SIGN_IN=true`).
+   - The review account (point 1) stays email + password; no Google/Apple account is needed.
 
 ## Listing text (Danish)
 
