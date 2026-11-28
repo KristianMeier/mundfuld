@@ -197,6 +197,15 @@ describe('barcode screen', () => {
     return calls;
   }
 
+  /** The camera starts by itself; the number field is behind "Indtast tal" (a sheet). */
+  async function typeNumber(text: string) {
+    if (!screen.queryByLabelText(da.barcode.manualLabel)) {
+      await fireEvent.press(await screen.findByRole('button', { name: da.barcode.typeNumber }));
+    }
+    await fireEvent.changeText(await screen.findByLabelText(da.barcode.manualLabel), text);
+    await fireEvent.press(screen.getByRole('button', { name: da.barcode.manualSubmit }));
+  }
+
   it('rejects an invalid number without calling the API, then looks up and saves one portion', async () => {
     const calls = await renderBarcode((c) => {
       if (c.url === `/api/foods/barcode/${EAN}`) return { status: 200, body: product() };
@@ -204,13 +213,11 @@ describe('barcode screen', () => {
       return undefined;
     });
 
-    await fireEvent.changeText(screen.getByLabelText(da.barcode.manualLabel), '5701234567890');
-    await fireEvent.press(screen.getByRole('button', { name: da.barcode.manualSubmit }));
+    await typeNumber('5701234567890');
     expect(screen.getByText(da.barcode.invalid)).toBeTruthy();
     expect(calls).toHaveLength(0);
 
-    await fireEvent.changeText(screen.getByLabelText(da.barcode.manualLabel), '570 1234 567899');
-    await fireEvent.press(screen.getByRole('button', { name: da.barcode.manualSubmit }));
+    await typeNumber('570 1234 567899');
 
     expect(await screen.findByText('Skyr naturel')).toBeTruthy();
     expect(screen.getByText('Arla · 450 g')).toBeTruthy();
@@ -240,8 +247,7 @@ describe('barcode screen', () => {
     await renderBarcode((c) =>
       c.url.startsWith('/api/foods/barcode/') ? { status: 200, body: product() } : undefined,
     );
-    await fireEvent.changeText(screen.getByLabelText(da.barcode.manualLabel), EAN);
-    await fireEvent.press(screen.getByRole('button', { name: da.barcode.manualSubmit }));
+    await typeNumber(EAN);
     await fireEvent.press(await screen.findByRole('radio', { name: da.barcode.unitNames['g']! }));
     expect(screen.getByLabelText(da.barcode.count)).toHaveDisplayValue('100');
     await fireEvent.changeText(screen.getByLabelText(da.barcode.count), '0');
@@ -249,13 +255,9 @@ describe('barcode screen', () => {
     expect(screen.getByRole('button', { name: da.barcode.save })).toBeDisabled();
   });
 
-  it('asks for the camera only on tap and shows guidance plus manual entry when denied', async () => {
+  it('asks for the camera on open and shows guidance plus manual entry when denied', async () => {
     mockCamera.grantOnRequest = false;
     await renderBarcode(() => undefined);
-    expect(mockCamera.requested).toBe(0);
-    expect(screen.queryByTestId('fake-camera')).toBeNull();
-
-    await fireEvent.press(screen.getByRole('button', { name: da.barcode.start }));
     expect(await screen.findByText(da.barcode.deniedTitle)).toBeTruthy();
     expect(mockCamera.requested).toBe(1);
     expect(screen.queryByTestId('fake-camera')).toBeNull();
@@ -274,8 +276,9 @@ describe('barcode screen', () => {
           }
         : undefined,
     );
-    await fireEvent.press(screen.getByRole('button', { name: da.barcode.start }));
+    // The camera starts by itself (full-bleed preview) – no "Start kamera" tap.
     const cam = await screen.findByTestId('fake-camera');
+    expect(mockCamera.requested).toBe(1);
     expect(cam.props.settings).toEqual({ barcodeTypes: ['ean13', 'ean8', 'upc_a', 'upc_e'] });
 
     await act(async () => mockCamera.onScan?.({ data: '123', type: 'ean13' })); // invalid → keep scanning
@@ -291,7 +294,7 @@ describe('barcode screen', () => {
     expect(screen.getByRole('button', { name: da.barcode.searchManually })).toBeTruthy();
 
     await fireEvent.press(screen.getByRole('button', { name: da.barcode.scanAgain }));
-    expect(screen.getByRole('button', { name: da.barcode.start })).toBeTruthy();
+    expect(await screen.findByTestId('fake-camera')).toBeTruthy();
   });
 
   it("shows the server's Danish message for OFF errors and blocks incomplete products", async () => {
@@ -307,11 +310,10 @@ describe('barcode screen', () => {
       }
       return { status: 200, body: product({ complete: false }) };
     });
-    await fireEvent.changeText(screen.getByLabelText(da.barcode.manualLabel), EAN);
-    await fireEvent.press(screen.getByRole('button', { name: da.barcode.manualSubmit }));
+    await typeNumber(EAN);
     expect(await screen.findByText('Prøv igen om et øjeblik.')).toBeTruthy();
 
-    await fireEvent.press(screen.getByRole('button', { name: da.barcode.manualSubmit }));
+    await typeNumber(EAN);
     expect(await screen.findByText(da.barcode.incomplete)).toBeTruthy();
     expect(screen.queryByRole('button', { name: da.barcode.save })).toBeNull();
   });

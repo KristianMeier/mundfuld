@@ -1,4 +1,5 @@
 import { IMAGE_JPEG_QUALITY, IMAGE_MAX_BYTES, IMAGE_MAX_EDGE } from '@mundfuld/shared';
+import * as Audio from 'expo-audio';
 import { AudioQuality, IOSOutputFormat, type RecordingOptions } from 'expo-audio';
 import { File } from 'expo-file-system';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
@@ -15,6 +16,8 @@ export const VOICE_RECORDING: RecordingOptions = {
   sampleRate: 44100,
   numberOfChannels: 1,
   bitRate: 64000,
+  // Audio level for the live meter while recording (status.metering, dBFS).
+  isMeteringEnabled: true,
   // Required by expo-audio's RecordingOptions type; the app is iOS-only and never uses it.
   android: { outputFormat: 'mpeg4', audioEncoder: 'aac' },
   ios: {
@@ -26,6 +29,19 @@ export const VOICE_RECORDING: RecordingOptions = {
   },
   web: { mimeType: 'audio/webm', bitsPerSecond: 64000 },
 };
+
+/**
+ * True while the app has never asked for the microphone (the system prompt is still to come).
+ * False when it cannot be read (then no explainer is shown).
+ */
+export async function micPermissionUndetermined(): Promise<boolean> {
+  try {
+    const p = await Audio.getRecordingPermissionsAsync();
+    return String(p.status) === 'undetermined' && p.canAskAgain !== false;
+  } catch {
+    return false;
+  }
+}
 
 /** The recording as a multipart file part. The server checks magic bytes, not the MIME type. */
 export function audioFile(uri: string): UploadFile {

@@ -1,13 +1,13 @@
 import { type ReactNode, useRef } from 'react';
 import { ActivityIndicator, Linking, Pressable, StyleSheet, View } from 'react-native';
 import { Icon } from '@/components/icon';
-import { Alert, Button, type Option, Segmented, T } from '@/components/ui';
+import { Alert, Button, type Option, Segmented, T, useAnnounce } from '@/components/ui';
 import { da } from '@/i18n/da';
 import { ApiError } from '@/lib/api';
 import { SPACE } from '@/theme/tokens';
 import { useTheme } from '@/theme/use-theme';
 import { haptic } from '@/lib/haptics';
-import { clock } from './use-voice-recorder';
+import { LEVEL_SAMPLES, clock } from './use-voice-recorder';
 
 /** Small building blocks shared by the "Tal", "Foto" and "Foto + tale" panels. */
 
@@ -72,7 +72,6 @@ export function RecordButton({
   hint?: string;
 }) {
   const { colors } = useTheme();
-  const busy = !!disabled && !recording;
   const held = useRef(false);
   return (
     <Pressable
@@ -113,16 +112,8 @@ export function RecordButton({
           disabled && styles.disabled,
         ]}
       >
-        {busy ? (
-          <ActivityIndicator color={colors.accentInk} size="large" />
-        ) : (
-          <Icon
-            name={recording ? 'stop' : 'mic'}
-            size={36}
-            color={colors.accentInk}
-            strokeWidth={2}
-          />
-        )}
+        {/* No spinner here: StepText is the one progress indicator. */}
+        <Icon name={recording ? 'stop' : 'mic'} size={36} color={colors.accentInk} />
       </View>
       <T variant="bodyStrong" style={styles.center}>
         {label}
@@ -131,10 +122,20 @@ export function RecordButton({
   );
 }
 
-export function RecordingTimer({ elapsed, max }: { elapsed: number; max: number }) {
+export function RecordingTimer({
+  elapsed,
+  max,
+  levels,
+}: {
+  elapsed: number;
+  max: number;
+  /** The live audio level (useVoiceRecorder().levels). */
+  levels?: readonly number[];
+}) {
   const { colors } = useTheme();
   return (
     <View style={styles.timerBox}>
+      {levels ? <LevelMeter levels={levels} /> : null}
       <T
         variant="title"
         accessibilityRole="timer"
@@ -160,9 +161,37 @@ export function RecordingTimer({ elapsed, max }: { elapsed: number; max: number 
   );
 }
 
-/** The current step ("Lytter…", "Skriver det ned…"), read aloud by screen readers. */
+/**
+ * A live level meter while recording (like Voice Memos): one bar per 100 ms sample, newest on
+ * the right. Decorative – the timer carries the information for VoiceOver.
+ */
+export function LevelMeter({ levels }: { levels: readonly number[] }) {
+  const { colors } = useTheme();
+  const padded = [...Array<number>(Math.max(0, LEVEL_SAMPLES - levels.length)).fill(0), ...levels];
+  return (
+    <View
+      style={styles.meter}
+      testID="level-meter"
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+    >
+      {padded.map((l, i) => (
+        <View
+          key={i}
+          style={[
+            styles.meterBar,
+            { backgroundColor: colors.danger, height: 4 + Math.round(l * 36), opacity: l ? 1 : 0.35 },
+          ]}
+        />
+      ))}
+    </View>
+  );
+}
+
+/** The current step ("Lytter…", "Skriver det ned…"), announced by VoiceOver when it changes. */
 export function StepText({ text }: { text: string }) {
   const { colors } = useTheme();
+  useAnnounce(text);
   if (!text) return null;
   return (
     <View style={styles.step}>
@@ -242,6 +271,15 @@ const styles = StyleSheet.create({
   timerBox: { alignItems: 'center', gap: SPACE.s },
   bar: { height: 6, width: '100%', borderRadius: 3, overflow: 'hidden' },
   barFill: { height: '100%', borderRadius: 3 },
+  meter: {
+    height: 44,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 3,
+    alignSelf: 'stretch',
+  },
+  meterBar: { width: 4, borderRadius: 2 },
   step: {
     flexDirection: 'row',
     alignItems: 'center',

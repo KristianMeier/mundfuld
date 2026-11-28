@@ -6,7 +6,7 @@ import { da } from '@/i18n/da';
 import { localTimeString } from '@/lib/format';
 import { useSession } from '@/lib/session';
 import { isNetworkError } from '@/lib/offline-queue';
-import { audioFile, deleteFile } from './media';
+import { audioFile, deleteFile, micPermissionUndetermined } from './media';
 import {
   LinkButton,
   OpenSettings,
@@ -87,6 +87,16 @@ export function VoicePanel({ meal, onParsed, onWriteInstead, onBusyChange, offli
       })
       .catch(() => undefined);
   }, [api]);
+
+  // The "first time the phone asks…" explainer only makes sense before the first prompt.
+  const [micUndetermined, setMicUndetermined] = useState(false);
+  useEffect(() => {
+    let on = true;
+    micPermissionUndetermined().then((u) => on && setMicUndetermined(u));
+    return () => {
+      on = false;
+    };
+  }, [recorder.state]);
 
   const recording = recorder.state === 'recording';
   const working = busy !== null || recorder.state !== 'idle';
@@ -271,9 +281,13 @@ export function VoicePanel({ meal, onParsed, onWriteInstead, onBusyChange, offli
             testID="record"
           />
           {recording ? (
-            <RecordingTimer elapsed={recorder.elapsed} max={recorder.maxSeconds} />
+            <RecordingTimer
+              elapsed={recorder.elapsed}
+              max={recorder.maxSeconds}
+              levels={recorder.levels}
+            />
           ) : null}
-          {recorder.state === 'idle' && busy === null ? (
+          {recorder.state === 'idle' && busy === null && micUndetermined ? (
             <T variant="caption" tone="muted" style={styles.center}>
               {da.aiLog.voice.micExplain}
             </T>
@@ -292,11 +306,12 @@ export function VoicePanel({ meal, onParsed, onWriteInstead, onBusyChange, offli
             editable={busy === null}
             testID="voice-transcript"
           />
+          {/* Static label: StepText below is the one progress indicator while parsing. */}
           <Button
-            label={busy === 'parsing' ? da.common.loading : da.aiLog.voice.find}
+            label={da.aiLog.voice.find}
             icon="sparkles"
             onPress={() => void submitTranscript()}
-            busy={busy !== null}
+            disabled={busy !== null}
           />
           <Button
             label={da.aiLog.voice.recordAgain}

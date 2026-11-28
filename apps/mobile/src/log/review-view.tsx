@@ -9,7 +9,7 @@ import { useRouter } from 'expo-router';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Icon } from '@/components/icon';
-import { Alert, Button, Card, EmptyState, IconButton, Screen, T } from '@/components/ui';
+import { Alert, Button, EmptyState, IconButton, ListGroup, Screen, T } from '@/components/ui';
 import { da } from '@/i18n/da';
 import { SourceInfo } from '@/components/source-info';
 import { showActions } from '@/lib/action-menu';
@@ -313,15 +313,33 @@ export function ReviewView({
             </T>
           </T>
         </View>
-        <Button
-          label={busy ? da.review.saving : da.review.save}
-          icon="check"
-          onPress={() => void save()}
-          busy={busy}
-          disabled={savable === 0}
-        />
+        <View style={styles.saveRow}>
+          {/* DESIGN-APP.md: the meal is a native menu button right next to "Gem i dagbogen". */}
+          {grouped ? null : (
+            <MealPicker value={meal} onChange={onMealChange} disabled={busy} />
+          )}
+          <Button
+            label={busy ? da.review.saving : da.review.save}
+            icon="check"
+            onPress={() => void save()}
+            busy={busy}
+            disabled={savable === 0}
+            style={styles.flex}
+          />
+        </View>
       </>
     ) : undefined;
+
+  // One inset-grouped section per day/meal (beta multiMeal), otherwise one section.
+  const sections: { group: ReviewGroup | null; rows: ReviewRow[] }[] = [];
+  if (grouped) {
+    for (const { row, header: group } of groupRows(rows, meal, dayLabel)) {
+      if (group || sections.length === 0) sections.push({ group, rows: [] });
+      sections[sections.length - 1]?.rows.push(row);
+    }
+  } else {
+    sections.push({ group: null, rows });
+  }
 
   return (
     <Screen gap={SPACE.xl} footer={footer}>
@@ -361,45 +379,47 @@ export function ReviewView({
         ) : (
           <>
             <RefineStatus lines={refineLines} onUndo={undoRows ? undoRefine : null} />
-            {(grouped
-              ? groupRows(rows, meal, dayLabel)
-              : rows.map((row) => ({ row, header: null as ReviewGroup | null }))
-            ).map(({ row, header: group }) => (
-              <View key={row.key} style={styles.list}>
-                {group ? (
-                  <View style={styles.groupHead} testID="review-group">
-                    <T variant="heading" accessibilityRole="header" style={styles.flex}>
-                      {group.label}
-                    </T>
-                    <Button
-                      label={da.multiMeal.day}
-                      icon="calendar"
-                      variant="quiet"
-                      accessibilityLabel={`${da.multiMeal.moveLabel(group.label)}: ${da.multiMeal.day}`}
-                      onPress={() => moveGroupTo(group, 'day')}
-                    />
-                    <Button
-                      label={da.review.meal}
-                      icon="move"
-                      variant="quiet"
-                      accessibilityLabel={`${da.multiMeal.moveLabel(group.label)}: ${da.review.meal}`}
-                      onPress={() => moveGroupTo(group, 'meal')}
-                    />
-                  </View>
-                ) : null}
-                <ReviewLine
-                  row={row}
-                  open={open[row.key] ?? 'none'}
-                  units={row.candidate ? units[row.candidate.foodId] : undefined}
-                  sourcesOn={sourcesOn}
-                  changed={changed.get(row.key) ?? null}
-                  onToggle={(panel) => void toggle(row, panel)}
-                  onChoose={(alt) => choose(row, alt)}
-                  onAmount={(a) => setAmount(row, a)}
-                  onDelete={() => remove(row)}
-                  onSearch={() => pick(row.key)}
-                />
-              </View>
+            {sections.map(({ group, rows: sectionRows }, i) => (
+              <ListGroup
+                key={group?.id ?? `section-${i}`}
+                {...(group ? { title: group.label, testID: 'review-group' } : {})}
+                right={
+                  group ? (
+                    <View style={styles.groupActions}>
+                      <Button
+                        label={da.multiMeal.day}
+                        icon="calendar"
+                        variant="quiet"
+                        accessibilityLabel={`${da.multiMeal.moveLabel(group.label)}: ${da.multiMeal.day}`}
+                        onPress={() => moveGroupTo(group, 'day')}
+                      />
+                      <Button
+                        label={da.review.meal}
+                        icon="move"
+                        variant="quiet"
+                        accessibilityLabel={`${da.multiMeal.moveLabel(group.label)}: ${da.review.meal}`}
+                        onPress={() => moveGroupTo(group, 'meal')}
+                      />
+                    </View>
+                  ) : undefined
+                }
+              >
+                {sectionRows.map((row) => (
+                  <ReviewLine
+                    key={row.key}
+                    row={row}
+                    open={open[row.key] ?? 'none'}
+                    units={row.candidate ? units[row.candidate.foodId] : undefined}
+                    sourcesOn={sourcesOn}
+                    changed={changed.get(row.key) ?? null}
+                    onToggle={(panel) => void toggle(row, panel)}
+                    onChoose={(alt) => choose(row, alt)}
+                    onAmount={(a) => setAmount(row, a)}
+                    onDelete={() => remove(row)}
+                    onSearch={() => pick(row.key)}
+                  />
+                ))}
+              </ListGroup>
             ))}
           </>
         )}
@@ -417,7 +437,6 @@ export function ReviewView({
 
         {rows.length > 0 ? (
           <>
-            {grouped ? null : <MealPicker value={meal} onChange={onMealChange} />}
             {unmatched > 0 ? (
               <T variant="caption" tone="muted">
                 {da.review.unmatched(unmatched)}
@@ -425,19 +444,38 @@ export function ReviewView({
             ) : null}
             {error ? <Alert>{error}</Alert> : null}
             <Button
-              label={da.review.tryAgain}
+              label={da.log.startOver}
               icon="refresh"
               variant="secondary"
-              onPress={onRetry}
+              onPress={() => confirmDiscard(onRetry)}
               disabled={busy}
             />
           </>
         ) : null}
+        <T variant="caption" tone="muted" testID="review-footnote">
+          {da.review.footnote}
+        </T>
       </View>
     </Screen>
   );
 }
 
+/**
+ * "Start forfra" / back while the list is unsaved: an action sheet "Kassér listen?" with a
+ * destructive "Start forfra" (and Annuller), so one tap never throws the AI's work away.
+ */
+export function confirmDiscard(onDiscard: () => void): void {
+  haptic.warning();
+  showActions(da.log.discardTitle, [
+    { label: da.log.startOver, destructive: true, onPress: onDiscard },
+  ]);
+}
+
+/**
+ * One item as an inset-grouped list row: the food's name (tap = other suggestions) with the
+ * kcal trailing, the amount as a secondary button (tap = "Ret mængde"), "Er det rigtigt?"
+ * with an orange symbol for uncertain items, and a red mark for an item without a match.
+ */
 function ReviewLine({
   row,
   open,
@@ -468,80 +506,64 @@ function ReviewLine({
   const showAlternatives = open === 'alternatives' || !c;
 
   return (
-    <Card
-      gap={SPACE.s}
-      style={
-        changed
-          ? { borderColor: colors.accent, backgroundColor: colors.accentSoft }
-          : !c
-            ? { borderColor: colors.danger }
-            : undefined
-      }
-      testID={changed ? `changed-${changed}` : undefined}
+    <View
+      style={[
+        styles.row,
+        changed ? { backgroundColor: colors.accentSoft } : null,
+        !c ? { backgroundColor: colors.dangerSoft } : null,
+      ]}
+      testID={changed ? `changed-${changed}` : !c ? 'no-match-row' : undefined}
     >
+      {/* A no-match row has a red bar on its leading edge, like a flagged mail. */}
+      {!c ? <View style={[styles.flag, { backgroundColor: colors.danger }]} /> : null}
       {changed ? (
         <T variant="footnote" tone="accent" style={styles.bold}>
           {CHANGED_LABEL[changed]}
         </T>
       ) : null}
       <View style={styles.lineHead}>
-        <View style={styles.flex}>
-          {c ? (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={da.aiLog.review.showAlternatives(c.name)}
-              accessibilityState={{ expanded: open === 'alternatives' }}
-              onPress={() => onToggle('alternatives')}
-              style={({ pressed }) => [styles.nameButton, pressed && { opacity: 0.7 }]}
-            >
-              <T variant="heading" style={styles.flexShrink}>
-                {c.name}
+        {c ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={da.aiLog.review.showAlternatives(c.name)}
+            accessibilityState={{ expanded: open === 'alternatives' }}
+            onPress={() => onToggle('alternatives')}
+            style={({ pressed }) => [styles.nameButton, pressed && { opacity: 0.6 }]}
+          >
+            <T variant="body" style={styles.flexShrink} numberOfLines={3}>
+              {c.name}
+            </T>
+            <Icon
+              name={open === 'alternatives' ? 'chevronDown' : 'chevronRight'}
+              size={13}
+              color={colors.inkFaint}
+              weight="semibold"
+            />
+          </Pressable>
+        ) : (
+          <View style={styles.nameButton}>
+            <Icon name="alert" size={17} color={colors.danger} />
+            <View style={styles.flexShrink}>
+              <T variant="body">{row.aiName}</T>
+              <T variant="footnote" tone="danger" style={styles.bold}>
+                {da.review.noMatch}
               </T>
-              <View style={styles.chevron}>
-                <Icon
-                  name={open === 'alternatives' ? 'chevronDown' : 'chevronRight'}
-                  size={18}
-                  color={colors.inkMuted}
-                />
-              </View>
-            </Pressable>
-          ) : (
-            <View style={styles.nameButton}>
-              <View style={styles.flexShrink}>
-                <T variant="heading">{row.aiName}</T>
-                <T variant="small" tone="danger">
-                  {da.review.noMatch}
-                </T>
-              </View>
             </View>
-          )}
-        </View>
-        <IconButton
-          icon="trash"
-          label={da.review.deleteLabel(name)}
-          tone="muted"
-          onPress={onDelete}
-        />
+          </View>
+        )}
+        {nutrition ? (
+          <View style={styles.trailing}>
+            <T variant="body" style={styles.tabular}>
+              {`${formatDa(nutrition.kcal, 0)} ${da.units.kcal}`}
+            </T>
+            <T variant="caption" tone="muted" style={styles.tabular}>
+              {`${formatDa(nutrition.protein)} ${da.units.g} ${da.review.protein}`}
+            </T>
+          </View>
+        ) : null}
       </View>
 
-      {c ? (
-        <View style={styles.metaRow}>
-          <T variant="caption" tone="muted">
-            {sourceLabel(c)}
-          </T>
-          {sourcesOn ? <SourceInfo foodId={c.foodId} name={c.name} aiFound /> : null}
-          {row.needsReview ? (
-            <View style={styles.badge}>
-              <Icon name="question" size={15} color={colors.warning} />
-              <T variant="footnote" tone="muted">
-                {da.review.needsReview}
-              </T>
-            </View>
-          ) : null}
-        </View>
-      ) : null}
-
-      <View style={styles.amountRow}>
+      <View style={styles.metaRow}>
         {c ? (
           <Pressable
             accessibilityRole="button"
@@ -552,31 +574,48 @@ function ReviewLine({
             }
             accessibilityState={{ expanded: open === 'amount' }}
             onPress={() => onToggle('amount')}
-            hitSlop={4}
             style={({ pressed }) => [
-              styles.amountChip,
+              styles.amountButton,
               {
                 backgroundColor: open === 'amount' ? colors.accentSoft : colors.surfaceSunken,
               },
-              pressed && { opacity: 0.8 },
+              pressed && { opacity: 0.7 },
             ]}
           >
-            <T variant="smallStrong" testID="amount">
+            <T variant="footnote" tone="accent" style={styles.bold} testID="amount">
               {amountLabel(row.amount, c?.category)}
             </T>
-            <Icon name={open === 'amount' ? 'check' : 'pencil'} size={16} color={colors.accent} />
+            <Icon name={open === 'amount' ? 'check' : 'pencil'} size={13} color={colors.accent} />
           </Pressable>
         ) : (
-          <T variant="smallStrong" testID="amount">
+          <T variant="footnote" tone="muted" testID="amount">
             {amountLabel(row.amount)}
           </T>
         )}
-        {nutrition ? (
-          <T variant="small" tone="muted" style={styles.tabular}>
-            {`${formatDa(nutrition.kcal, 0)} ${da.units.kcal} · ${formatDa(nutrition.protein)} ${da.units.g} ${da.review.protein}`}
-          </T>
+        {row.needsReview && c ? (
+          <View style={styles.badge} testID="needs-review">
+            <Icon name="question" size={15} color={colors.warning} />
+            <T variant="footnote" tone="muted">
+              {da.review.needsReview}
+            </T>
+          </View>
         ) : null}
+        <View style={styles.flex} />
+        {c && sourcesOn ? <SourceInfo foodId={c.foodId} name={c.name} aiFound /> : null}
+        <IconButton
+          icon="trash"
+          label={da.review.deleteLabel(name)}
+          tone="muted"
+          size={36}
+          onPress={onDelete}
+        />
       </View>
+      {c ? (
+        <T variant="caption" tone="faint">
+          {sourceLabel(c)}
+        </T>
+      ) : null}
+
       {open === 'amount' && c ? (
         units ? (
           <AmountEditor
@@ -598,10 +637,10 @@ function ReviewLine({
         <View style={styles.alts}>
           {row.alternatives.length ? (
             <>
-              <T variant="smallStrong" tone="muted">
+              <T variant="footnote" tone="muted">
                 {da.aiLog.review.alternatives}
               </T>
-              <View style={[styles.altList, { borderColor: colors.line }]}>
+              <View style={[styles.altList, { backgroundColor: colors.surface }]}>
                 {row.alternatives.map((alt, i) => (
                   <Pressable
                     key={alt.foodId}
@@ -640,7 +679,7 @@ function ReviewLine({
           />
         </View>
       ) : null}
-    </Card>
+    </View>
   );
 }
 
@@ -655,51 +694,42 @@ function capitalize(s: string): string {
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   bold: font(600),
-  groupHead: { flexDirection: 'row', alignItems: 'center', gap: SPACE.s, marginTop: SPACE.s },
   flexShrink: { flexShrink: 1 },
   tabular: { fontVariant: ['tabular-nums'] },
   list: { gap: SPACE.l },
+  groupActions: { flexDirection: 'row', gap: SPACE.s },
+  row: {
+    paddingHorizontal: SPACE.l,
+    paddingVertical: SPACE.m,
+    gap: SPACE.xs,
+  },
+  flag: { position: 'absolute', left: 0, top: 0, bottom: 0, width: 4 },
+  lineHead: { flexDirection: 'row', gap: SPACE.m, alignItems: 'flex-start' },
   nameButton: {
+    flex: 1,
     minHeight: MIN_TOUCH,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
   },
-  chevron: { paddingTop: 2 },
-  lineHead: { flexDirection: 'row', gap: SPACE.s, alignItems: 'flex-start' },
+  trailing: { alignItems: 'flex-end', paddingTop: 10 },
   metaRow: {
     flexDirection: 'row',
     alignItems: 'center',
     flexWrap: 'wrap',
     gap: SPACE.s,
-    marginTop: -8,
   },
-  amountChip: {
+  amountButton: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    minHeight: 40,
+    minHeight: MIN_TOUCH,
     paddingHorizontal: 12,
     borderRadius: RADIUS.pill,
   },
-  badge: {
-    alignSelf: 'flex-start',
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    borderRadius: RADIUS.pill,
-    paddingHorizontal: 10,
-    paddingVertical: 3,
-  },
-  amountRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    gap: SPACE.m,
-    flexWrap: 'wrap',
-  },
-  alts: { gap: SPACE.s },
-  altList: { borderWidth: 1, borderRadius: RADIUS.control, overflow: 'hidden' },
+  badge: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  alts: { gap: SPACE.s, paddingTop: SPACE.s },
+  altList: { borderRadius: RADIUS.control, overflow: 'hidden' },
   alt: {
     minHeight: MIN_TOUCH,
     flexDirection: 'row',
@@ -709,4 +739,5 @@ const styles = StyleSheet.create({
     paddingVertical: SPACE.s,
   },
   total: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' },
+  saveRow: { flexDirection: 'row', alignItems: 'center', gap: SPACE.m },
 });

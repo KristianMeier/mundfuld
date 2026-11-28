@@ -1,7 +1,8 @@
 import { IsoDate, Meal, type ParseResult, mealForTime } from '@mundfuld/shared';
-import { Stack, router, useLocalSearchParams } from 'expo-router';
+import { Stack, router, useLocalSearchParams, usePreventRemove } from 'expo-router';
 import { DIARY_HREF } from '@/lib/routes';
-import { useCallback, useEffect, useState } from 'react';
+import { Alert as RNAlert } from 'react-native';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { sf } from '@/components/icon';
 import { Alert, Button, EmptyState, Header, Loading, Screen } from '@/components/ui';
 import { da } from '@/i18n/da';
@@ -15,7 +16,7 @@ import { SPACE } from '@/theme/tokens';
 import type { AiLogSource } from '@/lib/review';
 import { LOG_MODES, type LogMode, ModeTabs } from '@/log/parts';
 import { PhotoPanel } from '@/log/photo-panel';
-import { ReviewView } from '@/log/review-view';
+import { ReviewView, confirmDiscard } from '@/log/review-view';
 import { TextPanel } from '@/log/text-panel';
 import { VoicePanel } from '@/log/voice-panel';
 
@@ -125,6 +126,29 @@ export default function LogScreen() {
     setReview(null);
   }, [review]);
 
+  // Don't lose a review: while an unsaved list is open, swipe-down/back asks first
+  // ("Kassér listen?" – Kassér / Fortsæt). A list from the offline queue stays in the queue.
+  const [leaving, setLeaving] = useState(false);
+  const afterLeave = useRef<(() => void) | null>(null);
+  const guard = review !== null && !review.queued && !leaving;
+  usePreventRemove(guard, ({ repeat }) => {
+    RNAlert.alert(da.log.discardTitle, da.log.discardMessage, [
+      { text: da.log.keepEditing, style: 'cancel' },
+      { text: da.log.discard, style: 'destructive', onPress: () => leave(repeat) },
+    ]);
+  });
+  /** Turns the guard off, then navigates once the screen has re-rendered without it. */
+  function leave(go: () => void) {
+    afterLeave.current = go;
+    setLeaving(true);
+  }
+  useEffect(() => {
+    if (!leaving || !afterLeave.current) return;
+    const go = afterLeave.current;
+    afterLeave.current = null;
+    go();
+  }, [leaving]);
+
   const offlineOn = beta.has('offline');
   /** Beta "offline": queue the log when the phone has no net. */
   async function queue(
@@ -167,7 +191,7 @@ export default function LogScreen() {
               <Stack.Toolbar.Button
                 icon={sf('chevronLeft')}
                 accessibilityLabel={da.common.back}
-                onPress={retry}
+                onPress={() => confirmDiscard(retry)}
               />
             </Stack.Toolbar>
           </>
@@ -178,7 +202,7 @@ export default function LogScreen() {
         meal={meal}
         onMealChange={setMeal}
         onRetry={retry}
-        onSaved={goToDiary}
+        onSaved={() => leave(goToDiary)}
         placeId={review.placeId}
       />
     );

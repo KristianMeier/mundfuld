@@ -3,7 +3,8 @@ import { useEffect, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { da } from '@/i18n/da';
 import { formatDa } from '@/lib/format';
-import { ChipGroup, Stepper, T } from './ui';
+import { MenuPicker } from './menu-picker';
+import { Stepper, T } from './ui';
 
 /** Amount to save: grams plus the household unit it was chosen in (if any). */
 export type BarcodeAmount = { grams: number; unit: string | null; unitCount: number | null };
@@ -89,12 +90,11 @@ export function BarcodeAmountInput({ per100g, portionUnits, initialUnit, onChang
         inputLabel={da.barcode.count}
         invalid={!amount}
       />
-      <ChipGroup
+      <MenuPicker
         options={units.map((u) => ({ value: u.unit, label: u.label }))}
         value={unit}
         onChange={choose}
         label={da.barcode.unit}
-        showLabel={false}
       />
       <T
         variant="small"

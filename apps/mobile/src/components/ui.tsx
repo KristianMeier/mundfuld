@@ -9,13 +9,18 @@ import {
   type ReactElement,
   type ReactNode,
   isValidElement,
+  useEffect,
+  useId,
   useState,
 } from 'react';
 import {
+  AccessibilityInfo,
   ActivityIndicator,
   type ColorValue,
   Image,
-
+  InputAccessoryView,
+  Keyboard,
+  Platform,
   Pressable,
   type PressableStateCallbackType,
   RefreshControl,
@@ -31,6 +36,7 @@ import {
   type ViewStyle,
 } from 'react-native';
 import { type Edge, SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { da } from '@/i18n/da';
 import { haptic } from '@/lib/haptics';
 import { GUTTER, MAX_WIDTH, MIN_TOUCH, type Palette, RADIUS, SPACE } from '@/theme/tokens';
 import { TEXT, type TextVariant, font } from '@/theme/type';
@@ -427,7 +433,7 @@ export function Button({
           { color: look.fg },
           styles.buttonText,
         ]}
-        numberOfLines={2}
+
       >
         {label}
       </Text>
@@ -494,6 +500,37 @@ export function IconButton({
 
 // --- inputs ---------------------------------------------------------------------------------
 
+/**
+ * "Færdig" above the number/decimal keyboard (iOS has no return key there). Give the
+ * TextInput `inputAccessoryViewID={nativeID}`.
+ */
+export function KeyboardDoneBar({ nativeID }: { nativeID: string }) {
+  const { colors } = useTheme();
+  if (Platform.OS !== 'ios') return null;
+  return (
+    <InputAccessoryView nativeID={nativeID} backgroundColor={colors.surfaceSunken}>
+      <View style={styles.doneBar}>
+        <Button
+          label={da.log.keyboardDone}
+          accessibilityLabel={da.log.keyboardDoneLabel}
+          variant="quiet"
+          onPress={() => Keyboard.dismiss()}
+        />
+      </View>
+    </InputAccessoryView>
+  );
+}
+
+/**
+ * Reads a changed message aloud with VoiceOver. `accessibilityLiveRegion` is Android-only, so
+ * iOS needs an explicit announcement when a step, error or result appears.
+ */
+export function useAnnounce(text: string | null | undefined): void {
+  useEffect(() => {
+    if (text) AccessibilityInfo.announceForAccessibility(text);
+  }, [text]);
+}
+
 type FieldProps = TextInputProps & {
   label: string;
   hint?: string;
@@ -501,6 +538,8 @@ type FieldProps = TextInputProps & {
   icon?: IconName;
   /** Hide the visible label (it stays the accessible name), e.g. a search field. */
   hideLabel?: boolean;
+  /** A "Færdig" bar above the keyboard (number pads have no return key). */
+  keyboardDone?: boolean;
 };
 
 /** A grouped text field: label above (footnote), filled rounded field, hint/error below. */
@@ -510,11 +549,14 @@ export function TextField({
   error,
   icon,
   hideLabel,
+  keyboardDone,
   style,
   multiline,
   ...input
 }: FieldProps) {
   const { colors } = useTheme();
+  const doneId = useId();
+  useAnnounce(error);
   return (
     <View style={styles.field}>
       {hideLabel ? null : (
@@ -545,8 +587,10 @@ export function TextField({
             multiline && styles.multiline,
             style,
           ]}
+          {...(keyboardDone ? { inputAccessoryViewID: doneId } : {})}
           {...input}
         />
+        {keyboardDone ? <KeyboardDoneBar nativeID={doneId} /> : null}
       </View>
       {hint ? (
         <T variant="footnote" tone="muted" style={styles.inset}>
@@ -626,8 +670,10 @@ export function Stepper({
   testID?: string;
 }) {
   const { colors } = useTheme();
+  const doneId = useId();
   return (
     <View style={[styles.stepper, { backgroundColor: colors.surfaceRaised }]}>
+      <KeyboardDoneBar nativeID={doneId} />
       <IconButton
         icon="minus"
         label={lessLabel}
@@ -645,6 +691,7 @@ export function Stepper({
         keyboardType="decimal-pad"
         inputMode="decimal"
         selectTextOnFocus
+        inputAccessoryViewID={doneId}
         selectionColor={colors.accent}
         testID={testID}
         style={[styles.stepperInput, font(600), { color: invalid ? colors.danger : colors.ink }]}
@@ -969,6 +1016,12 @@ export function Alert({
   const isDanger = tone === 'danger';
   const icon: IconName = isDanger ? 'alert' : tone === 'success' ? 'check' : 'info';
   const fg = isDanger ? colors.danger : colors.accent;
+  // Errors and confirmations are read aloud when they appear (hints are not).
+  useAnnounce(
+    tone === 'info'
+      ? null
+      : [title, typeof children === 'string' ? children : null].filter(Boolean).join('. '),
+  );
   return (
     <View
       accessibilityRole={isDanger ? 'alert' : undefined}
@@ -1112,9 +1165,14 @@ const styles = StyleSheet.create({
     padding: 0,
   },
   segmented: { minHeight: 32 },
+  doneBar: {
+    flexDirection: 'row',
+    justifyContent: 'flex-end',
+    paddingHorizontal: SPACE.l,
+  },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACE.s },
   chip: {
-    minHeight: 36,
+    minHeight: MIN_TOUCH,
     paddingHorizontal: 14,
     borderRadius: RADIUS.pill,
     flexDirection: 'row',

@@ -14,6 +14,18 @@ export type RecordingOutcome =
 /** Shorter than this counts as "no sound" (an accidental double tap). */
 const MIN_RECORDING_MS = 700;
 
+/** How many level samples the live meter shows (one every LEVEL_INTERVAL_MS). */
+export const LEVEL_SAMPLES = 28;
+const LEVEL_INTERVAL_MS = 100;
+/** dBFS at or below this draws as silence; 0 dBFS is full scale. */
+const SILENCE_DB = -50;
+
+/** expo-audio's metering (dBFS, about -160…0) → 0…1 for the meter. */
+export function levelFromDb(db: number | undefined): number {
+  if (db === undefined || !Number.isFinite(db)) return 0;
+  return Math.min(1, Math.max(0, (db - SILENCE_DB) / -SILENCE_DB));
+}
+
 /**
  * Microphone recording with expo-audio for "Tal" and "Billede + tale": asks for the
  * permission, records m4a (VOICE_RECORDING), shows elapsed seconds and stops by itself after
@@ -23,6 +35,8 @@ export function useVoiceRecorder() {
   const recorder = useAudioRecorder(VOICE_RECORDING);
   const [state, setStateValue] = useState<RecorderState>('idle');
   const [elapsed, setElapsed] = useState(0);
+  /** The latest audio levels (0…1), oldest first, for the live meter. */
+  const [levels, setLevels] = useState<number[]>([]);
   const stateRef = useRef<RecorderState>('idle');
   const onDone = useRef<((outcome: RecordingOutcome) => void) | null>(null);
   const timer = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -54,7 +68,10 @@ export function useVoiceRecorder() {
     const done = onDone.current;
     onDone.current = null;
     setState('idle');
-    if (alive.current) setElapsed(0);
+    if (alive.current) {
+      setElapsed(0);
+      setLevels([]);
+    }
     if (!alive.current) return deleteFile(uri);
     if (!uri) return done?.({ ok: false, reason: 'failed' });
     const size = fileSize(uri);
@@ -95,12 +112,21 @@ export function useVoiceRecorder() {
       onDone.current = done;
       startedAt.current = Date.now();
       setElapsed(0);
+      setLevels([]);
       setState('recording');
       timer.current = setInterval(() => {
         const ms = Date.now() - startedAt.current;
         setElapsed(Math.min(AUDIO_MAX_SECONDS, Math.floor(ms / 1000)));
+        // VOICE_RECORDING has isMeteringEnabled, so the status carries the current level.
+        let db: number | undefined;
+        try {
+          db = recorder.getStatus?.().metering;
+        } catch {
+          db = undefined;
+        }
+        setLevels((l) => [...l.slice(1 - LEVEL_SAMPLES), levelFromDb(db)]);
         if (ms >= AUDIO_MAX_SECONDS * 1000) void stop();
-      }, 250);
+      }, LEVEL_INTERVAL_MS);
       return null;
     },
     [recorder, setState, stop],
@@ -130,7 +156,7 @@ export function useVoiceRecorder() {
     };
   }, [recorder, clearTimer]);
 
-  return { state, elapsed, maxSeconds: AUDIO_MAX_SECONDS, start, stop };
+  return { state, elapsed, levels, maxSeconds: AUDIO_MAX_SECONDS, start, stop };
 }
 
 /** 75 → "1:15" */
