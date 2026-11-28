@@ -14,7 +14,7 @@ export function demoHoursLeft(expiresAt: string | null | undefined, now = Date.n
   return Math.max(0, Math.ceil((end - now) / 3_600_000));
 }
 
-/** "Demo – slettes om 23 t" (or "om under 1 t"). */
+/** "Prøveadgang – slettes om 23 t" (or "om under 1 t"). */
 export function demoRowText(expiresAt: string | null | undefined, now = Date.now()): string {
   const hours = demoHoursLeft(expiresAt, now);
   return hours === null ? t.rowNoTime : t.row(hours);
@@ -39,9 +39,12 @@ export type EndDemoDeps = {
   api: Pick<ApiClient, 'deleteAccount'>;
   /** SessionProvider.signOut – clears the cookie, caches, queue and widget. */
   signOut: () => Promise<void>;
+  /** Called once the user said yes, before the delete – the place to show "Sletter…". */
+  onConfirmed?: () => void;
 };
 
 /**
+ * The one way a demo ends in the app (the diary's row and "Log ud" in Indstillinger).
  * Ends a demo like the web's "Opret rigtig konto" (F12): asks first, then DELETE /api/me
  * (the demo user and all its data go right away) and signs out on the phone.
  * - `then: 'signup'` ("Opret konto" in the diary) opens sign-up afterwards;
@@ -59,6 +62,7 @@ export async function confirmEndDemo(
       ? await confirm(t.confirmTitle, t.confirmText, t.confirmCreate)
       : await confirm(t.logoutTitle, t.confirmText, t.confirmLogout);
   if (!ok) return false;
+  deps.onConfirmed?.();
   await deps.api.deleteAccount();
   await deps.signOut();
   // signOut flips the root stack's guard to login/sign-up; sign-up is one step further.

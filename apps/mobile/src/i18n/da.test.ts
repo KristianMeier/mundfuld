@@ -19,6 +19,7 @@ const all = texts(da);
 describe('app copy terminology', () => {
   it.each([
     ['no "beta" or "afprøver" wording (App Store 2.2)', /\bbeta\b|afprøv/i],
+    ['"prøveadgang", not "demo" (App Store 2.2)', /\bdemo/i],
     ['"Adgangskode", not "kodeord"', /kodeord/i],
     ['"E-mail", not "email"', /\bemail\b/i],
     ['one spelling "Annuller"', /Annullér/],

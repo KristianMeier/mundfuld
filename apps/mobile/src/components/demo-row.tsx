@@ -4,6 +4,7 @@ import { da } from '@/i18n/da';
 import { confirmEndDemo, demoRowText } from '@/lib/demo';
 import { useSession } from '@/lib/session';
 import { SPACE } from '@/theme/tokens';
+import { font } from '@/theme/type';
 import { useTheme } from '@/theme/use-theme';
 import { Icon } from './icon';
 import { T } from './ui';
@@ -12,7 +13,7 @@ const t = da.diaryExtra.demo;
 
 /**
  * F12 in the app: a compact inset row at the top of the diary for demo users –
- * "Demo – slettes om 23 t · Opret konto". "Opret konto" works like the web's banner: confirm,
+ * "Prøveadgang – slettes om 23 t · Opret konto" (never "demo" in the UI, App Store 2.2). "Opret konto" works like the web's banner: confirm,
  * DELETE /api/me, sign out, sign-up.
  */
 export function DemoRow() {
@@ -23,10 +24,11 @@ export function DemoRow() {
   if (!user?.isDemo) return null;
 
   async function create() {
+    if (busy) return;
     setError(null);
-    setBusy(true);
     try {
-      await confirmEndDemo({ api, signOut }, 'signup');
+      // "Sletter…" only once the user said yes – cancelling leaves the row as it was.
+      await confirmEndDemo({ api, signOut, onConfirmed: () => setBusy(true) }, 'signup');
     } catch (err) {
       setError(err instanceof Error ? err.message : da.common.genericError);
     } finally {
@@ -76,6 +78,6 @@ const styles = StyleSheet.create({
   },
   flex: { flex: 1, paddingVertical: SPACE.s },
   action: { minHeight: 44, justifyContent: 'center', paddingHorizontal: SPACE.s },
-  strong: { fontWeight: '600' },
+  strong: font(600),
   pressed: { opacity: 0.5 },
 });

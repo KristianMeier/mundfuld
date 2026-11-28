@@ -1,6 +1,6 @@
 # App Store – submission checklist
 
-What the App Store needs for Mundfuld.app (the app is iOS-only), and what is already in the
+What the App Store needs for Mundfuld (the app is iOS-only), and what is already in the
 app. The listing text is Danish (the app is Danish only); the rest of this file is English like the other docs.
 
 ## Already in the app
@@ -24,13 +24,14 @@ app. The listing text is Danish (the app is Danish only); the rest of this file 
 1. **Review accounts (the only review login).** App Review must be able to sign in with a real,
    permanent account. Create **two** normal accounts on www.mundfuld.app with addresses you
    control (e.g. `appreview1@…` and `appreview2@…`), log a few meals in both so the diary is not
-   empty, turn on the beta "Fælles aftensmad" in both and put them in **one household** (invite
+   empty, turn on "Fælles aftensmad" (Indstillinger → Ekstra funktioner) in both and put them in **one household** (invite
    from account 1, accept from account 2), so the reviewer can try sharing a meal. Put account 1's
    email + password in App Store Connect → App Review Information, and account 2's in the notes.
    - **demo / demo is only a backup**, mentioned in the notes – never the main login. It creates a
      throw-away demo user that is deleted after 24 h, and Apple's guideline 2.1 says a demo mode
      instead of a real account needs prior approval from Apple. Demo users cannot join a
-     household.
+     household. In the app the demo is called "prøveadgang" ("Prøv uden konto") – guideline
+     2.2 says demos do not belong on the App Store, so the UI never says "demo".
 2. **App Privacy (App Store Connect → App Privacy), as reviewed 28 Nov 2026.** Everything below:
    _linked to the user_, _not used for tracking_, purpose **App Functionality** only. No data is
    sold, no ads, no analytics SDKs. Keep this in step with `ios.privacyManifests` in `app.json`.
@@ -49,7 +50,7 @@ app. The listing text is Danish (the app is Danish only); the rest of this file 
    violence, mature themes, gambling, user-generated content visible to strangers, web access
    etc. → "None". **Medical or Wellness → Health or Wellness Topics: Yes** (Apple's own examples
    include calorie tracking); Medical or Treatment Information: No. Then, because the app
-   requires users to be 18+ (sign-up and demo ask for it), set **Age Categories and Override →
+   requires users to be 18+ (sign-up and the prøveadgang ask for it), set **Age Categories and Override →
    Override to Higher Age Rating → 18+**. The App Store then shows 18+ while the content
    descriptions still reflect the answers
    ([App Store Connect Help – Age ratings](https://developer.apple.com/help/app-store-connect/reference/age-ratings)).
@@ -75,6 +76,13 @@ app. The listing text is Danish (the app is Danish only); the rest of this file 
    - Sign in with Apple needs the capability on the App ID `app.mundfuld` (EAS sets it during the
      build when `EXPO_PUBLIC_APPLE_SIGN_IN=true`).
    - The review account (point 1) stays email + password; no Google/Apple account is needed.
+   - **TODO before turning Apple login on: token revocation.** An app that offers Sign in with
+     Apple must revoke the user's Apple tokens when the account is deleted
+     ([Revoke tokens](https://developer.apple.com/documentation/sign_in_with_apple/revoke_tokens),
+     required since 30 June 2022, guideline 5.1.1(v)). `DELETE /api/me` does not do that yet:
+     it needs the Apple refresh token (from the authorization code at sign-in) stored per
+     account and a `POST https://appleid.apple.com/auth/revoke` with the client secret before
+     the user row is deleted. Server work – not built.
 8. **App Review notes** (App Review Information → Notes, English). Fill in the two accounts:
 
    ```text
@@ -84,7 +92,7 @@ app. The listing text is Danish (the app is Danish only); the rest of this file 
    How to test the main flow: tap "Log mad" (bottom of the screen) → "Skriv" →
    type "to rugbrød med leverpostej og en kop kaffe" → "Find maden". The app
    shows the recognised foods and amounts for review; tap "Gem i dagbogen".
-   Voice ("Tal"), photo ("Billede") and barcode scanning work the same way.
+   Voice ("Tal"), photo ("Foto") and barcode scanning work the same way.
 
    AI: the typed text, the photo and the voice recording are sent to our server
    and from there to Anthropic (Claude, food names and amounts) and ElevenLabs
@@ -94,14 +102,17 @@ app. The listing text is Danish (the app is Danish only); the rest of this file 
 
    Account deletion: Indstillinger → "Slet konto". Data export: Indstillinger →
    "Eksportér mine data". The app requires users to be 18+ and to consent to
-   processing of health data at sign-up.
+   processing of health data at sign-up (Google/Apple users see the same
+   consent screen before the app opens).
 
-   Beta features (Indstillinger → Beta-features) are optional; "Fælles
-   aftensmad" (household meal sharing) is already set up between the two review
-   accounts. Widgets: long-press the Home Screen → add the "I dag" widget.
+   Optional features (Indstillinger → Ekstra funktioner) can be switched on and
+   off; "Fælles aftensmad" (household meal sharing) is already set up between
+   the two review accounts. Widgets: long-press the Home Screen → add the
+   "I dag" widget. App icon: long-press for quick actions.
 
-   Backup only: typing "demo" / "demo" in the login form starts a temporary demo
-   user (deleted after 24 h, after a consent screen). Please use the review
+   Backup only: "Prøv uden at oprette konto" on the login screen (or "demo" /
+   "demo" in the login form) starts a temporary account with sample data
+   (deleted after 24 h, after a consent dialog). Please use the review
    accounts above.
    ```
 
@@ -138,7 +149,12 @@ What EAS does and does not do (checked 28 Nov 2026):
   it has no provisioning profile for `app.mundfuld.widget` yet. **So a manual step is needed
   once** – the workflow will fail on signing until it is done.
 
-**Kristian has to do this once** (before the next TestFlight build), either:
+**Status: DONE (28 Nov 2026).** Kristian ran the interactive build (option A); EAS registered
+the App Group and the widget App ID and stored the profiles, and build 7 was submitted to
+TestFlight. The TestFlight workflow runs non-interactively again. The steps below are kept for
+reference (a new extension target or a new App Group needs the same once more).
+
+What had to be done once, either:
 
 A. **One interactive build** (simplest – EAS does the portal work): in `apps/mobile` run
 `npx.cmd eas-cli@latest build -p ios --profile production`, log in with the Apple ID

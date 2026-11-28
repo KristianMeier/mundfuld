@@ -46,13 +46,15 @@ import { OfflineQueueSection } from '@/components/offline-queue-list';
 import { pickActivityFile } from '@/lib/activity-file';
 import { entryAmountText } from '@/lib/amount';
 import { addDays, dateParam } from '@/lib/dates';
-import { defaultMealFor, diaryDateStore } from '@/lib/diary-date-store';
+import { diaryDateStore, logParamsForDiary } from '@/lib/diary-date-store';
 import { diaryEvents, undoDeleteInput } from '@/lib/diary-events';
 import { useDiaryDay } from '@/lib/use-diary-day';
 import { formatDa, formatDayDa, localDateString } from '@/lib/format';
 import { haptic } from '@/lib/haptics';
 import { useSession } from '@/lib/session';
+import { useLargeText } from '@/lib/use-large-text';
 import { MIN_TOUCH, SPACE } from '@/theme/tokens';
+import { font } from '@/theme/type';
 import { useTheme } from '@/theme/use-theme';
 
 const t = da.diaryNav;
@@ -154,6 +156,15 @@ export default function DiaryScreen() {
     }, [load, loadActivities, date]),
   );
 
+  /**
+   * Rows this screen saved itself ("Fortryd", "Samme som i går", suggestions): highlight them
+   * now, so the ids are not left behind to light up on a later visit.
+   */
+  const highlightSaved = useCallback(() => {
+    const saved = diaryEvents.takeSaved();
+    if (saved.size) setHighlighted(saved);
+  }, []);
+
   useEffect(() => {
     if (!highlighted.size) return;
     const h = setTimeout(() => setHighlighted(new Set()), HIGHLIGHT_MS);
@@ -250,12 +261,10 @@ export default function DiaryScreen() {
         : date === addDays(today, 1)
           ? t.tomorrow
           : capitalize(formatDayDa(date));
-  const defaultMeal: Meal = defaultMealFor(date);
-  const dayParams = { dato: date, maaltid: defaultMeal };
-
+  /** Same params as the tab bar's "Log mad": the shown day, the clock's meal today. */
   function openLog() {
     haptic.light();
-    router.push({ pathname: '/log', params: dayParams });
+    router.push({ pathname: '/log', params: logParamsForDiary() });
   }
 
   async function copy(fromDate: string, toDate: string, meal: Meal) {
@@ -263,10 +272,12 @@ export default function DiaryScreen() {
     setNotice(null);
     try {
       const copied = await api.copyMeal({ fromDate, toDate, meal });
-      if (!copied.length) return setError(t.nothingToCopy);
+      // Nothing there is not an error – just say so.
+      if (!copied.length) return setNotice(t.nothingToCopy);
       haptic.success();
       if (toDate === date) await load(date);
       else goTo(toDate);
+      highlightSaved();
       setNotice(t.copied);
     } catch (err) {
       setError(messageOf(err));
@@ -292,6 +303,7 @@ export default function DiaryScreen() {
       haptic.success();
       showNotice(x.restored);
       if (e.date === shownDate.current) await load(e.date);
+      highlightSaved();
     } catch (err) {
       setError(messageOf(err));
     }
@@ -505,7 +517,7 @@ export default function DiaryScreen() {
             reloadKey={day}
             onSaved={(msg) => {
               setNotice(msg);
-              void load(date);
+              void load(date).then(highlightSaved);
             }}
             onNotice={setNotice}
           />
@@ -517,7 +529,7 @@ export default function DiaryScreen() {
             day={day}
             onAdded={(msg) => {
               setNotice(msg);
-              void load(date);
+              void load(date).then(highlightSaved);
             }}
             onError={setError}
           />
@@ -723,6 +735,8 @@ function EntryRow({
   disabled?: boolean;
 }) {
   const { colors } = useTheme();
+  // Accessibility text sizes: the name gets the full width, amount and kcal go below it.
+  const large = useLargeText();
   const href = { pathname: '/entry', params: { id: e.id, dato: date } } as Href;
   const amount = entryAmountText(e);
   const kcal = formatDa(e.nutrition.kcal, 0);
@@ -759,17 +773,33 @@ function EntryRow({
         pointerEvents="none"
         style={[StyleSheet.absoluteFill, { backgroundColor: colors.accentSoft, opacity: glow }]}
       />
-      <View style={styles.flex}>
-        <T variant="body" numberOfLines={2}>
-          {e.foodName}
-        </T>
-        <T variant="footnote" tone="muted">
-          {amount}
-        </T>
-      </View>
-      <T variant="body" tone="muted" style={styles.tabular}>
-        {`${kcal} ${da.units.kcal}`}
-      </T>
+      {large ? (
+        <View style={styles.flex} testID="entry-stacked">
+          <T variant="body">{e.foodName}</T>
+          <View style={styles.stackedMeta}>
+            <T variant="footnote" tone="muted" style={styles.flex}>
+              {amount}
+            </T>
+            <T variant="footnote" tone="muted" style={styles.tabular}>
+              {`${kcal} ${da.units.kcal}`}
+            </T>
+          </View>
+        </View>
+      ) : (
+        <>
+          <View style={styles.flex}>
+            <T variant="body" numberOfLines={2}>
+              {e.foodName}
+            </T>
+            <T variant="footnote" tone="muted">
+              {amount}
+            </T>
+          </View>
+          <T variant="body" tone="muted" style={styles.tabular}>
+            {`${kcal} ${da.units.kcal}`}
+          </T>
+        </>
+      )}
     </Pressable>
   );
 
@@ -886,5 +916,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 2,
   },
-  swipeLabel: { color: '#ffffff', fontWeight: '600' },
+  swipeLabel: { color: '#ffffff', ...font(600) },
+  stackedMeta: { flexDirection: 'row', flexWrap: 'wrap', columnGap: SPACE.m },
 });

@@ -1,9 +1,10 @@
 import { type Profile, exportFileName, hasBetaFeature } from '@mundfuld/shared';
 import Constants from 'expo-constants';
-import { type Href, router, useFocusEffect } from 'expo-router';
+import { type Href, Stack, router, useFocusEffect } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
 import { useCallback, useState } from 'react';
 import { ActivityIndicator, Alert as RNAlert, Switch } from 'react-native';
+import { sf } from '@/components/icon';
 import { ThemeMenuRow } from '@/components/theme-menu';
 import { Alert, Header, ListGroup, ListRow, Screen } from '@/components/ui';
 import { da } from '@/i18n/da';
@@ -11,7 +12,9 @@ import { ApiError } from '@/lib/api';
 import { shareExportFile } from '@/lib/export-data';
 import { enabledExtraFeatures } from '@/lib/extra-features';
 import { formatDa, localDateString } from '@/lib/format';
+import { confirmEndDemo } from '@/lib/demo';
 import { haptic } from '@/lib/haptics';
+import { hasLogAccessory, openLogForDiaryDay } from '@/lib/log-button';
 import { useSession } from '@/lib/session';
 import { SPACE } from '@/theme/tokens';
 import { useTheme, useThemePreference } from '@/theme/use-theme';
@@ -59,6 +62,8 @@ export default function SettingsScreen() {
   useFocusEffect(
     useCallback(() => {
       let alive = true;
+      // A failed load from an earlier visit must not linger once this one succeeds.
+      setError(null);
       void (async () => {
         try {
           const res = await api.getProfile();
@@ -77,6 +82,8 @@ export default function SettingsScreen() {
     profile?.kcalTarget != null ? t.goalsKcal(formatDa(profile.kcalTarget, 0)) : null,
     profile?.proteinGTarget != null ? t.goalsProtein(formatDa(profile.proteinGTarget, 0)) : null,
   ].filter((x): x is string => x !== null);
+  const goalsSummary = goalsParts.length ? goalsParts.join(' · ') : t.goalsNone;
+  const isDemo = user?.isDemo === true;
   const autoSend = profile?.autoSendTranscript ?? false;
   const extraOn = enabledExtraFeatures(profile);
 
@@ -139,31 +146,41 @@ export default function SettingsScreen() {
     await signOut();
   }
 
-  /** A demo user's "Log ud" ends the demo: ask first, then delete it and sign out. */
-  function logout() {
+  /**
+   * A demo user's "Log ud" ends the demo the same way as the diary's row (confirmEndDemo):
+   * ask, delete, sign out, land on login. A failed delete is shown and nothing is signed out.
+   */
+  async function logout() {
     if (!user?.isDemo) {
       void signOut();
       return;
     }
-    haptic.warning();
-    RNAlert.alert(t.demoLogoutTitle, t.demoLogoutText, [
-      { text: da.common.cancel, style: 'cancel' },
-      {
-        text: t.demoLogoutConfirm,
-        style: 'destructive',
-        onPress: () =>
-          void (async () => {
-            // The nightly clean-up deletes the demo anyway; a failed call still signs out.
-            await api.deleteAccount().catch(() => undefined);
-            await signOut();
-          })(),
-      },
-    ]);
+    if (deleting) return;
+    setError(null);
+    setStatus('');
+    try {
+      await confirmEndDemo({ api, signOut, onConfirmed: () => setDeleting(true) }, 'login');
+    } catch (err) {
+      setError(message(err));
+      setDeleting(false);
+    }
   }
 
   return (
     <>
       <Header title={t.title} large />
+      {/* Below iOS 26 the tab bar has no "Log mad" accessory. */}
+      {hasLogAccessory() ? null : (
+        <Stack.Toolbar placement="right">
+          <Stack.Toolbar.Button
+            icon={sf('mic')}
+            accessibilityLabel={da.tabs.log}
+            variant="prominent"
+            tintColor={colors.accent}
+            onPress={openLogForDiaryDay}
+          />
+        </Stack.Toolbar>
+      )}
       <Screen gap={SPACE.xxxl}>
         {status ? (
           <Alert tone="success" testID="status">
@@ -176,8 +193,9 @@ export default function SettingsScreen() {
           <ListRow
             icon="target"
             label={t.goalsRow}
-            sublabel={goalsParts.length ? goalsParts.join(' · ') : t.goalsNone}
-            accessibilityLabel={t.goalsEdit}
+            sublabel={goalsSummary}
+            // VoiceOver reads what is shown (row + summary), not a shorter replacement.
+            accessibilityLabel={`${t.goalsRow}, ${goalsSummary}`}
             onPress={() => router.push('/settings/goals' as Href)}
           />
         </ListGroup>
@@ -223,31 +241,36 @@ export default function SettingsScreen() {
               icon="users"
               label={da.household.title}
               sublabel={da.beta.features.household.title}
+              accessibilityLabel={`${da.household.title}, ${da.beta.features.household.title}`}
               onPress={() => router.push('/settings/household' as Href)}
               testID="household-row"
             />
           ) : null}
         </ListGroup>
 
-        <ListGroup title={t.dataTitle} footer={t.deleteHint}>
+        {/* A demo has no account to delete: "Log ud" ends it (and deletes it). */}
+        <ListGroup title={t.dataTitle} {...(isDemo ? {} : { footer: t.deleteHint })}>
           <ListRow
             icon="download"
             label={exporting ? t.exporting : t.export}
             sublabel={t.exportHint}
+            accessibilityLabel={`${exporting ? t.exporting : t.export}, ${t.exportHint}`}
             disabled={exporting}
             onPress={() => void exportData()}
             chevron={false}
             right={exporting ? <ActivityIndicator /> : undefined}
           />
-          <ListRow
-            icon="trash"
-            label={deleting ? t.deleting : t.deleteAccount}
-            destructive
-            disabled={deleting}
-            onPress={confirmDelete}
-            right={deleting ? <ActivityIndicator /> : undefined}
-            testID="delete-account"
-          />
+          {isDemo ? null : (
+            <ListRow
+              icon="trash"
+              label={deleting ? t.deleting : t.deleteAccount}
+              destructive
+              disabled={deleting}
+              onPress={confirmDelete}
+              right={deleting ? <ActivityIndicator /> : undefined}
+              testID="delete-account"
+            />
+          )}
         </ListGroup>
 
         <ListGroup title={t.aboutTitle} footer={t.disclaimer}>
@@ -267,7 +290,14 @@ export default function SettingsScreen() {
         </ListGroup>
 
         <ListGroup>
-          <ListRow label={t.logout} tinted onPress={logout} testID="logout" />
+          <ListRow
+            label={isDemo && deleting ? da.diaryExtra.demo.ending : t.logout}
+            tinted
+            disabled={deleting}
+            onPress={() => void logout()}
+            right={isDemo && deleting ? <ActivityIndicator /> : undefined}
+            testID="logout"
+          />
         </ListGroup>
       </Screen>
     </>

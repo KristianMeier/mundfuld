@@ -1,7 +1,8 @@
 import * as WebBrowser from 'expo-web-browser';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { Alert, BrandMark, Button, CheckRow, Screen, T } from '@/components/ui';
+import { BrandScreen } from '@/components/brand-screen';
+import { Alert, Button, CheckRow, T } from '@/components/ui';
 import { da } from '@/i18n/da';
 import { useSession } from '@/lib/session';
 import { SPACE } from '@/theme/tokens';
@@ -9,7 +10,8 @@ import { SPACE } from '@/theme/tokens';
 /**
  * A Google/Apple user never saw the sign-up form, so they give the same consent and 18+
  * confirmation here (same texts as sign-up) before the app opens. "Log ud" leaves instead.
- * The root layout shows only this screen while `user.needsConsent` is true.
+ * The root layout shows only this screen while `user.needsConsent` is true. Same brand screen
+ * as login and sign-up (DESIGN-APP.md "Login / sign-up").
  */
 export default function ConsentScreen() {
   const { acceptConsent, signOut } = useSession();
@@ -32,16 +34,8 @@ export default function ConsentScreen() {
   }
 
   return (
-    <Screen bare gap={SPACE.xl}>
-      <View style={styles.brand}>
-        <BrandMark size={56} />
-        <T variant="title" accessibilityRole="header" style={styles.center}>
-          {da.auth.consentTitle}
-        </T>
-        <T tone="muted" style={styles.center}>
-          {da.auth.consentIntro}
-        </T>
-      </View>
+    <BrandScreen title={da.auth.consentTitle} testID="consent-screen">
+      <T tone="muted">{da.auth.consentIntro}</T>
       <View style={styles.checks}>
         <CheckRow label={da.auth.consent} checked={consent} onChange={setConsent} />
         <CheckRow label={da.auth.adult} checked={adult} onChange={setAdult} />
@@ -62,12 +56,10 @@ export default function ConsentScreen() {
         disabled={busy}
         onPress={() => void signOut()}
       />
-    </Screen>
+    </BrandScreen>
   );
 }
 
 const styles = StyleSheet.create({
-  brand: { alignItems: 'center', gap: SPACE.s, paddingTop: SPACE.xl },
-  center: { textAlign: 'center' },
   checks: { gap: SPACE.s },
 });

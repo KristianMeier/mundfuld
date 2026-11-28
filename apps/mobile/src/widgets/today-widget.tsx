@@ -39,6 +39,9 @@ import type { WidgetProps } from '../lib/widget-data';
  * Every kcal/protein number and gauge is `privacySensitive()`: WidgetKit redacts them while the
  * phone is locked (Lock Screen, and the Home Screen when "Allow access when locked" is off), so
  * health data is not readable on a locked phone. Labels and the "Log mad" button stay visible.
+ * The VoiceOver sentence with the numbers (`props.summary`) sits only on privacy-sensitive views
+ * (`spoken` below), never on the whole widget – a label on the root would read today's kcal
+ * aloud on a locked phone. Signed out, the root carries the (number-free) text.
  */
 const TodayWidget = (props: WidgetProps, environment: WidgetEnvironment) => {
   'widget';
@@ -50,14 +53,17 @@ const TodayWidget = (props: WidgetProps, environment: WidgetEnvironment) => {
   const lockScreen = family.startsWith('accessory');
   const root = [
     widgetURL(props.openUrl),
-    accessibilityLabel(props.summary),
     containerBackground(lockScreen ? 'clear' : plate, 'widget'),
   ];
+  // The numbers as one VoiceOver sentence – only together with privacySensitive().
+  const spoken = [accessibilityLabel(props.summary), privacySensitive()];
 
   if (!props.signedIn) {
-    if (family === 'accessoryInline') return <Text modifiers={root}>{props.signedOutText}</Text>;
+    const signedOut = [...root, accessibilityLabel(props.summary)];
+    if (family === 'accessoryInline')
+      return <Text modifiers={signedOut}>{props.signedOutText}</Text>;
     return (
-      <VStack modifiers={root}>
+      <VStack modifiers={signedOut}>
         <Text
           modifiers={[
             font({ textStyle: 'headline' }),
@@ -72,15 +78,13 @@ const TodayWidget = (props: WidgetProps, environment: WidgetEnvironment) => {
   }
 
   if (family === 'accessoryInline') {
-    return (
-      <Text modifiers={[...root, privacySensitive()]}>{`${props.value} ${props.valueLabel}`}</Text>
-    );
+    return <Text modifiers={[...root, ...spoken]}>{`${props.value} ${props.valueLabel}`}</Text>;
   }
 
   if (family === 'accessoryCircular') {
     if (props.progress === null) {
       return (
-        <VStack modifiers={root}>
+        <VStack modifiers={[...root, ...spoken]}>
           <Text
             modifiers={[
               font({ size: 15, weight: 'bold', design: 'rounded' }),
@@ -97,7 +101,7 @@ const TodayWidget = (props: WidgetProps, environment: WidgetEnvironment) => {
     return (
       <Gauge
         value={props.progress}
-        modifiers={[...root, gaugeStyle('circularCapacity'), privacySensitive()]}
+        modifiers={[...root, gaugeStyle('circularCapacity'), ...spoken]}
         currentValueLabel={
           <Text
             modifiers={[
@@ -115,7 +119,7 @@ const TodayWidget = (props: WidgetProps, environment: WidgetEnvironment) => {
 
   if (family === 'accessoryRectangular') {
     return (
-      <VStack alignment="leading" spacing={2} modifiers={root}>
+      <VStack alignment="leading" spacing={2} modifiers={[...root, ...spoken]}>
         <Text
           modifiers={[
             font({ textStyle: 'headline', design: 'rounded' }),
@@ -143,7 +147,7 @@ const TodayWidget = (props: WidgetProps, environment: WidgetEnvironment) => {
   // Home Screen: the plate. The ring shows progress only; the number is on the line below it,
   // so it is not shown twice.
   const summary = (
-    <VStack alignment="leading" spacing={4}>
+    <VStack alignment="leading" spacing={4} modifiers={spoken}>
       {props.progress !== null ? (
         <Gauge
           value={props.progress}

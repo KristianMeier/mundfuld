@@ -14,6 +14,7 @@ import { diaryEvents, withDiaryEvents } from './diary-events';
 import { historyCache } from './history-cache';
 import { offlineQueue } from './offline-queue';
 import { placeStore } from './place-store';
+import { clearQuickActions } from './quick-actions';
 import type { SocialProvider } from '@mundfuld/shared';
 import type { AuthService, SessionUser, SignUpInput } from './auth';
 import type { SocialCredential } from './social';
@@ -62,7 +63,11 @@ export function SessionProvider({ auth, baseUrl, fetch: fetchImpl, widget, child
       const c = u ? await auth.getCookie() : '';
       if (!alive) return;
       // No valid session (expired, or a demo that ended): the widget must not show old numbers.
-      if (!u) widget?.clear();
+      // …and the app icon offers no quick actions.
+      if (!u) {
+        widget?.clear();
+        clearQuickActions();
+      }
       setCookie(c);
       setUser(u);
     })();
@@ -89,6 +94,8 @@ export function SessionProvider({ auth, baseUrl, fetch: fetchImpl, widget, child
     // Historik's remembered weeks/months (daily totals) are per user too.
     historyCache.clear();
     widget?.clear();
+    // The app icon's "Log med stemme" etc. only exist for a signed-in user.
+    clearQuickActions();
     await auth.signOut();
     setCookie('');
     setUser(null);

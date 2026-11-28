@@ -1,6 +1,6 @@
 import { Slot } from 'expo-router';
 import { act, fireEvent, renderRouter, screen, waitFor } from 'expo-router/testing-library';
-import { Alert } from 'react-native';
+import { ActionSheetIOS, Alert } from 'react-native';
 import DiaryScreen from '@/app/(tabs)/(diary)/index';
 import EntrySheet from '@/app/entry';
 import { resetRingAnimation } from '@/components/plate';
@@ -192,6 +192,8 @@ describe('delete undo', () => {
       ],
     });
     expect(await screen.findByText(x.restored)).toBeTruthy();
+    // The restored row was highlighted at once – nothing is left to light up on a later visit.
+    expect(diaryEvents.takeSaved().size).toBe(0);
   });
 
   it('a delete in the entry sheet shows "Fortryd" back in the diary', async () => {
@@ -259,7 +261,7 @@ describe('demo row', () => {
       </SessionProvider>
     );
     await renderDiary({}, Layout);
-    expect(await screen.findByText('Demo – slettes om 23 t')).toBeTruthy();
+    expect(await screen.findByText('Prøveadgang – slettes om 23 t')).toBeTruthy();
     jest.spyOn(Alert, 'alert').mockImplementationOnce((_t, _m, buttons) => {
       buttons?.find((b) => b.text === x.demo.confirmCreate)?.onPress?.();
     });
@@ -268,9 +270,67 @@ describe('demo row', () => {
     await waitFor(() => expect(auth.signOut).toHaveBeenCalled());
   });
 
+  it('stays as it was when the user cancels (no "Sletter…" before a yes)', async () => {
+    const auth: AuthService = { ...signedInAuth(), getSession: jest.fn(async () => demoUser) };
+    const { fetchImpl, calls } = fakeFetch(routes({ 'DELETE /api/me': 204 }));
+    const Layout = () => (
+      <SessionProvider auth={auth} baseUrl="https://api.test" fetch={fetchImpl}>
+        <Slot />
+      </SessionProvider>
+    );
+    await renderDiary({}, Layout);
+    await screen.findByText('Prøveadgang – slettes om 23 t');
+    let cancel: (() => void) | undefined;
+    jest.spyOn(Alert, 'alert').mockImplementationOnce((_t, _m, buttons) => {
+      cancel = buttons?.find((b) => b.style === 'cancel')?.onPress as (() => void) | undefined;
+    });
+    await fireEvent.press(screen.getByRole('button', { name: x.demo.createLabel }));
+    // While the dialog is open the row still says "Opret konto".
+    expect(screen.queryByText(x.demo.ending)).toBeNull();
+    await act(async () => cancel?.());
+    expect(screen.getByText(x.demo.create)).toBeTruthy();
+    expect(calls.some((c) => c.method === 'DELETE')).toBe(false);
+    expect(auth.signOut).not.toHaveBeenCalled();
+  });
+
   it('is not shown for a real account', async () => {
     await renderDiary(routes());
     await screen.findByText(entry.foodName);
     expect(screen.queryByTestId('demo-row')).toBeNull();
+  });
+});
+
+describe('diary (R2)', () => {
+  it('"Samme som i går" highlights the copied rows at once; "Intet at kopiere" is a notice', async () => {
+    let copied = [{ ...entry, id: 'copied-1' }];
+    await renderDiary(routes({ 'POST /api/diary/copy': () => ({ entries: copied }) }));
+    await screen.findByText(entry.foodName);
+    const sheet = jest
+      .spyOn(ActionSheetIOS, 'showActionSheetWithOptions')
+      .mockImplementation((opts, cb) => cb(opts.options.indexOf(da.diaryNav.copyFromYesterday)));
+    await fireEvent.press(screen.getByRole('button', { name: da.diaryNav.mealMenu(da.diary.meals.lunch) }));
+    expect(await screen.findByText(da.diaryNav.copied)).toBeTruthy();
+    expect(diaryEvents.takeSaved().size).toBe(0);
+
+    copied = [];
+    await fireEvent.press(screen.getByRole('button', { name: da.diaryNav.mealMenu(da.diary.meals.lunch) }));
+    expect(await screen.findByTestId('notice')).toHaveTextContent(da.diaryNav.nothingToCopy);
+    expect(screen.queryByRole('alert')).toBeNull();
+    sheet.mockRestore();
+  });
+
+  it('stacks a row at accessibility text sizes (Jest: fontScale 2)', async () => {
+    await renderDiary(routes());
+    await screen.findByText(entry.foodName);
+    expect(screen.getByTestId('entry-stacked')).toBeTruthy();
+  });
+
+  it('"Log mad" in the bar logs to the shown day (logParamsForDiary)', async () => {
+    await renderDiary(routes());
+    await screen.findByText(entry.foodName);
+    await fireEvent.press(screen.getByRole('button', { name: da.diaryNav.prevDay }));
+    await fireEvent.press(screen.getAllByRole('button', { name: da.diary.logFood })[0]!);
+    await waitFor(() => expect(screen).toHavePathname('/log'));
+    expect(screen).toHaveSearchParams({ dato: addDays(today, -1), maaltid: 'dinner' });
   });
 });

@@ -1,11 +1,9 @@
-import { router } from 'expo-router';
 import { NativeTabs } from 'expo-router/native-tabs';
 import { Pressable, StyleSheet } from 'react-native';
 import { Icon } from '@/components/icon';
 import { T } from '@/components/ui';
 import { da } from '@/i18n/da';
-import { logParamsForDiary } from '@/lib/diary-date-store';
-import { haptic } from '@/lib/haptics';
+import { openLogForDiaryDay } from '@/lib/log-button';
 import { SPACE } from '@/theme/tokens';
 import { useQuickActions } from '@/lib/quick-actions';
 import { useTheme } from '@/theme/use-theme';
@@ -15,7 +13,9 @@ import { useTheme } from '@/theme/use-theme';
  * I dag · Historik · Søg · Indstillinger; each tab has
  * its own native stack with a large title. URLs stay /, /history, /search and /settings.
  * "Log mad" is not a tab: on iOS 26 it is the tab bar's bottom accessory (above the bar, on
- * every tab), and the diary has it in its navigation bar and as its main button.
+ * every tab), and the diary has it in its navigation bar and as its main button. Below iOS 26
+ * there is no accessory: Historik and Indstillinger show "Log mad" in their navigation bar
+ * (lib/log-button.ts).
  */
 export default function TabsLayout() {
   const { colors } = useTheme();
@@ -57,11 +57,8 @@ function LogAccessory() {
       accessibilityRole="button"
       accessibilityLabel={da.tabs.log}
       testID="log-accessory"
-      onPress={() => {
-        haptic.light();
-        // The day the diary shows ("I går" logs to yesterday); voice is /log's default.
-        router.push({ pathname: '/log', params: logParamsForDiary() });
-      }}
+      // The day the diary shows ("I går" logs to yesterday); voice is /log's default.
+      onPress={openLogForDiaryDay}
       style={({ pressed }) => [styles.accessory, pressed && styles.pressed]}
     >
       <Icon name="mic" size={18} color={colors.accent} />
