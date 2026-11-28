@@ -282,3 +282,26 @@ jest.mock('@/components/menu-picker', () => {
       ),
   };
 });
+
+// A meal's "…" menu (src/components/meal-menu.tsx) is a SwiftUI Menu, which does not render in
+// Jest: here it is a plain button that opens the same items as an action sheet, so tests press
+// "…" by its label and answer the sheet (ActionSheetIOS spies).
+jest.mock('@/components/meal-menu', () => {
+  const React = require('react');
+  const { Pressable, Text } = require('react-native');
+  const { showActions } = require('@/lib/action-menu');
+  return {
+    MealMenu: ({ title, label, items }) =>
+      items.length
+        ? React.createElement(
+            Pressable,
+            {
+              accessibilityRole: 'button',
+              accessibilityLabel: label,
+              onPress: () => showActions(title, items),
+            },
+            React.createElement(Text, null, '…'),
+          )
+        : null,
+  };
+});
