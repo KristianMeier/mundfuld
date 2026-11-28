@@ -1,4 +1,5 @@
 import { Decoder, Stream } from '@garmin/fitsdk';
+import { unzipSync } from 'fflate';
 import { ACTIVITY_MAX_DURATION_S, ACTIVITY_MAX_KCAL, type NewActivity } from './activities.js';
 
 /**
@@ -24,7 +25,12 @@ const FIT_EPOCH_S = 631_065_600;
 /** Real UTC offsets lie within −12 h … +14 h. */
 const MAX_OFFSET_S = 14 * 3600;
 
-export type FitErrorCode = 'NOT_FIT' | 'CORRUPT' | 'NO_ACTIVITY';
+/** Largest file the apps read (a long GPS activity is a few MB; Garmin's zip is smaller). */
+export const ACTIVITY_FILE_MAX_BYTES = 25 * 1024 * 1024;
+/** Largest .fit inside a zip, uncompressed (guards against zip bombs). */
+const ZIP_ENTRY_MAX_BYTES = 50 * 1024 * 1024;
+
+export type FitErrorCode = 'NOT_FIT' | 'CORRUPT' | 'NO_ACTIVITY' | 'TOO_BIG';
 
 export class FitParseError extends Error {
   constructor(
@@ -59,6 +65,54 @@ export type ParseFitOptions = {
 };
 
 const deviceOffsetMinutes = (d: Date) => -d.getTimezoneOffset();
+
+const isZip = (b: Uint8Array) => b[0] === 0x50 && b[1] === 0x4b && b[2] === 0x03 && b[3] === 0x04;
+
+/**
+ * What the apps call with the picked file: a .fit file, or the .zip that Garmin Connect's
+ * "Eksportér original" downloads (every .fit inside is read; the zip is unpacked in memory).
+ */
+export function parseActivityFile(
+  bytes: Uint8Array | ArrayBuffer,
+  opts: ParseFitOptions = {},
+): NewActivity[] {
+  const data = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
+  if (data.byteLength > ACTIVITY_FILE_MAX_BYTES) {
+    throw new FitParseError('TOO_BIG', 'The file is too big.');
+  }
+  if (!isZip(data)) return parseFitActivities(data, opts);
+
+  let tooBig = false;
+  let files: Record<string, Uint8Array>;
+  try {
+    files = unzipSync(data, {
+      filter: (f) => {
+        if (!/\.fit$/i.test(f.name)) return false;
+        if (f.originalSize > ZIP_ENTRY_MAX_BYTES) tooBig = true;
+        return !tooBig;
+      },
+    });
+  } catch {
+    throw new FitParseError('CORRUPT', 'The zip file could not be read.');
+  }
+  if (tooBig) throw new FitParseError('TOO_BIG', 'A file in the zip is too big.');
+  const fits = Object.keys(files)
+    .sort()
+    .map((name) => files[name] as Uint8Array);
+  if (fits.length === 0) throw new FitParseError('NOT_FIT', 'The zip has no .fit file.');
+
+  const activities: NewActivity[] = [];
+  let firstError: unknown = null;
+  for (const fit of fits) {
+    try {
+      activities.push(...parseFitActivities(fit, opts));
+    } catch (err) {
+      firstError ??= err;
+    }
+  }
+  if (activities.length === 0) throw firstError;
+  return activities;
+}
 
 /** Decodes a .FIT file and returns one summary per session (a multisport file has several). */
 export function parseFitActivities(
