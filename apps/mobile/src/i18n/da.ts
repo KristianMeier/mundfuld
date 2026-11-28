@@ -26,7 +26,7 @@ const SPORTS: Partial<Record<string, string>> = {
 };
 
 export const da = {
-  appName: 'Mundfuld.app',
+  appName: 'Mundfuld',
   /** Long-press the app icon (DESIGN-APP.md "Native-only features"). */
   quickActions: {
     voice: 'Log med stemme',
@@ -63,11 +63,11 @@ export const da = {
     loginTitle: 'Log ind',
     signupTitle: 'Opret konto',
     name: 'Fornavn',
-    email: 'Email',
-    password: 'Kodeord',
+    email: 'E-mail',
+    password: 'Adgangskode',
     passwordHint: 'Mindst 10 tegn.',
     consent:
-      'Jeg giver samtykke til, at Mundfuld.app behandler mine kostdata, som kan være helbredsoplysninger. Det, jeg skriver, siger eller tager billeder af, sendes til Anthropic (Claude) og ElevenLabs for at finde maden – billeder og lyd gemmes ikke. Jeg kan altid eksportere eller slette mine data.',
+      'Jeg giver samtykke til, at Mundfuld behandler mine kostdata, som kan være helbredsoplysninger. Det, jeg skriver, siger eller tager billeder af, sendes til Anthropic (Claude) og ElevenLabs for at finde maden – billeder og lyd gemmes ikke. Jeg kan altid eksportere eller slette mine data.',
     adult: 'Jeg er mindst 18 år.',
     loginButton: 'Log ind',
     signupButton: 'Opret konto',
@@ -81,21 +81,24 @@ export const da = {
     socialConsentNote: 'Med Google eller Apple beder vi om dit samtykke på næste side.',
     consentTitle: 'Før du går i gang',
     consentIntro:
-      'Mundfuld.app behandler det, du logger, som kan være helbredsoplysninger. Sæt kryds i begge felter for at fortsætte.',
+      'Mundfuld behandler det, du logger, som kan være helbredsoplysninger. Sæt kryds i begge felter for at fortsætte.',
     consentButton: 'Fortsæt',
     errors: {
       required: 'Udfyld feltet.',
-      email: 'Skriv en gyldig email.',
-      passwordShort: 'Kodeordet skal være mindst 10 tegn.',
+      nameRequired: 'Skriv dit fornavn.',
+      passwordRequired: 'Skriv din adgangskode.',
+      email: 'Skriv en gyldig e-mail.',
+      passwordShort: 'Adgangskoden skal være mindst 10 tegn.',
       consentRequired: 'Du skal give samtykke for at oprette en konto.',
       adultRequired: 'Du skal være mindst 18 år.',
-      userExists: 'Der findes allerede en konto med den email. Prøv at logge ind.',
-      invalidLogin: 'Forkert email eller kodeord.',
+      userExists: 'Der findes allerede en konto med den e-mail. Prøv at logge ind.',
+      invalidLogin: 'Forkert e-mail eller adgangskode.',
       tooMany: 'For mange forsøg. Vent lidt og prøv igen.',
       socialFailed: 'Det lykkedes ikke at logge ind med Google eller Apple. Prøv igen.',
       socialUnavailable:
-        'Login med Google virker ikke i Expo Go. Brug email og kodeord, eller en build af appen.',
-      accountNotLinked: 'Der findes allerede en konto med den email. Log ind med email og kodeord.',
+        'Login med Google virker ikke lige nu. Brug e-mail og adgangskode i stedet.',
+      accountNotLinked:
+        'Der findes allerede en konto med den e-mail. Log ind med e-mail og adgangskode.',
     },
     demoFailed: 'Demoen kunne ikke starte. Prøv igen om lidt.',
     demoButton: 'Prøv uden at oprette konto',
@@ -103,6 +106,13 @@ export const da = {
     demoConsent:
       'Demoen viser 14 dages eksempeldata og slettes efter 24 timer. Ved at starte den bekræfter du, at du er mindst 18 år, og at det, du selv logger, må behandles som beskrevet i privatlivspolitikken.',
     brandHeadline: 'Sig, hvad du spiste. Mundfuld finder kalorierne.',
+    /** The login screen's first view: three choices, then "Log ind" reveals the e-mail form. */
+    welcomeTitle: 'Kom i gang',
+    loginWithEmail: 'Log ind',
+    loginWithEmailLabel: 'Log ind med e-mail',
+    backToChoices: 'Andre muligheder',
+    demoAlertTitle: 'Prøv uden at oprette konto',
+    demoStart: 'Start demo',
   },
   diary: {
     today: 'I dag',
@@ -150,7 +160,7 @@ export const da = {
     meal: 'Måltid',
     save: 'Gem i dagbogen',
     saving: 'Gemmer…',
-    saved: 'Gemt ✓',
+    saved: 'Gemt',
     nothingToSave: 'Der er ingen varer at gemme.',
     total: 'I alt',
     protein: 'protein',
@@ -198,14 +208,14 @@ export const da = {
     move: 'Flyt',
     moveTo: 'Flyt til…',
     moveToMeal: (meal: string) => `Flyt til ${meal.toLowerCase()}`,
-    moved: (meal: string) => `Flyttet til ${meal.toLowerCase()} ✓`,
+    moved: (meal: string) => `Flyttet til ${meal.toLowerCase()}`,
     editAmount: 'Ret mængde',
     addFavorite: 'Føj til favoritter',
-    favorited: 'Føjet til favoritter ✓',
+    favorited: 'Føjet til favoritter',
     deleteConfirm: (name: string) => `Slet ${name}?`,
     emptyTitle: 'Sig, hvad du har spist',
     copyToToday: 'Kopiér til i dag',
-    copied: 'Kopieret ✓',
+    copied: 'Kopieret',
     nothingToCopy: 'Der var ikke noget at kopiere.',
     editLabel: (name: string, amount: string) => `Ret ${name}, ${amount}`,
     edit: {
@@ -215,13 +225,13 @@ export const da = {
       delete: 'Slet',
       cancel: 'Annuller',
       deleted: 'Slettet',
-      saved: 'Gemt ✓',
+      saved: 'Gemt',
     },
   },
   goals: {
     title: 'Vil du sætte et dagligt mål?',
     intro:
-      'Mundfuld.app er til at holde styr på, hvad du spiser. Et mål er helt frivilligt – du kan altid ændre det senere.',
+      'Mundfuld er til at holde styr på, hvad du spiser. Et mål er helt frivilligt – du kan altid ændre det senere.',
     editTitle: 'Dine mål',
     onboardingTitle: 'Mål',
     cancel: 'Annuller',
@@ -241,12 +251,12 @@ export const da = {
     },
   },
   search: {
-    title: 'Find mad',
+    title: 'Søg',
     tabTitle: 'Søg',
     pickTitle: 'Vælg vare',
     addTitle: (meal: string) => `Tilføj til ${meal.toLowerCase()}`,
     cancel: 'Annuller',
-    savedIn: (meal: string) => `Gemt i ${meal.toLowerCase()} ✓`,
+    savedIn: (meal: string) => `Gemt i ${meal.toLowerCase()}`,
     barcode: 'Scan en stregkode',
     placeholder: 'Søg, fx leverpostej',
     label: 'Søg efter mad',
@@ -281,19 +291,24 @@ export const da = {
     offResults: 'Fra Open Food Facts',
     offNone: 'Open Food Facts havde heller ikke noget.',
     offAttribution: 'Data fra Open Food Facts (ODbL)',
+    /** Scope control on the empty-query view (DESIGN-APP.md "Søg"). */
+    scopeLabel: 'Vis',
+    scopeAll: 'Alt',
+    scopeFavorites: 'Favoritter',
+    scopeSaved: 'Gemte måltider',
   },
   savedMeals: {
     title: 'Gemte måltider',
     saveAs: 'Gem som måltid',
     saveAsLabel: (meal: string) => `Gem som måltid: ${meal.toLowerCase()}`,
     dialogTitle: 'Gem som måltid',
-    dialogText: 'Giv måltidet et navn, så kan du logge det igen med ét tryk under “Find mad”.',
+    dialogText: 'Giv måltidet et navn, så kan du logge det igen med ét tryk under “Søg”.',
     nameLabel: 'Navn',
     namePlaceholder: 'fx Min standardmorgenmad',
     nameRequired: 'Skriv et navn (højst 60 tegn).',
     save: 'Gem måltid',
     cancel: 'Annuller',
-    saved: (name: string) => `Gemt som “${name}” ✓`,
+    saved: (name: string) => `Gemt som “${name}”`,
     log: (meal: string) => `Log i ${meal.toLowerCase()}`,
     logLabel: (name: string, meal: string) => `Log i ${meal.toLowerCase()}: ${name}`,
     delete: 'Slet',
@@ -301,7 +316,7 @@ export const da = {
     deleted: 'Gemt måltid slettet',
     items: (n: number) => (n === 1 ? '1 vare' : `${n} varer`),
     empty:
-      'Ingen gemte måltider endnu. Tryk “Gem som måltid” under et måltid i dagbogen for at logge det igen med ét tryk.',
+      'Ingen gemte måltider endnu. Tryk “Gem som måltid” ved et måltid under I dag for at logge det igen med ét tryk.',
   },
   unitNames: {
     names: {
@@ -383,8 +398,8 @@ export const da = {
     meal: 'Måltid',
     save: 'Gem i dagbogen',
     deniedTitle: 'Kameraet er slået fra',
-    denied: 'Du har ikke givet Mundfuld.app lov til at bruge kameraet.',
-    deniedSettings: 'Åbn telefonens Indstillinger → Mundfuld.app → Kamera og vælg “Tillad”.',
+    denied: 'Du har ikke givet Mundfuld lov til at bruge kameraet.',
+    deniedSettings: 'Åbn telefonens Indstillinger → Mundfuld → Kamera og vælg “Tillad”.',
     openSettings: 'Åbn Indstillinger',
     deniedManual: 'Du kan også skrive tallene under stregkoden herunder.',
     unitNames: {
@@ -422,12 +437,38 @@ export const da = {
     averageBasis: (n: number) =>
       n === 1 ? 'Ud fra 1 dag med registreringer.' : `Ud fra ${n} dage med registreringer.`,
     emptyWeek: 'Ingen registreringer i denne uge.',
-    emptyWeekHint: 'Når du logger mad, kan du se dine dage her. Gå til dagbogen og tryk “Log mad”.',
-    toDiary: 'Gå til dagbogen',
+    emptyWeekHint: 'Når du logger mad, kan du se dine dage her. Gå til I dag og tryk “Log mad”.',
+    toDiary: 'Gå til I dag',
     tableCaption: 'Kalorier og protein pr. dag',
     colDay: 'Dag',
     colKcal: 'kcal',
     colProtein: 'Protein (g)',
+    /** Uge · Måned (DESIGN-APP.md "Historik"). */
+    rangeLabel: 'Vis',
+    week: 'Uge',
+    month: 'Måned',
+    prevMonth: 'Forrige måned',
+    nextMonth: 'Næste måned',
+    thisMonth: 'Gå til denne måned',
+    thisMonthShort: 'Denne måned',
+    currentMonth: 'Denne måned',
+    monthChartLabel: 'Kalorier pr. dag i måneden',
+    emptyMonth: 'Ingen registreringer i denne måned.',
+    weekNumber: (n: number) => `Uge ${n}`,
+    months: [
+      'Januar',
+      'Februar',
+      'Marts',
+      'April',
+      'Maj',
+      'Juni',
+      'Juli',
+      'August',
+      'September',
+      'Oktober',
+      'November',
+      'December',
+    ],
   },
   settings: {
     title: 'Indstillinger',
@@ -441,13 +482,13 @@ export const da = {
     autoSend: 'Send automatisk',
     autoSendHint:
       'Send det, du har sagt, direkte til fortolkning uden at vise teksten først. Du kan stadig rette varerne bagefter.',
-    saved: 'Gemt ✓',
+    saved: 'Gemt',
     themeTitle: 'Udseende',
     dataTitle: 'Dine data',
     export: 'Eksportér mine data',
     exportHint: 'Hent alt, hvad Mundfuld har gemt om dig, som en JSON-fil.',
     exporting: 'Henter…',
-    exported: 'Dine data er hentet ✓',
+    exported: 'Dine data er hentet',
     exportDialogTitle: 'Gem eller del dine data',
     shareUnavailable: 'Telefonen kan ikke dele filer lige nu. Prøv igen senere.',
     deleteAccount: 'Slet konto',
@@ -490,12 +531,22 @@ export const da = {
     offRow: 'Open Food Facts',
     offLicenseRow: 'Licens: ODbL',
     privacyUrl: 'https://www.mundfuld.app/privatliv',
+    /** "Tema: System ⌄" – a menu picker row. */
+    themeRow: 'Tema',
+    themeMenuLabel: (current: string) => `Tema: ${current}. Vælg tema`,
+    betaRow: 'Ekstra funktioner',
+    betaRowValue: (n: number) => `${n} slået til`,
+    betaRowLabel: (n: number) => `Ekstra funktioner, ${n} slået til`,
+    /** "Log ud" for a demo user: the demo is deleted (DELETE /api/me), so ask first. */
+    demoLogoutTitle: 'Afslut demoen?',
+    demoLogoutText: 'Demoen og dine data slettes.',
+    demoLogoutConfirm: 'Log ud og slet',
   },
   // --- end of M11 step 4 ---
-  /** Indstillinger → "Beta-features" (same wording as the web app). */
+  /** Indstillinger → "Ekstra funktioner" (App Store 2.2: no "beta" wording in the app). */
   beta: {
-    title: 'Beta-features',
-    hint: 'Nye funktioner, vi stadig afprøver. De kan ændre sig eller forsvinde igen.',
+    title: 'Ekstra funktioner',
+    hint: 'Valgfrie funktioner, du kan slå til og fra.',
     features: {
       garmin: {
         title: 'Garmin-aktivitet',
@@ -506,7 +557,7 @@ export const da = {
         description: 'Forslag med meget protein, når proteinmålet ikke er nået.',
       },
       recipes: {
-        title: 'Opskrift → portion',
+        title: 'Opskrift til portion',
         description:
           'Indsæt en opskrift og gem én portion som måltid – AI’en finder ingredienserne.',
       },
@@ -543,7 +594,7 @@ export const da = {
           'Knap til billeder fra kantine eller buffet, og gem kantinen som sted, så dine retter derfra står først under Seneste.',
       },
     },
-    saved: 'Gemt ✓',
+    saved: 'Gemt',
   },
   /** Activities in the diary (beta "garmin", SPEC.md 15.1). Same wording as the web app. */
   activity: {
@@ -564,9 +615,9 @@ export const da = {
     uploadHint:
       'Eksportér aktiviteten fra Garmin Connect (“Eksportér original”) og vælg .fit- eller .zip-filen. Filen læses på din telefon – kun dato, sport, varighed og kalorier sendes til Mundfuld.',
     reading: 'Læser filen…',
-    added: (n: number) => (n === 1 ? '1 aktivitet tilføjet ✓' : `${n} aktiviteter tilføjet ✓`),
+    added: (n: number) => (n === 1 ? '1 aktivitet tilføjet' : `${n} aktiviteter tilføjet`),
     addedOn: (n: number, date: string) =>
-      n === 1 ? `1 aktivitet tilføjet ${date} ✓` : `${n} aktiviteter tilføjet ${date} ✓`,
+      n === 1 ? `1 aktivitet tilføjet ${date}` : `${n} aktiviteter tilføjet ${date}`,
     duplicates: (n: number) =>
       n === 1
         ? 'Aktiviteten er allerede tilføjet.'
@@ -601,7 +652,7 @@ export const da = {
     item: (grams: string, kcal: string, protein: string) =>
       `${grams} g · ${kcal} kcal · ${protein} g protein`,
     add: (name: string) => `Tilføj ${name}`,
-    added: (name: string) => `${name} er tilføjet ✓`,
+    added: (name: string) => `${name} er tilføjet`,
     source: 'Tallene kommer fra FCDB (DTU) og dine favoritter. Forslagene er kun idéer.',
   },
   /** Beta "dietGuidelines" (TODO 8.4): the week in Historik vs De officielle Kostråd. */
@@ -685,7 +736,7 @@ export const da = {
     leaveConfirm:
       'Vil du forlade husstanden? Forslag, der venter, fjernes, og I kan ikke længere dele måltider.',
     left: 'Du har forladt husstanden',
-    shown: 'De andre i husstanden ser kun dit fornavn – aldrig din email.',
+    shown: 'De andre i husstanden ser kun dit fornavn – aldrig din e-mail.',
     // App only: an invitation link opened elsewhere can be pasted here.
     pasteTitle: 'Har du fået et link?',
     pasteLabel: 'Invitationslink',
@@ -702,12 +753,12 @@ export const da = {
       'Når I er i samme husstand, kan I sende måltider til hinanden som forslag. Intet gemmes i din dagbog, før du selv har rettet portionen og trykket gem. De andre ser kun dit fornavn. Du kan forlade husstanden når som helst under Indstillinger.',
     accept: 'Ja, deltag',
     decline: 'Nej tak',
-    joined: 'Du er nu med i husstanden ✓',
+    joined: 'Du er nu med i husstanden',
     declined: 'Du har sagt nej tak. Linket er ikke brugt.',
     noToken: 'Linket mangler en del. Bed om et nyt link.',
     loginFirst: 'Log ind eller opret en konto, og åbn så linket igen.',
     toLogin: 'Log ind',
-    toDiary: 'Gå til dagbogen',
+    toDiary: 'Gå til I dag',
     // Diary: share a meal
     shareMeal: 'Del',
     shareMealLabel: (meal: string) => `Del ${meal.toLowerCase()} med husstanden`,
@@ -717,7 +768,7 @@ export const da = {
     shareWith: 'Del med',
     shareSend: 'Send forslag',
     shareNone: 'Vælg mindst én.',
-    shared: (names: string) => `Sendt til ${names} ✓`,
+    shared: (names: string) => `Sendt til ${names}`,
     // Diary: incoming suggestions
     suggestionsTitle: 'Forslag fra din husstand',
     suggestionFrom: (name: string, meal: string, day: string) =>
@@ -731,7 +782,7 @@ export const da = {
     saveTo: 'Gem i',
     save: 'Gem i min dagbog',
     saving: 'Gemmer…',
-    saved: 'Gemt i din dagbog ✓',
+    saved: 'Gemt i din dagbog',
     dismiss: 'Nej tak',
     dismissed: 'Forslaget er fjernet',
     expires: (date: string) => `Forsvinder ${date}`,
@@ -740,7 +791,7 @@ export const da = {
   },
   /** Beta "recipes" (TODO 8.7): paste a recipe → a saved meal with one serving. */
   recipes: {
-    title: 'Opskrift → portion',
+    title: 'Opskrift til portion',
     entry: 'Tilføj opskrift',
     intro:
       'Indsæt en opskrift som tekst. AI’en finder ingredienserne og mængderne, og tallene kommer fra fødevaredatabasen. Intet er gemt, før du trykker “Gem”.',
@@ -751,7 +802,7 @@ export const da = {
     textRequired: 'Indsæt opskriften som tekst (højst 6.000 tegn).',
     find: 'Find ingredienserne',
     finding: 'Læser opskriften…',
-    off: 'Slå “Opskrift → portion” til under Indstillinger → Beta-features for at bruge den.',
+    off: 'Slå “Opskrift til portion” til under Indstillinger → Ekstra funktioner for at bruge den.',
     toSettings: 'Gå til Indstillinger',
     reviewIntro: 'Tjek ingredienserne og antal portioner. Mængderne er for hele opskriften.',
     nameLabel: 'Navn',
@@ -768,8 +819,8 @@ export const da = {
     ingredients: 'Ingredienser',
     save: 'Gem som måltid',
     saving: 'Gemmer…',
-    saved: (name: string) => `Gemt som “${name}” ✓ Du finder den under “Gemte måltider”.`,
-    toSearch: 'Gå til Find mad',
+    saved: (name: string) => `Gemt som “${name}”. Du finder den under “Gemte måltider”.`,
+    toSearch: 'Gå til Søg',
     another: 'Tilføj en opskrift mere',
     tryAgain: 'Ret opskriften',
     noIngredientsTitle: 'Vi fandt ingen ingredienser',
@@ -809,7 +860,7 @@ export const da = {
       writeInstead: 'Skriv i stedet',
       deniedTitle: 'Mikrofonen er slået fra',
       denied:
-        'Du har ikke givet Mundfuld.app lov til at bruge mikrofonen. Slå den til under Mundfuld.app i telefonens indstillinger – eller skriv, hvad du har spist.',
+        'Du har ikke givet Mundfuld lov til at bruge mikrofonen. Slå den til under Mundfuld i telefonens indstillinger – eller skriv, hvad du har spist.',
       micFailed: 'Optagelsen kunne ikke starte. Prøv igen, eller skriv i stedet.',
       tooBig: 'Optagelsen er for stor (højst 4 MB). Prøv en kortere optagelse.',
       emptyRecording: 'Vi fik ingen lyd med. Prøv igen tættere på mikrofonen.',
@@ -834,7 +885,7 @@ export const da = {
       recordAgain: 'Optag igen',
       cameraDeniedTitle: 'Kameraet er slået fra',
       cameraDenied:
-        'Du har ikke givet Mundfuld.app lov til at bruge kameraet. Slå det til under Mundfuld.app i telefonens indstillinger – eller vælg et billede fra dine billeder.',
+        'Du har ikke givet Mundfuld lov til at bruge kameraet. Slå det til under Mundfuld i telefonens indstillinger – eller vælg et billede fra dine billeder.',
       unreadable:
         'Vi kan ikke læse billedet. Prøv et andet billede, eller tag et nyt med kameraet.',
       tooBig:
@@ -855,7 +906,7 @@ export const da = {
       doneAmount: 'Færdig',
       doneAmountLabel: (name: string) => `Færdig med mængde for ${name}`,
       allRemovedTitle: 'Du har fjernet alle varer',
-      allRemoved: 'Prøv igen, eller gå tilbage til dagbogen.',
+      allRemoved: 'Prøv igen, eller gå tilbage til I dag.',
       skippedTitle: 'Vi har ikke taget alt med',
       youSaid: 'Du sagde',
       aiNote: 'Bemærkning',
@@ -971,7 +1022,7 @@ export const da = {
     newPlacePlaceholder: 'fx Kantinen på arbejdet',
     savePlace: 'Gem sted',
     saved: (name: string) => `Stedet ${name} er gemt og valgt.`,
-    cancel: 'Annullér',
+    cancel: 'Annuller',
     deletePlace: (name: string) => `Slet stedet ${name}`,
     deleted: (name: string) => `Stedet ${name} er slettet. Dine registreringer er der stadig.`,
     placeHint: 'Det, du gemmer herfra, står først under Seneste, næste gang du vælger stedet.',
