@@ -139,6 +139,15 @@ export const da = {
     tooLong: 'Skriv højst 1.000 tegn.',
     empty: 'Skriv hvad du har spist.',
     working: 'Finder varer i fødevaredatabasen…',
+    /** The bar above the number keyboard (InputAccessoryView). */
+    keyboardDone: 'Færdig',
+    keyboardDoneLabel: 'Skjul tastaturet',
+    /** Leaving or restarting while a review is open (nothing is saved yet). */
+    discardTitle: 'Kassér listen?',
+    discardMessage: 'Varerne er ikke gemt i dagbogen endnu.',
+    discard: 'Kassér',
+    keepEditing: 'Fortsæt',
+    startOver: 'Start forfra',
   },
   review: {
     title: 'Er det rigtigt?',
@@ -162,6 +171,9 @@ export const da = {
       `${n} ${n === 1 ? 'vare' : 'varer'} uden match bliver ikke gemt og tæller ikke med i “I alt”.`,
     tryAgain: 'Prøv igen',
     source: 'FCDB (DTU)',
+    footnote:
+      'Mængderne er et skøn fra AI’en – ret dem, hvis de ikke passer. Næringsværdierne kommer fra Fødevaredatabanken (DTU) og Open Food Facts.',
+    enterAmount: 'Skriv en mængde',
   },
   units: {
     kcal: 'kcal',
@@ -348,6 +360,9 @@ export const da = {
     manualLabel: 'Eller skriv tallene under stregkoden',
     manualPlaceholder: 'fx 5701234567890',
     manualSubmit: 'Slå op',
+    typeNumber: 'Indtast tal',
+    manualTitle: 'Indtast stregkoden',
+    frameHint: 'Hold stregkoden inden for rammen.',
     invalid: 'Det ligner ikke en gyldig stregkode. Tjek tallene (8, 12 eller 13 cifre).',
     lookingUp: 'Slår varen op…',
     notFoundTitle: 'Produktet findes ikke i Open Food Facts',
@@ -784,7 +799,7 @@ export const da = {
   // same. Texts about the browser (permission dialogs, Chrome/Safari) are rewritten for the app.
   aiLog: {
     modes: 'Hvordan vil du logge?',
-    tabs: { voice: 'Tal', photo: 'Foto', photoVoice: 'Foto + tale', text: 'Skriv' },
+    tabs: { voice: 'Tal', photo: 'Foto', photoVoice: 'Foto+tale', text: 'Skriv' },
     steps: {
       matching: 'Finder varer i fødevaredatabasen…',
       almost: 'Næsten færdig…',
