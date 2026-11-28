@@ -219,3 +219,26 @@ jest.mock('expo-quick-actions/router', () => ({
   useQuickActionRouting: jest.fn(),
   isRouterAction: () => true,
 }));
+
+// Home Screen widget (expo-widgets + @expo/ui): createWidget returns a fake whose timeline
+// writes are jest.fn()s; the SwiftUI components/modifiers are never rendered in tests (the
+// widget function is a string after babel-preset-expo's 'widget' transform).
+jest.mock('expo-widgets', () => ({
+  createWidget: jest.fn(() => ({
+    updateTimeline: jest.fn(),
+    updateSnapshot: jest.fn(),
+    reload: jest.fn(),
+    getTimeline: jest.fn(async () => []),
+  })),
+  widgetsDirectory: null,
+  addUserInteractionListener: () => ({ remove: () => undefined }),
+}));
+// (jest.mock factories may not reference outer variables, hence the repetition.)
+jest.mock(
+  '@expo/ui/swift-ui',
+  () => new Proxy({ __esModule: true }, { get: (t, k) => (k in t ? t[k] : () => null) }),
+);
+jest.mock(
+  '@expo/ui/swift-ui/modifiers',
+  () => new Proxy({ __esModule: true }, { get: (t, k) => (k in t ? t[k] : () => null) }),
+);

@@ -1,0 +1,224 @@
+import { Gauge, HStack, Link, Spacer, Text, VStack } from '@expo/ui/swift-ui';
+import {
+  accessibilityLabel,
+  background,
+  containerBackground,
+  font,
+  foregroundStyle,
+  frame,
+  gaugeStyle,
+  lineLimit,
+  minimumScaleFactor,
+  monospacedDigit,
+  padding,
+  shapes,
+  tint,
+  widgetURL,
+} from '@expo/ui/swift-ui/modifiers';
+import { createWidget, type WidgetEnvironment } from 'expo-widgets';
+// Relative imports only: the build-time layout registry (expo-widgets' initialLayout) bundles
+// this file with a resolver that turns every package/alias import into an empty module.
+import { da } from '../i18n/da';
+import type { WidgetProps } from '../lib/widget-data';
+
+/**
+ * The "I dag" widget (DESIGN-APP.md "Native-only features" 1), rendered by the expo-widgets
+ * extension (bundle id app.mundfuld.widget, App Group group.app.mundfuld – app.json).
+ *
+ * The function below is serialised by babel-preset-expo (the 'widget' directive) and runs in
+ * the widget extension, so it may not use hooks, imports or anything declared outside it:
+ * all texts and numbers come in as props (src/lib/widget-data.ts), and the brand colours
+ * (src/theme/tokens.ts: plate, plateInk, plateMuted, plateRing) are repeated inside.
+ *
+ * - systemSmall: calorie ring with "kcal tilbage" (or the eaten kcal without a target) + protein.
+ * - systemMedium: the same, plus a "Log mad" button → mundfuld://log?mode=voice.
+ * - accessoryCircular / accessoryRectangular / accessoryInline: Lock Screen.
+ * Tapping anywhere else opens the app (widgetURL).
+ */
+const TodayWidget = (props: WidgetProps, environment: WidgetEnvironment) => {
+  'widget';
+  const plate = '#163f36';
+  const ink = '#f2f8f5';
+  const muted = '#a8c6bc';
+  const ring = '#7fd8c0';
+  const family = environment.widgetFamily ?? 'systemSmall';
+  const lockScreen = family.startsWith('accessory');
+  const root = [
+    widgetURL(props.openUrl),
+    accessibilityLabel(props.summary),
+    containerBackground(lockScreen ? 'clear' : plate, 'widget'),
+  ];
+
+  if (!props.signedIn) {
+    if (family === 'accessoryInline') return <Text modifiers={root}>{props.signedOutText}</Text>;
+    return (
+      <VStack modifiers={root}>
+        <Text
+          modifiers={[
+            font({ textStyle: 'headline' }),
+            foregroundStyle(lockScreen ? 'primary' : ink),
+            minimumScaleFactor(0.7),
+          ]}
+        >
+          {props.signedOutText}
+        </Text>
+      </VStack>
+    );
+  }
+
+  if (family === 'accessoryInline') {
+    return <Text modifiers={root}>{`${props.value} ${props.valueLabel}`}</Text>;
+  }
+
+  if (family === 'accessoryCircular') {
+    if (props.progress === null) {
+      return (
+        <VStack modifiers={root}>
+          <Text
+            modifiers={[
+              font({ size: 15, weight: 'bold', design: 'rounded' }),
+              minimumScaleFactor(0.5),
+            ]}
+          >
+            {props.value}
+          </Text>
+          <Text modifiers={[font({ size: 10 }), lineLimit(1)]}>{props.unit}</Text>
+        </VStack>
+      );
+    }
+    return (
+      <Gauge
+        value={props.progress}
+        modifiers={[...root, gaugeStyle('circularCapacity')]}
+        currentValueLabel={
+          <Text modifiers={[font({ weight: 'bold', design: 'rounded' }), minimumScaleFactor(0.5)]}>
+            {props.value}
+          </Text>
+        }
+      />
+    );
+  }
+
+  if (family === 'accessoryRectangular') {
+    return (
+      <VStack alignment="leading" spacing={2} modifiers={root}>
+        <Text
+          modifiers={[
+            font({ textStyle: 'headline', design: 'rounded' }),
+            monospacedDigit(),
+            lineLimit(1),
+            minimumScaleFactor(0.7),
+          ]}
+        >
+          {`${props.value} ${props.valueLabel}`}
+        </Text>
+        {props.progress !== null ? (
+          <Gauge value={props.progress} modifiers={[gaugeStyle('linearCapacity')]} />
+        ) : null}
+        <Text modifiers={[font({ textStyle: 'caption' }), lineLimit(1)]}>{props.protein}</Text>
+      </VStack>
+    );
+  }
+
+  // Home Screen: the plate.
+  const summary = (
+    <VStack alignment="leading" spacing={4}>
+      {props.progress !== null ? (
+        <Gauge
+          value={props.progress}
+          modifiers={[gaugeStyle('circularCapacity'), tint(ring)]}
+          currentValueLabel={
+            <Text
+              modifiers={[
+                font({ weight: 'bold', design: 'rounded' }),
+                foregroundStyle(ink),
+                minimumScaleFactor(0.5),
+              ]}
+            >
+              {props.value}
+            </Text>
+          }
+        />
+      ) : (
+        <Text
+          modifiers={[
+            font({ size: 32, weight: 'bold', design: 'rounded' }),
+            foregroundStyle(ink),
+            monospacedDigit(),
+            minimumScaleFactor(0.6),
+            lineLimit(1),
+          ]}
+        >
+          {props.value}
+        </Text>
+      )}
+      <Spacer />
+      <Text
+        modifiers={[
+          font({ textStyle: 'subheadline', weight: 'semibold' }),
+          foregroundStyle(ink),
+          lineLimit(1),
+          minimumScaleFactor(0.7),
+        ]}
+      >
+        {props.progress !== null ? `${props.value} ${props.valueLabel}` : props.valueLabel}
+      </Text>
+      <Text
+        modifiers={[
+          font({ textStyle: 'caption' }),
+          foregroundStyle(muted),
+          lineLimit(1),
+          minimumScaleFactor(0.7),
+        ]}
+      >
+        {props.protein}
+      </Text>
+    </VStack>
+  );
+
+  if (family === 'systemMedium') {
+    return (
+      <HStack spacing={12} modifiers={root}>
+        {summary}
+        <Spacer />
+        <Link destination={props.logUrl}>
+          <Text
+            modifiers={[
+              font({ textStyle: 'headline' }),
+              foregroundStyle(plate),
+              padding({ horizontal: 16, vertical: 10 }),
+              frame({ minWidth: 110 }),
+              // A light capsule on the spruce plate, like the app's "Log mad" button.
+              background(ink, shapes.capsule()),
+            ]}
+          >
+            {props.logLabel}
+          </Text>
+        </Link>
+      </HStack>
+    );
+  }
+
+  return (
+    <VStack alignment="leading" modifiers={root}>
+      {summary}
+    </VStack>
+  );
+};
+
+/** Shown before the app has written anything (= signedOutWidgetProps() in widget-data.ts). */
+export const INITIAL_WIDGET_PROPS: WidgetProps = {
+  signedIn: false,
+  value: '',
+  valueLabel: '',
+  progress: null,
+  protein: '',
+  unit: da.units.kcal,
+  logLabel: da.tabs.log,
+  signedOutText: da.widget.signedOut,
+  summary: da.widget.signedOut,
+  logUrl: 'mundfuld://log?mode=voice',
+  openUrl: 'mundfuld://',
+};
+
+export default createWidget('MundfuldToday', TodayWidget, INITIAL_WIDGET_PROPS);

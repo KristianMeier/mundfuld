@@ -11,17 +11,21 @@ import { authClient } from '@/lib/auth-client';
 import { API_URL } from '@/lib/config';
 import { headerOptions } from '@/lib/nav';
 import { SessionProvider, useSession } from '@/lib/session';
+import { createWidgetSync } from '@/lib/widget-sync';
+import { todayWidgetSink } from '@/widgets/sink';
 import { ThemeProvider, useTheme } from '@/theme/use-theme';
 
 void SplashScreen.preventAutoHideAsync();
 
 const authService = createAuthService(authClient, API_URL);
+// Home Screen / Lock Screen widget: today's totals after every diary load/save, cleared on logout.
+const widgetSync = createWidgetSync(todayWidgetSink);
 
 export default function RootLayout() {
   return (
     <GestureHandlerRootView style={styles.flex}>
       <ThemeProvider>
-        <SessionProvider auth={authService} baseUrl={API_URL}>
+        <SessionProvider auth={authService} baseUrl={API_URL} widget={widgetSync}>
           <RootNavigator />
         </SessionProvider>
       </ThemeProvider>
