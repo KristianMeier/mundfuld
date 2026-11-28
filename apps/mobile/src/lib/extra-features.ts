@@ -5,7 +5,8 @@ import type { IconName } from '@/components/icon';
  * The optional features the app has UI for ("Ekstra funktioner" in Indstillinger). Internally
  * they are still beta features (`profiles.beta_features`, BETA_FEATURES in shared) – only the
  * wording the user sees changed (App Store guideline 2.2: no "beta" in a shipped app).
- * The others are web-only for now, so no switch here.
+ * Today the app has UI for every key in BETA_FEATURES; a new key that is web-only stays out of
+ * this list (and so gets no switch in the app) until the app has its UI.
  */
 export const APP_EXTRA_FEATURES = [
   'garmin',
