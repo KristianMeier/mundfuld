@@ -1,9 +1,11 @@
 import {
+  type ActivitiesDay,
   type DiaryDay,
   type DiaryEntry,
   type FoodDetail,
   MEAL_ORDER,
   type Meal,
+  hasBetaFeature,
   mealForTime,
 } from '@mundfuld/shared';
 import { type Href, router, useFocusEffect, useLocalSearchParams } from 'expo-router';
@@ -28,6 +30,7 @@ import {
   TextField,
 } from '@/components/ui';
 import { da } from '@/i18n/da';
+import { pickActivityFile } from '@/lib/activity-file';
 import { type Amount, entryAmountText } from '@/lib/amount';
 import { addDays, dateParam } from '@/lib/dates';
 import { formatDa, formatDayDa, localDateString } from '@/lib/format';
@@ -86,12 +89,78 @@ export default function DiaryScreen() {
     [api],
   );
 
-  // Reload whenever the screen comes into view (after logging or searching) or the date changes.
+  // Beta "garmin": the activity section and target + burned only appear when it is on.
+  const [garmin, setGarmin] = useState(false);
+  const [activities, setActivities] = useState<ActivitiesDay | null>(null);
+  const [readingFile, setReadingFile] = useState(false);
+
+  const loadActivities = useCallback(
+    async (d: string) => {
+      try {
+        const profile = await api.getProfile();
+        const on = hasBetaFeature(profile, 'garmin');
+        if (d !== shownDate.current) return;
+        setGarmin(on);
+        const res = on ? await api.getActivities(d) : null;
+        if (d === shownDate.current) setActivities(res);
+      } catch {
+        // Activities are a beta extra: the diary still works without them.
+        if (d === shownDate.current) setActivities(null);
+      }
+    },
+    [api],
+  );
+
+  // Reload whenever the screen comes into view (after logging or searching, or after switching
+  // a beta feature in Indstillinger) or the date changes.
   useFocusEffect(
     useCallback(() => {
       void load(date);
-    }, [load, date]),
+      void loadActivities(date);
+    }, [load, loadActivities, date]),
   );
+
+  const burned = garmin ? (activities?.burnedKcal ?? 0) : 0;
+
+  /** "Tilføj fra .FIT-fil": parse on the phone, send only the summary, say where it landed. */
+  async function addActivityFile() {
+    setError(null);
+    setNotice(null);
+    setReadingFile(true);
+    try {
+      const parsed = await pickActivityFile();
+      if (!parsed) return;
+      const res = await api.addActivities(parsed);
+      const dates = [...new Set(res.added.map((a) => a.date))];
+      let msg: string;
+      if (res.added.length === 0) msg = da.activity.duplicates(res.duplicates);
+      else if (dates.length === 1 && dates[0] === date) msg = da.activity.added(res.added.length);
+      else msg = da.activity.addedOn(res.added.length, dates.map((d) => formatDayDa(d)).join(', '));
+      if (res.added.length > 0 && res.duplicates > 0) {
+        msg += ` ${da.activity.duplicates(res.duplicates)}`;
+      }
+      setNotice(msg);
+      await loadActivities(date);
+    } catch (err) {
+      setError(messageOf(err));
+    } finally {
+      setReadingFile(false);
+    }
+  }
+
+  async function removeActivity(id: string) {
+    setBusy(true);
+    setError(null);
+    try {
+      await api.deleteActivity(id);
+      setNotice(da.activity.removed);
+      await loadActivities(date);
+    } catch (err) {
+      setError(messageOf(err));
+    } finally {
+      setBusy(false);
+    }
+  }
 
   // Onboarding (F1): a user without a profile row is offered the optional targets once.
   const checkedProfile = useRef(false);
@@ -108,6 +177,7 @@ export default function DiaryScreen() {
 
   function goTo(d: string) {
     setDay(null);
+    setActivities(null);
     setNotice(null);
     setError(null);
     setDate(d);
@@ -257,7 +327,7 @@ export default function DiaryScreen() {
         }
       />
 
-      {day ? <Plate day={day} onEditGoals={() => router.push('/goals')} /> : null}
+      {day ? <Plate day={day} burned={burned} onEditGoals={() => router.push('/goals')} /> : null}
       {!day && !error ? <Loading label={da.common.loading} /> : null}
 
       <View style={styles.actions}>
@@ -307,6 +377,77 @@ export default function DiaryScreen() {
         <T variant="small" tone="muted" style={styles.emptyDay}>
           {da.diary.emptyDay}
         </T>
+      ) : null}
+
+      {day && garmin ? (
+        <View style={styles.meal} testID="activity">
+          <SectionHeading
+            title={da.activity.title}
+            right={
+              burned > 0
+                ? `${formatDa(burned, 0)} ${da.units.kcal} ${da.activity.burned}`
+                : undefined
+            }
+          />
+          <Card padded={false}>
+            {(activities?.activities ?? []).map((a, i) => {
+              const name = da.activity.sportName(a.sport);
+              const sub = `${da.activity.duration(a.durationS)}${a.source === 'demo' ? ` · ${da.activity.demo}` : ''}`;
+              return (
+                <View
+                  key={a.id}
+                  testID="activity-row"
+                  style={[styles.entry, i > 0 && [styles.border, { borderTopColor: colors.line }]]}
+                >
+                  <View style={styles.flex}>
+                    <T variant="bodyStrong">{name}</T>
+                    <T variant="caption" tone="muted">
+                      {sub}
+                    </T>
+                  </View>
+                  <T
+                    variant={a.kcal !== null ? 'smallStrong' : 'caption'}
+                    tone={a.kcal !== null ? undefined : 'muted'}
+                    style={styles.tabular}
+                  >
+                    {a.kcal !== null
+                      ? `${formatDa(a.kcal, 0)} ${da.units.kcal}`
+                      : da.activity.noKcal}
+                  </T>
+                  <IconButton
+                    icon="trash"
+                    label={da.activity.removeLabel(name)}
+                    onPress={() => void removeActivity(a.id)}
+                    disabled={busy}
+                  />
+                </View>
+              );
+            })}
+            <View
+              style={[
+                styles.mealFooter,
+                (activities?.activities.length ?? 0) > 0 && [
+                  styles.border,
+                  { borderTopColor: colors.line },
+                ],
+              ]}
+            >
+              <Button
+                label={readingFile ? da.activity.reading : da.activity.upload}
+                icon="upload"
+                variant="quiet"
+                busy={readingFile}
+                onPress={() => void addActivityFile()}
+                testID="fit-upload"
+              />
+            </View>
+          </Card>
+          <T variant="caption" tone="muted" style={styles.activityNote}>
+            {(activities?.activities.length ?? 0) > 0
+              ? da.activity.kcalNote
+              : da.activity.uploadHint}
+          </T>
+        </View>
       ) : null}
 
       {day
@@ -562,4 +703,5 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   sheetRow: { flexDirection: 'row', gap: SPACE.s },
+  activityNote: { paddingHorizontal: SPACE.xs },
 });

@@ -23,7 +23,12 @@ function routes(extra: Routes = {}): Routes {
       return dayWith(date, date === today ? [entry] : []);
     },
     'GET /api/profile': {
-      profile: { kcalTarget: 2000, proteinGTarget: 90, autoSendTranscript: false },
+      profile: {
+        kcalTarget: 2000,
+        proteinGTarget: 90,
+        autoSendTranscript: false,
+        betaFeatures: [],
+      },
     },
     [`GET /api/foods/${rugbroedDetail.id}`]: rugbroedDetail,
     ...extra,

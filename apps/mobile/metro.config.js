@@ -15,6 +15,9 @@ const projectRoot = __dirname;
 const sharedRoot = path.resolve(projectRoot, '../../packages/shared');
 const sharedSrc = path.join(sharedRoot, 'src');
 const sharedEntry = path.join(sharedSrc, 'index.ts');
+// '@mundfuld/shared/fit': the on-device .FIT parser (its bare imports – @garmin/fitsdk, fflate –
+// also resolve from apps/mobile/node_modules, see below).
+const sharedFit = path.join(sharedSrc, 'fit.ts');
 
 const config = getDefaultConfig(projectRoot);
 
@@ -28,6 +31,9 @@ const isInside = (file, dir) => {
 config.resolver.resolveRequest = (context, moduleName, platform) => {
   if (moduleName === '@mundfuld/shared') {
     return { type: 'sourceFile', filePath: sharedEntry };
+  }
+  if (moduleName === '@mundfuld/shared/fit') {
+    return { type: 'sourceFile', filePath: sharedFit };
   }
   if (context.originModulePath && isInside(context.originModulePath, sharedSrc)) {
     if (moduleName.startsWith('.')) {

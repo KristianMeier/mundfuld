@@ -168,7 +168,12 @@ function fakeServer(route: Route = () => undefined) {
         ? {
             status: 200,
             body: {
-              profile: { kcalTarget: null, proteinGTarget: null, autoSendTranscript: false },
+              profile: {
+                kcalTarget: null,
+                proteinGTarget: null,
+                autoSendTranscript: false,
+                betaFeatures: [],
+              },
             },
           }
         : call.url === '/api/log/transcribe'
@@ -315,7 +320,14 @@ describe('"Tal"', () => {
       c.url === '/api/profile'
         ? {
             status: 200,
-            body: { profile: { kcalTarget: null, proteinGTarget: null, autoSendTranscript: true } },
+            body: {
+              profile: {
+                kcalTarget: null,
+                proteinGTarget: null,
+                autoSendTranscript: true,
+                betaFeatures: [],
+              },
+            },
           }
         : undefined,
     );

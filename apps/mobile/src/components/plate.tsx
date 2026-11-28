@@ -1,4 +1,4 @@
-import type { DiaryDay } from '@mundfuld/shared';
+import { type DiaryDay, kcalBudget } from '@mundfuld/shared';
 import { StyleSheet, View } from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
 import { da } from '@/i18n/da';
@@ -17,9 +17,19 @@ const STROKE = 12;
  * a coloured dot, the value and a thin bar. Without a target: no ring, just the eaten kcal.
  * Over the target the ring simply closes – never red (SPEC 13).
  */
-export function Plate({ day, onEditGoals }: { day: DiaryDay; onEditGoals: () => void }) {
+export function Plate({
+  day,
+  onEditGoals,
+  burned = 0,
+}: {
+  day: DiaryDay;
+  onEditGoals: () => void;
+  /** kcal from the day's activities (beta "garmin"); added to the target, never invented. */
+  burned?: number;
+}) {
   const { colors } = useTheme();
-  const target = day.targets.kcal;
+  const goal = day.targets.kcal;
+  const target = kcalBudget(goal, burned);
   const eaten = day.totals.kcal;
   const over = target !== null && eaten > target;
   const bars = macroBars(day.totals, day.targets.protein);
@@ -42,7 +52,12 @@ export function Plate({ day, onEditGoals }: { day: DiaryDay; onEditGoals: () => 
               <Stat label={da.diary.eatenLabel} value={`${formatDa(eaten, 0)} ${da.units.kcal}`} />
               <Stat
                 label={da.diary.targetLabel}
-                value={`${formatDa(target, 0)} ${da.units.kcal}`}
+                value={
+                  burned > 0 && goal !== null
+                    ? da.activity.goalPlusBurned(formatDa(goal, 0), formatDa(burned, 0))
+                    : `${formatDa(target, 0)} ${da.units.kcal}`
+                }
+                testID="goal-kcal"
               />
             </View>
           </>
@@ -54,6 +69,11 @@ export function Plate({ day, onEditGoals }: { day: DiaryDay; onEditGoals: () => 
             <T variant="small" tone="plateMuted">
               {da.diary.eaten}
             </T>
+            {burned > 0 ? (
+              <T variant="small" tone="plateMuted" testID="burned">
+                {`${formatDa(burned, 0)} ${da.units.kcal} ${da.activity.burned}`}
+              </T>
+            ) : null}
           </View>
         )}
         <View style={styles.edit}>
@@ -128,13 +148,13 @@ function Ring({ progress, children }: { progress: number; children: React.ReactN
   );
 }
 
-function Stat({ label, value }: { label: string; value: string }) {
+function Stat({ label, value, testID }: { label: string; value: string; testID?: string }) {
   return (
     <View>
       <T variant="caption" tone="plateMuted">
         {label}
       </T>
-      <T variant="heading" tone="plateInk" style={styles.tabular}>
+      <T variant="heading" tone="plateInk" style={styles.tabular} testID={testID}>
         {value}
       </T>
     </View>

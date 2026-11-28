@@ -4,6 +4,27 @@
  * packages/shared is planned for M11 step 2 (docs/decisions/M11.md, decision 8); until then,
  * keep the two files in sync when a shared text changes.
  */
+
+/** FIT sport enum names (as the FIT SDK spells them) → Danish, for activities. */
+const SPORTS: Partial<Record<string, string>> = {
+  running: 'Løb',
+  walking: 'Gåtur',
+  cycling: 'Cykling',
+  eBiking: 'Elcykel',
+  swimming: 'Svømning',
+  hiking: 'Vandretur',
+  training: 'Træning',
+  fitnessEquipment: 'Fitness',
+  rowing: 'Roning',
+  crossCountrySkiing: 'Langrend',
+  alpineSkiing: 'Skiløb',
+  tennis: 'Tennis',
+  soccer: 'Fodbold',
+  yoga: 'Yoga',
+  hiit: 'HIIT',
+  multisport: 'Multisport',
+};
+
 export const da = {
   appName: 'Mundfuld.app',
   tagline: 'Log din mad med billede, tale eller tekst.',
@@ -399,6 +420,55 @@ export const da = {
     privacyUrl: 'https://www.mundfuld.app/privatliv',
   },
   // --- end of M11 step 4 ---
+  /** Indstillinger → "Beta-features" (same wording as the web app). */
+  beta: {
+    title: 'Beta-features',
+    hint: 'Nye funktioner, vi stadig afprøver. De kan ændre sig eller forsvinde igen.',
+    features: {
+      garmin: {
+        title: 'Garmin-aktivitet',
+        description: 'Læg træning fra en .FIT-fil til dagens kaloriebudget.',
+      },
+    },
+    saved: 'Gemt ✓',
+  },
+  /** Activities in the diary (beta "garmin", SPEC.md 15.1). Same wording as the web app. */
+  activity: {
+    title: 'Aktivitet',
+    /** FIT sport enum name → Danish; unknown sports read "Aktivitet". */
+    sportName: (sport: string): string => SPORTS[sport] ?? 'Aktivitet',
+    duration: (seconds: number): string => {
+      const min = Math.max(1, Math.round(seconds / 60));
+      const h = Math.floor(min / 60);
+      return h > 0 ? `${h} t ${min % 60} min` : `${min} min`;
+    },
+    noKcal: 'ingen kalorier i filen',
+    demo: 'demo',
+    kcalNote: 'Kalorier som uret har registreret dem (kan indeholde hvileforbrænding).',
+    burned: 'forbrændt',
+    goalPlusBurned: (goal: string, burned: string) => `${goal} + ${burned} forbrændt`,
+    upload: 'Tilføj fra .FIT-fil',
+    uploadHint:
+      'Eksportér aktiviteten fra Garmin Connect (“Eksportér original”) og vælg .fit- eller .zip-filen. Filen læses på din telefon – kun dato, sport, varighed og kalorier sendes til Mundfuld.',
+    reading: 'Læser filen…',
+    added: (n: number) => (n === 1 ? '1 aktivitet tilføjet ✓' : `${n} aktiviteter tilføjet ✓`),
+    addedOn: (n: number, date: string) =>
+      n === 1 ? `1 aktivitet tilføjet ${date} ✓` : `${n} aktiviteter tilføjet ${date} ✓`,
+    duplicates: (n: number) =>
+      n === 1
+        ? 'Aktiviteten er allerede tilføjet.'
+        : `${n} af aktiviteterne var allerede tilføjet.`,
+    errors: {
+      NOT_FIT:
+        'Filen er ikke en .FIT-fil. Vælg den .fit- eller .zip-fil, Garmin Connect giver dig.',
+      CORRUPT: 'Filen er beskadiget og kan ikke læses.',
+      NO_ACTIVITY: 'Filen indeholder ingen aktivitet.',
+      TOO_BIG: 'Filen er for stor (højst 25 MB).',
+    },
+    remove: 'Fjern',
+    removeLabel: (name: string) => `Fjern ${name.toLowerCase()}`,
+    removed: 'Aktiviteten er fjernet',
+  },
   // --- M11 step 3 (AI logging: Tal, Billede, Billede + tale, review) -------------------------
   // Copied from the web's da.log / da.review / da.units / da.search where the wording is the
   // same. Texts about the browser (permission dialogs, Chrome/Safari) are rewritten for the app.

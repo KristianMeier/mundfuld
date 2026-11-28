@@ -1,4 +1,7 @@
 import {
+  ActivitiesDay,
+  AddActivitiesResponse,
+  type NewActivity,
   ApiErrorBody,
   TranscribeResponse,
   BarcodeProduct,
@@ -183,7 +186,7 @@ export function createApiClient(deps: ApiClientDeps) {
     async getProfile(): Promise<Profile | null> {
       return ProfileResponse.parse(await request('GET', '/api/profile')).profile;
     },
-    /** PUT /api/profile – the optional targets (PATCH only takes autoSendTranscript). */
+    /** PUT /api/profile – the optional targets (PATCH takes autoSendTranscript and betaFeatures). */
     async saveGoals(goals: GoalsInput): Promise<Profile | null> {
       return ProfileResponse.parse(await request('PUT', '/api/profile', goals)).profile;
     },
@@ -256,6 +259,20 @@ export function createApiClient(deps: ApiClientDeps) {
       return ParseResult.parse(await request('POST', '/api/log/parse', form));
     },
     // --- end of M11 step 3 ---
+    // --- Beta "garmin": activities (only the summary parsed on the phone is sent) ----------
+    /** GET /api/activities?date= – the day's activities and burned kcal. */
+    async getActivities(date: string): Promise<ActivitiesDay> {
+      return ActivitiesDay.parse(
+        await request('GET', `/api/activities?date=${encodeURIComponent(date)}`),
+      );
+    },
+    /** POST /api/activities – duplicates (same start time) are skipped and counted. */
+    async addActivities(activities: NewActivity[]): Promise<AddActivitiesResponse> {
+      return AddActivitiesResponse.parse(await request('POST', '/api/activities', { activities }));
+    },
+    async deleteActivity(id: string): Promise<void> {
+      await request('DELETE', `/api/activities/${encodeURIComponent(id)}`);
+    },
   };
 }
 

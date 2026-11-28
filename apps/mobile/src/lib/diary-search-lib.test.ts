@@ -129,12 +129,18 @@ describe('api client (M11 step 2 methods)', () => {
       'https://www.mundfuld.app/api/foods/search?q=%C3%A6ble%20%26%20p%C3%A6re',
     );
     const goals = setup(200, {
-      profile: { kcalTarget: 2000, proteinGTarget: null, autoSendTranscript: false },
+      profile: {
+        kcalTarget: 2000,
+        proteinGTarget: null,
+        autoSendTranscript: false,
+        betaFeatures: [],
+      },
     });
     await expect(goals.api.saveGoals({ kcalTarget: 2000, proteinGTarget: null })).resolves.toEqual({
       kcalTarget: 2000,
       proteinGTarget: null,
       autoSendTranscript: false,
+      betaFeatures: [],
     });
     expect(goals.calls[0]?.init.method).toBe('PUT');
     expect(goals.calls[0]?.url).toBe('https://www.mundfuld.app/api/profile');
