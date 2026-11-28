@@ -1,7 +1,6 @@
 import { IsoDate, Meal, type ParseResult, mealForTime } from '@mundfuld/shared';
 import { Stack, router, useLocalSearchParams, usePreventRemove } from 'expo-router';
 import { DIARY_HREF } from '@/lib/routes';
-import { Alert as RNAlert } from 'react-native';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { sf } from '@/components/icon';
 import { Alert, Button, EmptyState, Header, Loading, Screen } from '@/components/ui';
@@ -123,20 +122,18 @@ export default function LogScreen() {
     if (review?.queued) return goToDiary();
     if (review) setMode(MODE_FOR_SOURCE[review.source]);
     setCameraNow(false);
+    setDirty(false);
     setReview(null);
   }, [review]);
 
-  // Don't lose a review: while an unsaved list is open, swipe-down/back asks first
-  // ("Kassér listen?" – Kassér / Fortsæt). A list from the offline queue stays in the queue.
+  // Don't lose a review: while rows are left to save, swipe-down/back asks first (the one
+  // "Kassér listen?" dialog, confirmDiscard). A list from the offline queue stays in the queue,
+  // and an empty list (everything removed) has nothing to lose.
+  const [dirty, setDirty] = useState(false);
   const [leaving, setLeaving] = useState(false);
   const afterLeave = useRef<(() => void) | null>(null);
-  const guard = review !== null && !review.queued && !leaving;
-  usePreventRemove(guard, ({ repeat }) => {
-    RNAlert.alert(da.log.discardTitle, da.log.discardMessage, [
-      { text: da.log.keepEditing, style: 'cancel' },
-      { text: da.log.discard, style: 'destructive', onPress: () => leave(repeat) },
-    ]);
-  });
+  const guard = review !== null && !review.queued && dirty && !leaving;
+  usePreventRemove(guard, ({ repeat }) => confirmDiscard(() => leave(repeat)));
   /** Turns the guard off, then navigates once the screen has re-rendered without it. */
   function leave(go: () => void) {
     afterLeave.current = go;
@@ -191,7 +188,7 @@ export default function LogScreen() {
               <Stack.Toolbar.Button
                 icon={sf('chevronLeft')}
                 accessibilityLabel={da.common.back}
-                onPress={() => confirmDiscard(retry)}
+                onPress={() => (guard ? confirmDiscard(retry) : retry())}
               />
             </Stack.Toolbar>
           </>
@@ -203,6 +200,8 @@ export default function LogScreen() {
         onMealChange={setMeal}
         onRetry={retry}
         onSaved={() => leave(goToDiary)}
+        onClose={goToDiary}
+        onDirtyChange={setDirty}
         placeId={review.placeId}
       />
     );

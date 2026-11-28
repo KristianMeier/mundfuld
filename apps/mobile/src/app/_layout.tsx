@@ -64,14 +64,9 @@ function RootNavigator() {
             name="log"
             options={{ ...header, presentation: 'modal', title: da.log.title }}
           />
-          <Stack.Screen
-            name="pick"
-            options={{ ...header, presentation: 'modal', title: da.search.pickTitle }}
-          />
-          <Stack.Screen
-            name="add"
-            options={{ ...header, presentation: 'modal', title: da.search.title }}
-          />
+          {/* Search sheets with their own stack (list → pushed food detail): pick/_layout, add/_layout. */}
+          <Stack.Screen name="pick" options={{ presentation: 'modal' }} />
+          <Stack.Screen name="add" options={{ presentation: 'modal' }} />
           <Stack.Screen
             name="goals"
             options={{ ...header, presentation: 'modal', title: da.goals.editTitle }}

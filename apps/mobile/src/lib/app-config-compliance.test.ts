@@ -87,7 +87,7 @@ describe('app privacy manifest (app.json)', () => {
       UserDefaults: ['CA92.1', '1C8F.1'],
       FileTimestamp: ['C617.1', '3B52.1'],
       SystemBootTime: ['35F9.1'],
-      DiskSpace: ['E174.1', '85F4.1'],
+      DiskSpace: ['E174.1'],
     });
     expect(m.NSPrivacyCollectedDataTypes.every((d) => !d.NSPrivacyCollectedDataTypeTracking)).toBe(
       true,

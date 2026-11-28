@@ -228,6 +228,12 @@ describe('barcode screen', () => {
     );
     expect(screen.getByRole('radio', { name: da.diary.meals.lunch })).toBeSelected();
 
+    // The product page and the licence are list rows (no inline text links).
+    await fireEvent.press(screen.getByRole('link', { name: new RegExp(`^${da.barcode.productPage}`) }));
+    expect(mockOpenBrowser).toHaveBeenCalledWith(da.barcode.productUrl(product().barcode));
+    await fireEvent.press(screen.getByRole('link', { name: da.barcode.licenseRow }));
+    expect(mockOpenBrowser).toHaveBeenLastCalledWith(da.barcode.licenseUrl);
+
     await fireEvent.press(screen.getByRole('button', { name: da.barcode.save }));
     await waitFor(() => expect(calls).toHaveLength(2));
     expect(calls[1]).toEqual({
@@ -241,6 +247,9 @@ describe('barcode screen', () => {
         ],
       },
     });
+    // Feedback: the diary for that day, where the new row highlights.
+    await waitFor(() => expect(screen).toHavePathname('/'));
+    expect(screen).toHaveSearchParams({ dato: '2026-11-20' });
   });
 
   it('switches to grams and validates the amount', async () => {
@@ -673,7 +682,9 @@ describe('settings screen', () => {
         c.url.startsWith('/api/me/export') ? { status: 200, body: exported } : undefined,
       ),
     );
-    await fireEvent.press(await screen.findByRole('button', { name: da.settings.export }));
+    await fireEvent.press(
+      await screen.findByRole('button', { name: new RegExp(`^${da.settings.export}`) }),
+    );
     await waitFor(() => expect(mockShare).toHaveBeenCalledTimes(1));
     const today = localDateString();
     expect(calls.find((c) => c.url.startsWith('/api/me/export'))?.url).toBe(

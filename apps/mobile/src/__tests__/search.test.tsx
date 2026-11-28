@@ -1,4 +1,6 @@
-import { fireEvent, renderRouter, screen, waitFor } from 'expo-router/testing-library';
+import { act, fireEvent, renderRouter, screen, waitFor } from 'expo-router/testing-library';
+import { AccessibilityInfo, Alert as RNAlert } from 'react-native';
+import { FoodDetailScreen } from '@/screens/food-screen';
 import { SearchScreen } from '@/screens/search-screen';
 import { da } from '@/i18n/da';
 import { cancelPick, isPicking, startPick } from '@/lib/pick-store';
@@ -14,6 +16,10 @@ import {
 } from '@/test-utils/fake-api';
 
 const t = da.search;
+
+// Dynamic Type: tests switch the accessibility text sizes on with mockLarge.on.
+const mockLarge = { on: false };
+jest.mock('@/lib/use-large-text', () => ({ useLargeText: () => mockLarge.on }));
 
 const savedMeal = {
   id: SAVED_MEAL_ID,
@@ -51,8 +57,11 @@ async function renderSearch(r: Routes, url = '/add?dato=2026-11-26&maaltid=lunch
       _layout: layoutWith(fetchImpl),
       index: () => null,
       add: () => <SearchScreen mode="add" />,
+      'add/food': () => <FoodDetailScreen mode="add" />,
       pick: () => <SearchScreen mode="pick" />,
+      'pick/food': () => <FoodDetailScreen mode="pick" />,
       'search/index': () => <SearchScreen mode="tab" />,
+      'search/food': () => <FoodDetailScreen mode="tab" />,
     },
     { initialUrl: url },
   );
@@ -65,7 +74,11 @@ async function searchAndOpen() {
   await screen.findByLabelText(da.search.count);
 }
 
-afterEach(() => cancelPick());
+afterEach(() => {
+  cancelPick();
+  mockLarge.on = false;
+  jest.restoreAllMocks();
+});
 
 describe('search screen', () => {
   it('shows saved meals, recent foods and the empty-favourites hint', async () => {
@@ -170,18 +183,88 @@ describe('search screen', () => {
     expect(screen.getByText(t.offAttribution)).toBeTruthy();
   });
 
-  it('logs a saved meal with one tap and deletes another', async () => {
+  it('opens a food as a pushed screen with the name at once', async () => {
+    await renderSearch(routes());
+    await fireEvent.changeText(await screen.findByTestId('search-input'), 'rugbrød');
+    await fireEvent.press(await screen.findByRole('button', { name: /^Rugbrød, fuldkorn/ }));
+    await waitFor(() => expect(screen).toHavePathname('/add/food'));
+    expect(screen).toHaveSearchParams({
+      id: RUGBROED_ID,
+      navn: 'Rugbrød, fuldkorn',
+      dato: '2026-11-26',
+      maaltid: 'lunch',
+      fav: '0',
+    });
+    expect(screen.getByText('Rugbrød, fuldkorn')).toBeTruthy();
+    await screen.findByLabelText(da.search.count);
+  });
+
+  it('on the Søg tab, saving pops back to the list and says where it went', async () => {
+    const calls = await renderSearch(routes(), '/search');
+    await searchAndOpen();
+    await fireEvent.press(screen.getByRole('button', { name: t.save }));
+    await waitFor(() => expect(calls.find((c) => c.method === 'POST')).toBeTruthy());
+    await waitFor(() => expect(screen).toHavePathname('/search'));
+    const meal = (calls.find((c) => c.method === 'POST')?.body as { meal: 'lunch' }).meal;
+    expect(await screen.findByTestId('notice')).toHaveTextContent(t.savedIn(da.diary.meals[meal]));
+  });
+
+  it('announces the number of results', async () => {
+    const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility');
+    await renderSearch(routes());
+    await fireEvent.changeText(await screen.findByTestId('search-input'), 'rugbrød');
+    await screen.findByRole('button', { name: /^Rugbrød, fuldkorn/ });
+    await waitFor(() => expect(announce).toHaveBeenCalledWith(t.results(1)));
+  });
+
+  it('stacks the result rows at the large accessibility text sizes', async () => {
+    mockLarge.on = true;
+    await renderSearch(routes());
+    await fireEvent.changeText(await screen.findByTestId('search-input'), 'rugbrød');
+    const row = await screen.findByRole('button', { name: /^Rugbrød, fuldkorn/ });
+    expect(row).toHaveStyle({ flexDirection: 'column' });
+  });
+
+  it('picks the meal for saved meals in the section header', async () => {
     const calls = await renderSearch(
-      routes({
-        [`POST /api/saved-meals/${SAVED_MEAL_ID}/log`]: { entries: [] },
-        [`DELETE /api/saved-meals/${SAVED_MEAL_ID}`]: 204,
-      }),
+      routes({ [`POST /api/saved-meals/${SAVED_MEAL_ID}/log`]: { entries: [] } }),
     );
+    await screen.findByText('Min morgenmad');
+    await fireEvent.press(screen.getByRole('radio', { name: da.diary.meals.dinner }));
     await fireEvent.press(
-      await screen.findByRole('button', {
-        name: da.savedMeals.deleteLabel('Min morgenmad'),
+      screen.getByRole('button', {
+        name: da.savedMeals.logLabel('Min morgenmad', da.diary.meals.dinner),
       }),
     );
+    await waitFor(() =>
+      expect(
+        calls.find((c) => c.path === `/api/saved-meals/${SAVED_MEAL_ID}/log`)?.body,
+      ).toMatchObject({ meal: 'dinner' }),
+    );
+  });
+
+  it('deletes a saved meal only after the confirm (swipe / VoiceOver action)', async () => {
+    const alert = jest.spyOn(RNAlert, 'alert').mockImplementation(() => undefined);
+    const calls = await renderSearch(routes({ [`DELETE /api/saved-meals/${SAVED_MEAL_ID}`]: 204 }));
+    // No one-tap delete button next to "Log".
+    await screen.findByText('Min morgenmad');
+    expect(
+      screen.queryByRole('button', { name: da.savedMeals.deleteLabel('Min morgenmad') }),
+    ).toBeNull();
+    await fireEvent(screen.getByTestId(`saved-meal-${SAVED_MEAL_ID}`), 'accessibilityAction', {
+      nativeEvent: { actionName: 'delete' },
+    });
+    expect(alert).toHaveBeenCalledWith(
+      da.savedMeals.deleteConfirm('Min morgenmad'),
+      da.savedMeals.deleteConfirmText,
+      expect.any(Array),
+    );
+    expect(calls.some((c) => c.method === 'DELETE')).toBe(false);
+    const buttons = (alert.mock.calls[0]?.[2] ?? []) as { text?: string; onPress?: () => void }[];
+    expect(buttons.map((b) => b.text)).toEqual([da.common.cancel, da.savedMeals.delete]);
+    await act(async () => {
+      buttons[1]?.onPress?.();
+    });
     expect(await screen.findByText(da.savedMeals.deleted)).toBeTruthy();
     expect(screen.queryByText('Min morgenmad')).toBeNull();
     expect(calls.some((c) => c.method === 'DELETE')).toBe(true);

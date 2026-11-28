@@ -54,7 +54,8 @@ const SegmentedControl = SegmentedControlClass as unknown as ComponentType<Segme
 
 // --- text -----------------------------------------------------------------------------------
 
-export type Tone = 'ink' | 'muted' | 'faint' | 'accent' | 'danger' | 'accentInk' | 'plateInk' | 'plateMuted';
+export type Tone =
+  'ink' | 'muted' | 'faint' | 'accent' | 'danger' | 'accentInk' | 'plateInk' | 'plateMuted';
 
 function toneColor(colors: Palette, tone: Tone): ColorValue {
   switch (tone) {
@@ -112,8 +113,6 @@ export function Screen({
   children: ReactNode;
   /** A bar under the scrolling content (e.g. "Gem i dagbogen"). */
   footer?: ReactNode;
-  /** @deprecated Native tabs add their own insets. */
-  inTabs?: boolean;
   bare?: boolean;
   refreshing?: boolean;
   onRefresh?: () => void;
@@ -318,7 +317,8 @@ export function IconWell({
   soft?: boolean;
 }) {
   const { colors } = useTheme();
-  const solid = tone === 'danger' ? colors.danger : tone === 'muted' ? colors.inkMuted : colors.accent;
+  const solid =
+    tone === 'danger' ? colors.danger : tone === 'muted' ? colors.inkMuted : colors.accent;
   const big = soft || size >= 44;
   return (
     <View
@@ -433,7 +433,6 @@ export function Button({
           { color: look.fg },
           styles.buttonText,
         ]}
-
       >
         {label}
       </Text>
@@ -915,6 +914,7 @@ export function ListRow({
   accessibilityRole,
   disabled,
   chevron,
+  stacked,
   testID,
 }: {
   icon?: IconName;
@@ -933,14 +933,17 @@ export function ListRow({
   disabled?: boolean;
   /** Show the disclosure chevron (default: when pressable and nothing on the right). */
   chevron?: boolean;
+  /** Label above the value/control instead of beside it (large Dynamic Type, useLargeText). */
+  stacked?: boolean;
   testID?: string;
 }) {
   const { colors } = useTheme();
+  const rowStyle = stacked ? [styles.row, styles.rowStacked] : styles.row;
   const showChevron = chevron ?? (!!onPress && !right && !destructive && !tinted);
   const content = (
     <>
       {icon ? <IconWell icon={icon} tone={destructive ? 'danger' : 'accent'} /> : null}
-      <View style={styles.flex}>
+      <View style={stacked ? null : styles.flex}>
         <T variant="body" tone={destructive ? 'danger' : tinted ? 'accent' : 'ink'}>
           {label}
         </T>
@@ -968,7 +971,7 @@ export function ListRow({
   );
   if (!onPress) {
     return (
-      <View style={styles.row} testID={testID}>
+      <View style={rowStyle} testID={testID}>
         {content}
       </View>
     );
@@ -976,14 +979,14 @@ export function ListRow({
   return (
     <Pressable
       accessibilityRole={accessibilityRole ?? 'button'}
-      accessibilityLabel={accessibilityLabel ?? label}
+      accessibilityLabel={accessibilityLabel ?? rowLabel(label, sublabel, value)}
       accessibilityState={{ disabled: !!disabled }}
       disabled={disabled}
       onPress={onPress}
       onLongPress={onLongPress}
       testID={testID}
       style={({ pressed }) => [
-        styles.row,
+        rowStyle,
         pressed && { backgroundColor: colors.surfaceSunken },
         disabled && styles.disabled,
       ]}
@@ -1069,9 +1072,21 @@ export function EmptyState({
   );
 }
 
+/** VoiceOver name of a row: what it shows, in reading order ("Mål, 2.000 kcal"). */
+export function rowLabel(label: string, sublabel?: string, value?: string): string {
+  return [label, sublabel, value].filter(Boolean).join(', ');
+}
+
+/** A spinner VoiceOver reads as "<label>, in progress". */
 export function Loading({ label }: { label: string }) {
   return (
-    <View accessibilityLabel={label} style={styles.loading}>
+    <View
+      accessible
+      accessibilityRole="progressbar"
+      accessibilityLabel={label}
+      accessibilityState={{ busy: true }}
+      style={styles.loading}
+    >
       <ActivityIndicator />
     </View>
   );
@@ -1197,6 +1212,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: SPACE.l,
     paddingVertical: 11,
   },
+  rowStacked: { flexDirection: 'column', alignItems: 'stretch', gap: SPACE.xs },
   alert: {
     flexDirection: 'row',
     gap: SPACE.m,
@@ -1206,6 +1222,11 @@ const styles = StyleSheet.create({
   alertIcon: { paddingTop: 1 },
   alertBody: { gap: 4 },
   alertActions: { flexDirection: 'row', flexWrap: 'wrap', columnGap: SPACE.l },
-  empty: { alignItems: 'center', gap: SPACE.m, paddingVertical: SPACE.xxl, paddingHorizontal: SPACE.l },
+  empty: {
+    alignItems: 'center',
+    gap: SPACE.m,
+    paddingVertical: SPACE.xxl,
+    paddingHorizontal: SPACE.l,
+  },
   loading: { paddingVertical: 48 },
 });

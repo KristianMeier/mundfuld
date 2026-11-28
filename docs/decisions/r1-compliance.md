@@ -13,9 +13,9 @@ valgfrit felt. Hver beslutning: **hvad**, **hvorfor**, **sådan ændres den**.
   - FileTimestamp `C617.1` (filer i appens container/App Group) + `3B52.1` (filer brugeren selv
     har valgt – .FIT-filen via document picker).
   - SystemBootTime `35F9.1` (måle tid mellem hændelser i appen; React Native).
-  - DiskSpace `E174.1` (tjek plads før skrivning; expo-file-system/offline-køen) + `85F4.1`
-    (vise diskplads – erklæret af expo-file-system; Expo anbefaler at samle SDK'ernes grunde i
-    appens manifest, fordi Apple ikke altid læser manifester fra statiske pods).
+  - DiskSpace `E174.1` (tjek plads før skrivning; expo-file-system/offline-køen). `85F4.1`
+    (vise diskplads for brugeren) er fjernet i R2 (28. nov.): appen viser aldrig diskplads, så
+    grunden ville være usand i appens eget manifest.
 - **Bevidst udeladt:** FileTimestamp `0A2A.1`. Apple: "This reason may only be declared by
   third-party SDKs" (wrapper-funktioner). Appen erklærer `C617.1`/`3B52.1` i stedet.
 - **Kilder (tjekket 28. nov. 2026):** Apples "Describing use of required reason API" /

@@ -7,7 +7,7 @@ import {
 } from '@mundfuld/shared';
 import { useRouter } from 'expo-router';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, Alert as RNAlert, StyleSheet, View } from 'react-native';
 import { Icon } from '@/components/icon';
 import { Alert, Button, EmptyState, IconButton, ListGroup, Screen, T } from '@/components/ui';
 import { da } from '@/i18n/da';
@@ -42,6 +42,7 @@ import {
 import { haptic } from '@/lib/haptics';
 import { startPick } from '@/lib/pick-store';
 import { useSession } from '@/lib/session';
+import { useLargeText } from '@/lib/use-large-text';
 import { MIN_TOUCH, RADIUS, SPACE } from '@/theme/tokens';
 import { font } from '@/theme/type';
 import { useTheme } from '@/theme/use-theme';
@@ -78,6 +79,10 @@ type Props = {
   header: ReactNode;
   /** Beta "canteen": the saved place the entries are logged at. */
   placeId?: string | null;
+  /** "Luk" in the all-removed state: back to the diary. */
+  onClose?: () => void;
+  /** True while there is something to lose (rows left to save); the screen guards leaving. */
+  onDirtyChange?: (dirty: boolean) => void;
 };
 
 /**
@@ -95,6 +100,8 @@ export function ReviewView({
   onSaved,
   header,
   placeId = null,
+  onClose,
+  onDirtyChange,
 }: Props) {
   const { api } = useSession();
   const beta = useBetaFlags();
@@ -134,6 +141,12 @@ export function ReviewView({
     });
     router.push('/pick');
   }
+
+  const large = useLargeText();
+  const dirty = rows.length > 0;
+  useEffect(() => {
+    onDirtyChange?.(dirty);
+  }, [dirty, onDirtyChange]);
 
   const totals = reviewTotals(rows);
   const unmatched = unmatchedCount(rows);
@@ -313,18 +326,16 @@ export function ReviewView({
             </T>
           </T>
         </View>
-        <View style={styles.saveRow}>
+        <View style={large ? styles.saveStack : styles.saveRow} testID="save-row">
           {/* DESIGN-APP.md: the meal is a native menu button right next to "Gem i dagbogen". */}
-          {grouped ? null : (
-            <MealPicker value={meal} onChange={onMealChange} disabled={busy} />
-          )}
+          {grouped ? null : <MealPicker value={meal} onChange={onMealChange} disabled={busy} />}
           <Button
             label={busy ? da.review.saving : da.review.save}
             icon="check"
             onPress={() => void save()}
             busy={busy}
             disabled={savable === 0}
-            style={styles.flex}
+            {...(large ? {} : { style: styles.flex })}
           />
         </View>
       </>
@@ -368,12 +379,22 @@ export function ReviewView({
             title={da.aiLog.review.allRemovedTitle}
             text={da.aiLog.review.allRemoved}
             action={
-              <Button
-                label={da.review.tryAgain}
-                icon="refresh"
-                variant="secondary"
-                onPress={onRetry}
-              />
+              <View style={styles.emptyActions}>
+                <Button
+                  label={da.review.tryAgain}
+                  icon="refresh"
+                  variant="secondary"
+                  onPress={onRetry}
+                />
+                {onClose ? (
+                  <Button
+                    label={da.common.close}
+                    variant="quiet"
+                    align="center"
+                    onPress={onClose}
+                  />
+                ) : null}
+              </View>
             }
           />
         ) : (
@@ -461,13 +482,15 @@ export function ReviewView({
 }
 
 /**
- * "Start forfra" / back while the list is unsaved: an action sheet "Kassér listen?" with a
- * destructive "Start forfra" (and Annuller), so one tap never throws the AI's work away.
+ * The one "Kassér listen?" dialog: "Start forfra", back, swipe-down and leaving the sheet
+ * while the list is unsaved all ask here, so one tap never throws the AI's work away.
+ * "Fortsæt" keeps the list; the destructive "Kassér" runs `onDiscard`.
  */
 export function confirmDiscard(onDiscard: () => void): void {
   haptic.warning();
-  showActions(da.log.discardTitle, [
-    { label: da.log.startOver, destructive: true, onPress: onDiscard },
+  RNAlert.alert(da.log.discardTitle, da.log.discardMessage, [
+    { text: da.log.keepEditing, style: 'cancel' },
+    { text: da.log.discard, style: 'destructive', onPress: onDiscard },
   ]);
 }
 
@@ -740,4 +763,6 @@ const styles = StyleSheet.create({
   },
   total: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' },
   saveRow: { flexDirection: 'row', alignItems: 'center', gap: SPACE.m },
+  saveStack: { gap: SPACE.m },
+  emptyActions: { alignSelf: 'stretch', gap: SPACE.s },
 });

@@ -1,7 +1,7 @@
 import type { FoodCandidate, ParseResult } from '@mundfuld/shared';
 import { Slot } from 'expo-router';
 import { act, fireEvent, renderRouter, screen, waitFor } from 'expo-router/testing-library';
-import { AccessibilityInfo, ActionSheetIOS, Alert as RNAlert } from 'react-native';
+import { AccessibilityInfo, Alert as RNAlert } from 'react-native';
 import LogScreen from '@/app/log';
 import { da } from '@/i18n/da';
 import type { AuthService } from '@/lib/auth';
@@ -650,26 +650,42 @@ describe('review', () => {
     expect(server.of('/api/diary/entries')[0]?.body).toMatchObject({ meal: 'snack' });
   });
 
-  it('"Start forfra" asks before it throws the list away', async () => {
-    const titles: (string | undefined)[] = [];
-    const sheet = jest
-      .spyOn(ActionSheetIOS, 'showActionSheetWithOptions')
-      .mockImplementation((options, cb) => {
-        // First time: Annuller. Second time: the destructive "Start forfra".
-        const choice =
-          titles.length === 0 ? options.cancelButtonIndex : options.destructiveButtonIndex;
-        titles.push(options.title);
-        cb(typeof choice === 'number' ? choice : 0);
-      });
+  it('"Start forfra" asks with the same "Kassér listen?" dialog before it throws the list away', async () => {
+    const answers: string[] = [];
+    const alert = jest.spyOn(RNAlert, 'alert').mockImplementation((_t, _m, buttons) => {
+      // First time: "Fortsæt" (cancel). Second time: the destructive "Kassér".
+      const b = buttons?.[answers.length === 0 ? 0 : 1];
+      answers.push(b?.text ?? '');
+      b?.onPress?.();
+    });
     await toReview(fakeServer());
     await fireEvent.press(screen.getByRole('button', { name: da.log.startOver }));
-    expect(sheet).toHaveBeenCalledTimes(1);
-    expect(titles[0]).toBe(da.log.discardTitle);
+    expect(alert).toHaveBeenCalledTimes(1);
+    expect(alert.mock.calls[0]?.slice(0, 2)).toEqual([da.log.discardTitle, da.log.discardMessage]);
+    expect(answers[0]).toBe(da.log.keepEditing);
     expect(screen.getByText('Rugbrød, fuldkorn')).toBeTruthy();
 
     await fireEvent.press(screen.getByRole('button', { name: da.log.startOver }));
+    expect(answers[1]).toBe(da.log.discard);
     expect(await screen.findByLabelText(da.log.textLabel)).toBeTruthy();
     expect(screen.queryByText('Rugbrød, fuldkorn')).toBeNull();
+    alert.mockRestore();
+  });
+
+  it('does not guard an emptied list, and "Luk" goes back to the diary', async () => {
+    const alert = jest.spyOn(RNAlert, 'alert').mockImplementation(() => undefined);
+    await toReview(fakeServer());
+    await fireEvent.press(
+      screen.getByRole('button', { name: da.review.deleteLabel('frikadelle') }),
+    );
+    await fireEvent.press(
+      screen.getByRole('button', { name: da.review.deleteLabel('Rugbrød, fuldkorn') }),
+    );
+    expect(await screen.findByText(da.aiLog.review.allRemovedTitle)).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: da.common.close }));
+    await waitFor(() => expect(screen).toHavePathname('/'));
+    expect(alert).not.toHaveBeenCalled();
+    alert.mockRestore();
   });
 
   it('asks "Kassér listen?" before leaving an unsaved review, and leaves on "Kassér"', async () => {

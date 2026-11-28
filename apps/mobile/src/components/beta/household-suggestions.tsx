@@ -7,7 +7,7 @@ import {
 import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { Icon } from '@/components/icon';
-import { MealChips } from '@/components/meal-chips';
+import { MealPicker } from '@/log/meal-picker';
 import { Button, ListGroup, type Option, Segmented, T } from '@/components/ui';
 import { da } from '@/i18n/da';
 import {
@@ -202,7 +202,7 @@ function Suggestion({
         <T variant="smallStrong" style={styles.tabular} testID="suggestion-total">
           {`${formatDa(total.kcal, 0)} ${da.units.kcal} · ${formatDa(total.protein)} ${da.units.g} protein`}
         </T>
-        <MealChips value={meal} onChange={setMeal} label={t.saveTo} />
+        <MealPicker value={meal} onChange={setMeal} label={t.saveTo} disabled={busy} />
         {error ? (
           <T variant="footnote" tone="danger" accessibilityRole="alert">
             {error}

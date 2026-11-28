@@ -16,12 +16,6 @@ import {
   rugbroedDetail,
 } from '@/test-utils/fake-api';
 
-// The meal "…" menu is a SwiftUI Menu on the phone; here it is the action-sheet button.
-jest.mock('@/components/meal-menu', () => {
-  const actual = jest.requireActual('@/components/meal-menu');
-  return { ...actual, MealMenu: actual.MealMenuFallback };
-});
-
 const t = da.diaryNav;
 const today = localDateString();
 

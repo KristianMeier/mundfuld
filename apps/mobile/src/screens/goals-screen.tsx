@@ -112,6 +112,7 @@ export function GoalsScreen({ sheet = false }: { sheet?: boolean }) {
           value={kcalText}
           onChangeText={setKcalText}
           keyboardType="number-pad"
+          keyboardDone
           returnKeyType="next"
           error={showErrors && kErr ? da.goals.errors[kErr] : null}
         />
@@ -121,6 +122,7 @@ export function GoalsScreen({ sheet = false }: { sheet?: boolean }) {
           value={proteinText}
           onChangeText={setProteinText}
           keyboardType="number-pad"
+          keyboardDone
           returnKeyType="done"
           onSubmitEditing={save}
           error={showErrors && pErr ? da.goals.errors.protein : null}

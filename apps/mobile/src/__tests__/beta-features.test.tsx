@@ -22,11 +22,6 @@ import {
 } from '@/test-utils/fake-api';
 
 const mockOpenBrowser = jest.fn(async (_url: string) => ({ type: 'opened' }));
-// The meal "…" menu is a SwiftUI Menu on the phone; here it is the action-sheet button.
-jest.mock('@/components/meal-menu', () => {
-  const actual = jest.requireActual('@/components/meal-menu');
-  return { ...actual, MealMenu: actual.MealMenuFallback };
-});
 jest.mock('expo-web-browser', () => ({ openBrowserAsync: (url: string) => mockOpenBrowser(url) }));
 
 const today = localDateString();

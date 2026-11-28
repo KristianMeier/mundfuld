@@ -1,15 +1,22 @@
 import { Button, Host, Image, Menu } from '@expo/ui/swift-ui';
-import { accessibilityLabel, labelStyle, tint } from '@expo/ui/swift-ui/modifiers';
+import {
+  accessibilityLabel,
+  contentShape,
+  frame,
+  labelStyle,
+  shapes,
+  tint,
+} from '@expo/ui/swift-ui/modifiers';
 import type { ComponentProps } from 'react';
-import { type MenuAction, showActions } from '@/lib/action-menu';
+import type { MenuAction } from '@/lib/action-menu';
+import { MIN_TOUCH } from '@/theme/tokens';
 import { useTheme } from '@/theme/use-theme';
-import { IconButton } from './ui';
 
 type SFSymbol = NonNullable<ComponentProps<typeof Button>['systemImage']>;
 export type MealMenuItem = MenuAction & { icon?: SFSymbol };
 
 type Props = {
-  /** The meal's name (menu title for the fallback action sheet). */
+  /** The meal's name (menu title for the fallback action sheet in tests). */
   title: string;
   /** VoiceOver name of the "…" button. */
   label: string;
@@ -19,7 +26,9 @@ type Props = {
 /**
  * A meal's "…" button as a native pull-down menu anchored to the button (SwiftUI `Menu` via
  * @expo/ui – a single tap opens it), instead of an action sheet from the bottom of the screen.
- * With no items the button is not shown.
+ * The 20 pt symbol sits in a 44 × 44 frame whose whole area is tappable (HIG hit target).
+ * With no items the button is not shown. Jest replaces this with a plain button + action sheet
+ * (jest/native-mocks.js), since the SwiftUI views do not render there.
  */
 export function MealMenu({ label, items }: Props) {
   const { colors } = useTheme();
@@ -27,7 +36,17 @@ export function MealMenu({ label, items }: Props) {
   return (
     <Host matchContents>
       <Menu
-        label={<Image systemName="ellipsis.circle" size={20} color={colors.accent} />}
+        label={
+          <Image
+            systemName="ellipsis.circle"
+            size={20}
+            color={colors.accent}
+            modifiers={[
+              frame({ minWidth: MIN_TOUCH, minHeight: MIN_TOUCH }),
+              contentShape(shapes.rectangle()),
+            ]}
+          />
+        }
         modifiers={[accessibilityLabel(label), tint(colors.accent)]}
       >
         {items.map((item) => (
@@ -43,13 +62,4 @@ export function MealMenu({ label, items }: Props) {
       </Menu>
     </Host>
   );
-}
-
-/**
- * The same menu as a plain button + action sheet. Used by screen tests (the SwiftUI views
- * do not render in Jest) and anywhere a SwiftUI host is not possible.
- */
-export function MealMenuFallback({ title, label, items }: Props) {
-  if (!items.length) return null;
-  return <IconButton icon="more" label={label} size={32} onPress={() => showActions(title, items)} />;
 }

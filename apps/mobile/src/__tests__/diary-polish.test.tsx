@@ -23,12 +23,8 @@ import {
   signedInAuth,
 } from '@/test-utils/fake-api';
 
-// The SwiftUI views (@expo/ui) do not render in Jest: the meal menu becomes the action-sheet
-// button, the calendar and plate sheets plain views while open.
-jest.mock('@/components/meal-menu', () => {
-  const actual = jest.requireActual('@/components/meal-menu');
-  return { ...actual, MealMenu: actual.MealMenuFallback };
-});
+// The SwiftUI views (@expo/ui) do not render in Jest (the meal menu: jest/native-mocks.js):
+// the calendar and plate sheets become plain views while open.
 jest.mock('@/components/calendar-sheet', () => {
   const React = require('react');
   const { Pressable, Text } = require('react-native');
