@@ -102,6 +102,30 @@
             }
           ]
         }
+      ],
+      [
+        "expo-widgets",
+        {
+          "bundleIdentifier": "app.mundfuld.widget",
+          "groupIdentifier": "group.app.mundfuld",
+          "widgets": [
+            {
+              "name": "MundfuldToday",
+              "displayName": "I dag",
+              "description": "Kalorier og protein i dag.",
+              "ios": {
+                "supportedFamilies": [
+                  "systemSmall",
+                  "systemMedium",
+                  "accessoryCircular",
+                  "accessoryRectangular",
+                  "accessoryInline"
+                ],
+                "initialLayout": "./src/widgets/today-widget.tsx"
+              }
+            }
+          ]
+        }
       ]
     ],
     "experiments": {

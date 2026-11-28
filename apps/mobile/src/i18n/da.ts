@@ -33,6 +33,14 @@ export const da = {
     photo: 'Tag billede',
     barcode: 'Scan stregkode',
   },
+  /** Home Screen / Lock Screen widget (DESIGN-APP.md "Native-only features" 1). */
+  widget: {
+    displayName: 'I dag',
+    description: 'Kalorier og protein i dag.',
+    protein: (g: string) => `${g} g protein`,
+    proteinOf: (g: string, target: string) => `${g} / ${target} g protein`,
+    signedOut: 'Log ind i Mundfuld',
+  },
   tagline: 'Log din mad med billede, tale eller tekst.',
   tabs: {
     diary: 'I dag',

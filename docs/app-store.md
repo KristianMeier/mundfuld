@@ -15,6 +15,7 @@ app. The listing text is Danish (the app is Danish only); the rest of this file 
 | Export of own data | Indstillinger → "Eksportér mine data" |
 | App icon 1024 × 1024 without transparency, adaptive icon, splash | `apps/mobile/assets/` (from `docs/brand/mark.svg`) |
 | `ITSAppUsesNonExemptEncryption = false` | `app.json` → `ios.config.usesNonExemptEncryption` |
+| Native-only features (guideline 4.2) | App icon quick actions (`expo-quick-actions`), Home Screen + Lock Screen widget "I dag" (`expo-widgets`) |
 
 ## Kristian has to do (accounts and store forms)
 
@@ -49,6 +50,59 @@ app. The listing text is Danish (the app is Danish only); the rest of this file 
    - Sign in with Apple needs the capability on the App ID `app.mundfuld` (EAS sets it during the
      build when `EXPO_PUBLIC_APPLE_SIGN_IN=true`).
    - The review account (point 1) stays email + password; no Google/Apple account is needed.
+
+## Widget: App ID, App Group and EAS credentials
+
+The widget (`apps/mobile/src/widgets/today-widget.tsx`, plugin `expo-widgets` in `app.json`)
+is a second iOS target, `ExpoWidgetsTarget`, with its own bundle id **`app.mundfuld.widget`**.
+The app and the widget share the App Group **`group.app.mundfuld`** (entitlement
+`com.apple.security.application-groups` on both targets). The plugin also writes the target
+into `extra.eas.build.experimental.ios.appExtensions`, so EAS knows that it has to sign two
+targets (check with `npx.cmd expo config --type introspect`).
+
+What EAS does and does not do (checked 28 Nov 2026):
+
+- EAS Build syncs capabilities on the App IDs and *can* register App Groups – but "these
+  assignments require Apple cookies authentication (running locally)", because the App Store
+  Connect API does not support them
+  ([iOS capabilities](https://docs.expo.dev/build-reference/ios-capabilities/)).
+- With `appExtensions` in the config, EAS CLI generates and validates the credentials for the
+  extension target ([App extensions](https://docs.expo.dev/build-reference/app-extensions/)) –
+  in an interactive run, where it can log in to Apple.
+- The TestFlight workflow (`apps/mobile/.eas/workflows/testflight.yml`) runs non-interactively
+  with the stored ASC API key and stored credentials. It cannot register the App Group, and
+  it has no provisioning profile for `app.mundfuld.widget` yet. **So a manual step is needed
+  once** – the workflow will fail on signing until it is done.
+
+**Kristian has to do this once** (before the next TestFlight build), either:
+
+A. **One interactive build** (simplest – EAS does the portal work): in `apps/mobile` run
+   `npx.cmd eas-cli@latest build -p ios --profile production`, log in with the Apple ID
+   (+ 2FA) when asked, and answer yes when EAS offers to create/update the credentials. EAS then
+   registers `group.app.mundfuld`, enables App Groups on `app.mundfuld`, creates the App ID
+   `app.mundfuld.widget` and new distribution provisioning profiles for both targets, and stores
+   them on EAS. After that the TestFlight workflow works non-interactively again. (The build can be
+   submitted, or just cancelled once the credentials step has finished.)
+
+B. **Or by hand in the [Apple Developer portal](https://developer.apple.com/account/resources/identifiers/list)**,
+   then let EAS make the profiles:
+   1. Identifiers → **+** → App Groups → description "Mundfuld", identifier `group.app.mundfuld`.
+   2. Identifiers → `app.mundfuld` → enable **App Groups** → Configure → tick
+      `group.app.mundfuld` → Save (Apple invalidates the old profile; that is expected).
+   3. Identifiers → **+** → App IDs → App → description "Mundfuld widget", explicit bundle id
+      `app.mundfuld.widget` → enable **App Groups** → Configure → tick `group.app.mundfuld` → Save.
+   4. In `apps/mobile`: `npx.cmd eas-cli@latest credentials -p ios` → production → let it create
+      new distribution provisioning profiles for `app.mundfuld` and `app.mundfuld.widget`
+      (this also needs the Apple login once).
+
+Nothing changes in App Store Connect: the widget ships inside the same app record (6840032327).
+App Privacy does not change either – the widget only shows today's kcal/protein totals and
+targets, which the app writes to the App Group on the phone; no food names, nothing leaves the
+device. If the build ever fails on capability sync, `EXPO_NO_CAPABILITY_SYNC=1` turns it off.
+
+**Test on a device** (TestFlight build): add the small and medium widget and the Lock Screen
+widgets; log something → the ring updates; "Log mad" opens the voice tab; log out → "Log ind i
+Mundfuld"; after midnight the numbers start from 0 without opening the app.
 
 ## Listing text (Danish)
 

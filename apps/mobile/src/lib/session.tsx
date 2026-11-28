@@ -13,6 +13,7 @@ import { placeStore } from './place-store';
 import type { SocialProvider } from '@mundfuld/shared';
 import type { AuthService, SessionUser, SignUpInput } from './auth';
 import type { SocialCredential } from './social';
+import type { WidgetSync } from './widget-sync';
 
 type SessionState = {
   /** undefined while the stored session is being checked on start-up. */
@@ -35,6 +36,8 @@ type Props = {
   auth: AuthService;
   baseUrl: string;
   fetch?: typeof fetch;
+  /** Home Screen widget (src/widgets): today's totals after diary loads/saves, cleared on logout. */
+  widget?: WidgetSync;
   children: ReactNode;
 };
 
@@ -42,7 +45,7 @@ type Props = {
  * Holds the signed-in user and an API client that sends the session cookie. A 401 from the
  * API (expired or revoked session) signs the user out locally, which sends them to login.
  */
-export function SessionProvider({ auth, baseUrl, fetch: fetchImpl, children }: Props) {
+export function SessionProvider({ auth, baseUrl, fetch: fetchImpl, widget, children }: Props) {
   const [user, setUser] = useState<SessionUser | null | undefined>(undefined);
   const [cookie, setCookie] = useState('');
 
@@ -54,14 +57,18 @@ export function SessionProvider({ auth, baseUrl, fetch: fetchImpl, children }: P
       const u = await auth.getSession();
       const c = u ? await auth.getCookie() : '';
       if (!alive) return;
+      // No valid session (expired, or a demo that ended): the widget must not show old numbers.
+      if (!u) widget?.clear();
       setCookie(c);
       setUser(u);
     })();
     return () => {
       alive = false;
     };
-  }, [auth]);
+  }, [auth, widget]);
 
+  // Logout, account deletion (settings signs out after DELETE /api/me) and a 401 (expired
+  // session or demo) all end here; the widget forgets today's numbers first.
   const signOut = useCallback(async () => {
     // Beta "offline"/"canteen": the queued logs hold health data and the active place is
     // per user – both go on logout and after account deletion (which signs out).
@@ -69,21 +76,21 @@ export function SessionProvider({ auth, baseUrl, fetch: fetchImpl, children }: P
       .clear()
       .catch(() => undefined);
     placeStore.clear();
+    widget?.clear();
     await auth.signOut();
     setCookie('');
     setUser(null);
-  }, [auth]);
+  }, [auth, widget]);
 
-  const api = useMemo(
-    () =>
-      createApiClient({
-        baseUrl,
-        getCookie: () => cookie,
-        onUnauthorized: () => void signOut(),
-        ...(fetchImpl ? { fetch: fetchImpl } : {}),
-      }),
-    [baseUrl, cookie, fetchImpl, signOut],
-  );
+  const api = useMemo(() => {
+    const client = createApiClient({
+      baseUrl,
+      getCookie: () => cookie,
+      onUnauthorized: () => void signOut(),
+      ...(fetchImpl ? { fetch: fetchImpl } : {}),
+    });
+    return widget ? widget.wrap(client) : client;
+  }, [baseUrl, cookie, fetchImpl, signOut, widget]);
 
   const value = useMemo<SessionState>(
     () => ({
