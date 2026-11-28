@@ -11,6 +11,18 @@
 
 **[Try the demo →](https://www.mundfuld.app/login)** – press **"Prøv uden at oprette konto"**. You get a throwaway account with 14 days of realistic data (real FCDB foods), 10 AI logs, and everything is deleted after 24 hours. The app is in Danish.
 
+**[How the AI works →](https://www.mundfuld.app/saadan-virker-det)** – a public page (Danish) with the flow, the grounding rule, the latest eval results and the known limitations.
+
+## Why Mundfuld
+
+Logging food by photo or voice is no longer unique – MyFitnessPal, Lifesum, Lose It!, Cronometer, MacroFactor, FatSecret and MyNetDiary all have some form of it. Mundfuld is built around five things they don't do together:
+
+1. **The AI never guesses numbers.** Claude only answers _what_ you ate and _how much_ (names and grams). Every calorie and macro is computed on the server from DTU's official Danish food composition database (FCDB) or Open Food Facts, and every row on the review screen is a named food from those sources. The beta "Hvor kommer tallet fra?" card shows the source values per 100 g.
+2. **Built for Danish food and Danish language.** FCDB 6.1 with hand-written Danish synonyms, Danish portion units ("skive rugbrød", "kop", "spsk"), Danish speech-to-text (Scribe with Danish keyterms) and an eval set of everyday Danish sentences.
+3. **You approve everything before it is saved.** AI results land on an editable review screen: change amounts, pick another food or remove a row. Weak or missing matches are flagged "Er det rigtigt?" instead of guessed, and nothing reaches the diary until you press "Gem i dagbogen".
+4. **Privacy.** Data is stored in the EU (Neon Frankfurt, Vercel `fra1`); no ads, no analytics, no tracking cookies; photos and audio are never stored – they are only passed to Anthropic and ElevenLabs (US companies) for processing.
+5. **Free.** No paywall and no subscription: text, voice, photo and photo + voice logging are included for every account, with a fair-use limit of 60 AI logs per user per rolling 24 hours (10 in the demo).
+
 ## The problem and the solution
 
 The big calorie apps (MyFitnessPal, Lifesum, Yazio, Lose It!) are built around English and international food. Logging "to skiver rugbrød med leverpostej og rødbeder" means searching for each item, guessing grams and choosing between dozens of user-created entries with wrong numbers. Logging takes too long, so people stop.
@@ -82,6 +94,8 @@ The model is only allowed to answer _what_ was eaten and _how much_. Everything 
 
 Honest caveats: 22 photo cases is a small set, and the images are PNG screenshots (≤ 1412 px), not fresh phone-camera photos. 52 % of photo items are flagged "Er det rigtigt?", mostly because FCDB has no ready-made Danish dishes (frikadeller, brown sauce, "boller i karry"), so the user must pick the food – which is the intended behaviour, not a confident guess. Photo amounts are estimates; the review screen is where they get corrected. The evals are run by hand (they cost money) and never in CI.
 
+The public page [/saadan-virker-det](https://www.mundfuld.app/saadan-virker-det) shows the latest text and photo runs. Its numbers and examples are not typed by hand: `npm run evals:summary` derives `apps/web/src/app/features/how-it-works/eval-summary.json` from the committed `evals/results/*.md`, and `npm test` fails if the JSON is out of date.
+
 ## Tech stack and key choices
 
 | Layer       | Choice                                                                                                                                                                                                                                  |
@@ -123,9 +137,9 @@ npm run import:fcdb       # import FCDB 6.1 + Danish synonyms and portion units 
 npm run dev               # API on http://localhost:3000, web on http://localhost:4200 (proxies /api)
 ```
 
-Other commands: `npm test`, `npm run lint`, `npm run format:check`, `npm run typecheck`, `npm run build`, and `npm run evals` (calls the real model – costs money).
+Other commands: `npm test`, `npm run lint`, `npm run format:check`, `npm run typecheck`, `npm run build`, `npm run evals` (calls the real model – costs money) and `npm run evals:summary` (refreshes the numbers on the public "how it works" page after a new eval run).
 
-**Mobile app:** `apps/mobile` is an Expo / React Native app against the same API (login, today's diary, typed AI logging so far). It is not an npm workspace: `npm --prefix apps/mobile ci`, then `cd apps/mobile && npx expo start` and open it in Expo Go. Plan and status: [SPEC.md section 14.1](SPEC.md).
+**Mobile app:** `apps/mobile` is an Expo / React Native app against the same API with all the web screens (diary, search, text/voice/photo logging with review, barcode, history, settings); store builds are not out yet. It is not an npm workspace: `npm --prefix apps/mobile ci`, then `cd apps/mobile && npx expo start` and open it in Expo Go. Plan and status: [SPEC.md section 14.1](SPEC.md).
 
 ## Sources and licences
 
