@@ -1,4 +1,4 @@
-import { asc, eq } from 'drizzle-orm';
+import { asc, eq, inArray, or } from 'drizzle-orm';
 import { type DataSourcesResponse, EXPORT_FORMAT_VERSION, type UserExport } from '@mundfuld/shared';
 import {
   accounts,
@@ -9,10 +9,14 @@ import {
   favorites,
   foods,
   places,
+  householdInvitations,
+  householdMembers,
   profiles,
   savedMealItems,
   savedMeals,
   sessions,
+  sharedMealItems,
+  sharedMeals,
   users,
 } from '../db/schema.js';
 import type { AppDb } from './food-search.js';
@@ -55,6 +59,9 @@ export async function exportUserData(db: AppDb, userId: string): Promise<UserExp
     itemRows,
     activityRows,
     placeRows,
+    memberRows,
+    invitationRows,
+    shareRows,
   ] = await Promise.all([
     db
       .select({
@@ -181,7 +188,53 @@ export async function exportUserData(db: AppDb, userId: string): Promise<UserExp
       .from(places)
       .where(eq(places.userId, userId))
       .orderBy(asc(places.createdAt)),
+    db
+      .select({ householdId: householdMembers.householdId, joinedAt: householdMembers.joinedAt })
+      .from(householdMembers)
+      .where(eq(householdMembers.userId, userId)),
+    db
+      .select({
+        id: householdInvitations.id,
+        createdAt: householdInvitations.createdAt,
+        expiresAt: householdInvitations.expiresAt,
+      })
+      .from(householdInvitations)
+      .where(eq(householdInvitations.inviterId, userId))
+      .orderBy(asc(householdInvitations.createdAt)),
+    // Never the other party's id or name: only which way the meal went.
+    db
+      .select({
+        id: sharedMeals.id,
+        fromUserId: sharedMeals.fromUserId,
+        date: sharedMeals.date,
+        meal: sharedMeals.meal,
+        createdAt: sharedMeals.createdAt,
+        expiresAt: sharedMeals.expiresAt,
+      })
+      .from(sharedMeals)
+      .where(or(eq(sharedMeals.fromUserId, userId), eq(sharedMeals.toUserId, userId)))
+      .orderBy(asc(sharedMeals.createdAt)),
   ]);
+  const shareItemRows = shareRows.length
+    ? await db
+        .select({
+          sharedMealId: sharedMealItems.sharedMealId,
+          foodId: sharedMealItems.foodId,
+          foodName: foods.nameDa,
+          grams: sharedMealItems.grams,
+          unit: sharedMealItems.unit,
+          unitCount: sharedMealItems.unitCount,
+        })
+        .from(sharedMealItems)
+        .innerJoin(foods, eq(foods.id, sharedMealItems.foodId))
+        .where(
+          inArray(
+            sharedMealItems.sharedMealId,
+            shareRows.map((s) => s.id),
+          ),
+        )
+        .orderBy(asc(sharedMealItems.position))
+    : [];
 
   const profile = profileRows[0];
   return {
@@ -230,18 +283,40 @@ export async function exportUserData(db: AppDb, userId: string): Promise<UserExp
       lastUsedAt: isoOrNull(pl.lastUsedAt),
       createdAt: iso(pl.createdAt),
     })),
+    household: memberRows[0]
+      ? { householdId: memberRows[0].householdId, joinedAt: iso(memberRows[0].joinedAt) }
+      : null,
+    householdInvitations: invitationRows.map((i) => ({
+      id: i.id,
+      createdAt: iso(i.createdAt),
+      expiresAt: iso(i.expiresAt),
+    })),
+    sharedMeals: shareRows.map((s) => ({
+      id: s.id,
+      direction: s.fromUserId === userId ? ('sent' as const) : ('received' as const),
+      date: s.date,
+      meal: s.meal,
+      createdAt: iso(s.createdAt),
+      expiresAt: iso(s.expiresAt),
+      items: shareItemRows
+        .filter((i) => i.sharedMealId === s.id)
+        .map(({ sharedMealId: _id, ...item }) => item),
+    })),
     aiRequests: aiRows.map((r) => ({ ...r, createdAt: iso(r.createdAt) })),
   };
 }
 
 /**
  * Deletes the user row. Every table with user data references users with ON DELETE CASCADE
- * (sessions, accounts, profiles, diary_entries, favorites, saved_meals → saved_meal_items, activities, places, ai_requests – checked by a test
+ * (sessions, accounts, profiles, diary_entries, favorites, saved_meals → saved_meal_items, activities, places, household_members, household_invitations,
+ * shared_meals → shared_meal_items, ai_requests – checked by a test
  * against the real migrations), so one statement removes everything atomically.
  * Returns false if the user did not exist.
  */
 export async function deleteUserData(db: AppDb, userId: string): Promise<boolean> {
   const deleted = await db.delete(users).where(eq(users.id, userId)).returning({ id: users.id });
+  // A household the user leaves behind with one (or no) member is dissolved by the daily cron
+  // (purgeExpiredHouseholdData); the households row itself holds no personal data.
   return deleted.length > 0;
 }
 

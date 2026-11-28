@@ -110,12 +110,8 @@
           "name": "accounts_user_id_users_id_fk",
           "tableFrom": "accounts",
           "tableTo": "users",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -215,12 +211,8 @@
           "name": "activities_user_id_users_id_fk",
           "tableFrom": "activities",
           "tableTo": "users",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -230,10 +222,7 @@
         "activities_user_started_uq": {
           "name": "activities_user_started_uq",
           "nullsNotDistinct": false,
-          "columns": [
-            "user_id",
-            "started_at"
-          ]
+          "columns": ["user_id", "started_at"]
         }
       },
       "policies": {},
@@ -364,12 +353,8 @@
           "name": "ai_requests_user_id_users_id_fk",
           "tableFrom": "ai_requests",
           "tableTo": "users",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -569,12 +554,8 @@
           "name": "diary_entries_user_id_users_id_fk",
           "tableFrom": "diary_entries",
           "tableTo": "users",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -582,12 +563,8 @@
           "name": "diary_entries_food_id_foods_id_fk",
           "tableFrom": "diary_entries",
           "tableTo": "foods",
-          "columnsFrom": [
-            "food_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["food_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
@@ -595,12 +572,8 @@
           "name": "diary_entries_ai_request_id_ai_requests_id_fk",
           "tableFrom": "diary_entries",
           "tableTo": "ai_requests",
-          "columnsFrom": [
-            "ai_request_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["ai_request_id"],
+          "columnsTo": ["id"],
           "onDelete": "set null",
           "onUpdate": "no action"
         },
@@ -608,12 +581,8 @@
           "name": "diary_entries_place_id_places_id_fk",
           "tableFrom": "diary_entries",
           "tableTo": "places",
-          "columnsFrom": [
-            "place_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["place_id"],
+          "columnsTo": ["id"],
           "onDelete": "set null",
           "onUpdate": "no action"
         }
@@ -667,12 +636,8 @@
           "name": "favorites_user_id_users_id_fk",
           "tableFrom": "favorites",
           "tableTo": "users",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -680,12 +645,8 @@
           "name": "favorites_food_id_foods_id_fk",
           "tableFrom": "favorites",
           "tableTo": "foods",
-          "columnsFrom": [
-            "food_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["food_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -693,10 +654,7 @@
       "compositePrimaryKeys": {
         "favorites_user_id_food_id_pk": {
           "name": "favorites_user_id_food_id_pk",
-          "columns": [
-            "user_id",
-            "food_id"
-          ]
+          "columns": ["user_id", "food_id"]
         }
       },
       "uniqueConstraints": {},
@@ -750,12 +708,8 @@
           "name": "food_synonyms_food_id_foods_id_fk",
           "tableFrom": "food_synonyms",
           "tableTo": "foods",
-          "columnsFrom": [
-            "food_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["food_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -765,10 +719,7 @@
         "food_synonyms_food_synonym_uq": {
           "name": "food_synonyms_food_synonym_uq",
           "nullsNotDistinct": false,
-          "columns": [
-            "food_id",
-            "synonym"
-          ]
+          "columns": ["food_id", "synonym"]
         }
       },
       "policies": {},
@@ -914,10 +865,7 @@
         "foods_source_source_id_uq": {
           "name": "foods_source_source_id_uq",
           "nullsNotDistinct": false,
-          "columns": [
-            "source",
-            "source_id"
-          ]
+          "columns": ["source", "source_id"]
         }
       },
       "policies": {},
@@ -972,12 +920,8 @@
           "name": "places_user_id_users_id_fk",
           "tableFrom": "places",
           "tableTo": "users",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -987,10 +931,7 @@
         "places_user_name_uq": {
           "name": "places_user_name_uq",
           "nullsNotDistinct": false,
-          "columns": [
-            "user_id",
-            "name"
-          ]
+          "columns": ["user_id", "name"]
         }
       },
       "policies": {},
@@ -1038,12 +979,8 @@
           "name": "portion_units_food_id_foods_id_fk",
           "tableFrom": "portion_units",
           "tableTo": "foods",
-          "columnsFrom": [
-            "food_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["food_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -1053,10 +990,7 @@
         "portion_units_food_unit_uq": {
           "name": "portion_units_food_unit_uq",
           "nullsNotDistinct": true,
-          "columns": [
-            "food_id",
-            "unit"
-          ]
+          "columns": ["food_id", "unit"]
         }
       },
       "policies": {},
@@ -1125,12 +1059,8 @@
           "name": "profiles_user_id_users_id_fk",
           "tableFrom": "profiles",
           "tableTo": "users",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -1221,12 +1151,8 @@
           "name": "saved_meal_items_saved_meal_id_saved_meals_id_fk",
           "tableFrom": "saved_meal_items",
           "tableTo": "saved_meals",
-          "columnsFrom": [
-            "saved_meal_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["saved_meal_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -1234,12 +1160,8 @@
           "name": "saved_meal_items_food_id_foods_id_fk",
           "tableFrom": "saved_meal_items",
           "tableTo": "foods",
-          "columnsFrom": [
-            "food_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["food_id"],
+          "columnsTo": ["id"],
           "onDelete": "restrict",
           "onUpdate": "no action"
         }
@@ -1308,12 +1230,8 @@
           "name": "saved_meals_user_id_users_id_fk",
           "tableFrom": "saved_meals",
           "tableTo": "users",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -1405,12 +1323,8 @@
           "name": "sessions_user_id_users_id_fk",
           "tableFrom": "sessions",
           "tableTo": "users",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -1420,9 +1334,7 @@
         "sessions_token_unique": {
           "name": "sessions_token_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "token"
-          ]
+          "columns": ["token"]
         }
       },
       "policies": {},
@@ -1511,9 +1423,7 @@
         "users_email_unique": {
           "name": "users_email_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "email"
-          ]
+          "columns": ["email"]
         }
       },
       "policies": {},

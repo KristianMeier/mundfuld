@@ -15,6 +15,7 @@ export const BETA_FEATURES = [
   'dietGuidelines',
   'offline',
   'canteen',
+  'household',
 ] as const;
 export const BetaFeature = z.enum(BETA_FEATURES);
 export type BetaFeature = z.infer<typeof BetaFeature>;

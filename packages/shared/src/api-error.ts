@@ -32,6 +32,9 @@ export const ErrorCode = z.enum([
   'CONSENT_REQUIRED',
   'EMPTY_MEAL',
   'TOO_MANY',
+  'ALREADY_IN_HOUSEHOLD',
+  'HOUSEHOLD_FULL',
+  'INVITATION_INVALID',
   'INTERNAL_ERROR',
 ]);
 export type ErrorCode = z.infer<typeof ErrorCode>;

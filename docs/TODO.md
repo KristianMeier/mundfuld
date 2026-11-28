@@ -165,9 +165,9 @@ Den stærkeste danske vinkel – ingen udenlandsk konkurrent har det.
 
 ### 8.6 Fælles aftensmad – P3 · indsats M
 
-- [ ] Brugere kan forbinde sig som "husstand" via et invitationslink (begge skal acceptere).
-- [ ] Ved gem af et måltid: "Del med [navn]". Modtageren får måltidet som forslag i sin dagbog og retter sin egen portion, før det gemmes. Intet gemmes i en andens dagbog uden accept.
-- [ ] Forbindelsen kan fjernes når som helst. Privatlivspolitikken opdateres.
+- [x] Brugere kan forbinde sig som "husstand" via et invitationslink (begge skal acceptere). Beta `household`, se `docs/decisions/beta-household.md` (web; appen mangler).
+- [x] Ved gem af et måltid: "Del med [navn]". Modtageren får måltidet som forslag i sin dagbog og retter sin egen portion, før det gemmes. Intet gemmes i en andens dagbog uden accept.
+- [x] Forbindelsen kan fjernes når som helst. Privatlivspolitikken opdateres.
 
 ### 8.7 Opskrift → portion – P3 · indsats M
 

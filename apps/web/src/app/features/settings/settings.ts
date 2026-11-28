@@ -22,6 +22,7 @@ import { ThemeSwitcher } from '../../shared/ui/theme-switcher';
 import { Icon } from '../../shared/ui/icon';
 import { ReviewDraftService } from '../log/review-draft';
 import { OfflineQueueService } from '../../core/offline/offline-queue.service';
+import { HouseholdSettings } from '../household/household-settings';
 
 /**
  * Settings and data (SPEC.md F11): targets, "Send automatisk", theme, export, account
@@ -29,7 +30,7 @@ import { OfflineQueueService } from '../../core/offline/offline-queue.service';
  */
 @Component({
   selector: 'app-settings',
-  imports: [RouterLink, ThemeSwitcher, Icon],
+  imports: [RouterLink, ThemeSwitcher, Icon, HouseholdSettings],
   styles: `
     dialog::backdrop {
       background: rgb(0 0 0 / 0.4);
@@ -128,6 +129,10 @@ import { OfflineQueueService } from '../../core/offline/offline-queue.service';
         </div>
         <p class="muted mt-2 px-1 text-sm">{{ beta.hint }}</p>
       </section>
+
+      @if (betaOn('household')) {
+        <app-household-settings />
+      }
 
       <section aria-labelledby="theme-h">
         <h2 id="theme-h" class="sr-only">{{ t.themeTitle }}</h2>
@@ -315,6 +320,7 @@ export class Settings {
     dietGuidelines: 'history',
     offline: 'wifiOff',
     canteen: 'utensils',
+    household: 'users',
   };
   protected readonly savingBeta = signal(false);
 

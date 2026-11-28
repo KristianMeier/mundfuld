@@ -163,6 +163,15 @@ Angular 22 (apps/web) · Express 5 + TypeScript (apps/api) · Neon Postgres (Fra
 - `GET/POST /api/places`, `DELETE /api/places/:id` (POST/DELETE 403 uden kontakten; maks. `PLACES_MAX` 20). `POST /api/diary/entries { placeId? }` (eget sted, ellers 404; sætter `last_used_at`). `GET /api/foods/recent?placeId=` → `{ items, fromPlace }` med stedets varer først. Med i eksporten (`places`, `diaryEntries[].placeId`) og `me.test.ts`.
 - Web: `PlaceService` (aktivt sted kun i hukommelsen; det senest brugte vælges, når kontakten slås til), `photo-log.ts` (kontakt, stedvalg, "Gem nyt sted", slet), søgesiden "Seneste fra <sted>" + "Vis seneste fra". Evals: `kantine-*`.
 
+## Fælles aftensmad (beta `household`, TODO 8.6)
+- Beslutninger: `docs/decisions/beta-household.md`. Migration `0011_household` (kun nye tabeller) – **ikke kørt mod Neon endnu** (kan blive omnummereret ved merge).
+- Tabeller: `households`, `household_members` (PK `user_id` → én husstand pr. bruger), `household_invitations` (kun `token_hash`), `shared_meals` (+ `shared_meal_items`). Alle med `ON DELETE CASCADE`, med i eksporten og i `me.test.ts`.
+- `/api/household` (`routes/household.ts`, `services/household.ts`): invitér (beta, maks 3 aktive links, 7 dage, engangs), forhåndsvis/accept med `{ token }` i body (link = `/husstand#<token>`), forlad (virker uden beta), del (`{ date, meal, toUserIds }` – serveren kopierer afsenderens egen dagbog til medlemmer af samme husstand), indgående forslag, accept med egne gram (via `addEntries`, `logSource 'repeat'`), slet (kun afsender/modtager). Forslag udløber efter 3 dage. Maks 6 medlemmer. Demo-brugere: 403.
+- Kun fornavn til andre (`householdFirstName` i shared; navn = emailens lokale del → "Mundfuld-bruger"). Aldrig email.
+- Rate limits (`AppDeps.household`; tests sætter dem højt): 10 links/time, 30 token-tjek/time, 30 delinger/time pr. bruger.
+- Cron `transcript-cleanup` sletter også udløbne links/forslag og husstande med < 2 medlemmer.
+- Web: `features/household/` (Indstillinger-sektion, `/husstand`, "Del"-dialog og forslag i dagbogen). Appen har ikke UI endnu.
+
 ## Database og data
 - Én Neon-database (`mundfuld-db`, Frankfurt) deles af lokal udvikling og produktion.
 - FCDB-felter = deklarationskolonnerne (kcal 359, protein 317, kulhydrat 318, fedt 141, fibre 168, sukker 245, salt 327); resten i `foods.extra`. Godkendt af Kristian.

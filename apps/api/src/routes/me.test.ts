@@ -1,7 +1,7 @@
 import type { Express } from 'express';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { eq, sql } from 'drizzle-orm';
+import { eq, or, sql } from 'drizzle-orm';
 import { ApiErrorBody, DataSourcesResponse, UserExport } from '@mundfuld/shared';
 import {
   accounts,
@@ -11,10 +11,14 @@ import {
   diaryEntries,
   favorites,
   places,
+  householdInvitations,
+  householdMembers,
   profiles,
   savedMealItems,
   savedMeals,
   sessions,
+  sharedMealItems,
+  sharedMeals,
   users,
 } from '../db/schema.js';
 import { foodId } from '../../test/foods.js';
@@ -70,8 +74,24 @@ async function fullUser(transcript = 'to rugbrød med leverpostej') {
     .send({ name: 'Min morgenmad', date: '2026-11-26', meal: 'breakfast' });
   expect(savedMeal.status).toBe(201);
   expect(
-    (await agent.patch('/api/profile').send({ betaFeatures: ['garmin', 'canteen'] })).status,
+    (await agent.patch('/api/profile').send({ betaFeatures: ['garmin', 'canteen', 'household'] }))
+      .status,
   ).toBe(200);
+  // Beta "household": a partner joins via a link, a meal is shared, one link stays open.
+  const partner = await signUp(app, { password: PASSWORD });
+  await partner.agent.put('/api/profile').send({ kcalTarget: 1800, proteinGTarget: null });
+  const link = await agent.post('/api/household/invitations');
+  expect(link.status).toBe(201);
+  expect(
+    (await partner.agent.post('/api/household/invitations/accept').send({ token: link.body.token }))
+      .status,
+  ).toBe(200);
+  const partnerId = (partner.res.body as { user: { id: string } }).user.id;
+  const shared = await agent
+    .post('/api/household/shares')
+    .send({ date: '2026-11-26', meal: 'breakfast', toUserIds: [partnerId] });
+  expect(shared.status).toBe(201);
+  expect((await agent.post('/api/household/invitations')).status).toBe(201);
   const place = await agent.post('/api/places').send({ name: 'Kantinen' });
   expect(place.status).toBe(201);
   const atPlace = await agent.post('/api/diary/entries').send({
@@ -93,7 +113,13 @@ async function fullUser(transcript = 'to rugbrød med leverpostej') {
     ],
   });
   expect(activity.status).toBe(201);
-  return { agent, userId, aiRequestId: ai?.id as string, placeId: place.body.id as string };
+  return {
+    agent,
+    userId,
+    partnerId,
+    aiRequestId: ai?.id as string,
+    placeId: place.body.id as string,
+  };
 }
 
 /** Rows per user table (every table with a user_id, plus users itself). */
@@ -133,6 +159,31 @@ async function rowCounts(userId: string) {
       db.select({ id: activities.id }).from(activities).where(eq(activities.userId, userId)),
     ),
     places: await n(db.select({ id: places.id }).from(places).where(eq(places.userId, userId))),
+    householdMembers: await n(
+      db
+        .select({ id: householdMembers.userId })
+        .from(householdMembers)
+        .where(eq(householdMembers.userId, userId)),
+    ),
+    householdInvitations: await n(
+      db
+        .select({ id: householdInvitations.id })
+        .from(householdInvitations)
+        .where(eq(householdInvitations.inviterId, userId)),
+    ),
+    sharedMeals: await n(
+      db
+        .select({ id: sharedMeals.id })
+        .from(sharedMeals)
+        .where(or(eq(sharedMeals.fromUserId, userId), eq(sharedMeals.toUserId, userId))),
+    ),
+    sharedMealItems: await n(
+      db
+        .select({ id: sharedMealItems.id })
+        .from(sharedMealItems)
+        .innerJoin(sharedMeals, eq(sharedMeals.id, sharedMealItems.sharedMealId))
+        .where(or(eq(sharedMeals.fromUserId, userId), eq(sharedMeals.toUserId, userId))),
+    ),
   };
 }
 
@@ -150,8 +201,10 @@ describe('auth', () => {
 
 describe('GET /api/me/export', () => {
   it('downloads everything about the user as JSON', async () => {
-    const { agent, userId, aiRequestId, placeId } = await fullUser();
+    const { agent, userId, partnerId, aiRequestId, placeId } = await fullUser();
     const res = await agent.get('/api/me/export').query({ dato: '2026-11-26' });
+    // The household partner's id is never in my export.
+    expect(JSON.stringify(res.body)).not.toContain(partnerId);
     expect(res.status).toBe(200);
     expect(res.headers['content-type']).toMatch(/application\/json/);
     expect(res.headers['content-disposition']).toBe(
@@ -165,8 +218,24 @@ describe('GET /api/me/export', () => {
     expect(data.profile).toMatchObject({
       kcalTarget: 2000,
       proteinGTarget: 120,
-      betaFeatures: ['garmin', 'canteen'],
+      betaFeatures: ['garmin', 'canteen', 'household'],
     });
+    expect(data.household).toEqual({
+      householdId: expect.any(String),
+      joinedAt: expect.any(String),
+    });
+    expect(data.householdInvitations).toHaveLength(1);
+    expect(data.sharedMeals).toEqual([
+      expect.objectContaining({
+        direction: 'sent',
+        date: '2026-11-26',
+        meal: 'breakfast',
+        items: [
+          expect.objectContaining({ foodId: rugbrod, grams: 90, unit: 'skive', unitCount: 2 }),
+          expect.objectContaining({ foodName: 'Leverpostej', grams: 30 }),
+        ],
+      }),
+    ]);
     expect(data.places).toEqual([
       expect.objectContaining({ id: placeId, name: 'Kantinen', lastUsedAt: expect.any(String) }),
     ]);
@@ -272,10 +341,15 @@ describe('DELETE /api/me', () => {
         'ai_requests',
         'diary_entries',
         'favorites',
+        'household_invitations',
+        'household_members',
         'places',
         'profiles',
         'saved_meals',
         'sessions',
+        // from_user_id and to_user_id
+        'shared_meals',
+        'shared_meals',
       ].sort(),
     );
     expect(rows.every((r) => r.delete_rule === 'CASCADE')).toBe(true);
@@ -314,6 +388,10 @@ describe('DELETE /api/me', () => {
       savedMealItems: 0,
       activities: 0,
       places: 0,
+      householdMembers: 0,
+      householdInvitations: 0,
+      sharedMeals: 0,
+      sharedMealItems: 0,
     });
     expect(await rowCounts(other.userId)).toEqual(before);
     expect((await other.agent.get('/api/history?from=2026-11-26&to=2026-11-26')).status).toBe(200);

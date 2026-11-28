@@ -421,3 +421,94 @@ export const places = pgTable(
     check('places_name_ck', sql`char_length(${t.name}) between 1 and 60`),
   ],
 );
+
+// ---------------------------------------------------------------------------
+// Households (beta "household", TODO 8.6 "Fælles aftensmad"). A household holds no personal
+// data itself; members, invitations and shared meals reference users with ON DELETE CASCADE.
+// A shared meal is only a suggestion: the receiver saves their own portion via addEntries.
+// ---------------------------------------------------------------------------
+
+export const households = pgTable('households', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  createdAt: timestamp('created_at', tz).defaultNow().notNull(),
+});
+
+/** user_id is the primary key: a user is in at most one household. */
+export const householdMembers = pgTable(
+  'household_members',
+  {
+    userId: text('user_id')
+      .primaryKey()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    householdId: uuid('household_id')
+      .notNull()
+      .references(() => households.id, { onDelete: 'cascade' }),
+    joinedAt: timestamp('joined_at', tz).defaultNow().notNull(),
+  },
+  (t) => [index('household_members_household_idx').on(t.householdId)],
+);
+
+/**
+ * Single-use invitation links. Only the SHA-256 of the token is stored, so a database leak
+ * cannot be used to join a household. The row is deleted when the link is used.
+ */
+export const householdInvitations = pgTable(
+  'household_invitations',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    inviterId: text('inviter_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    tokenHash: text('token_hash').notNull().unique(),
+    createdAt: timestamp('created_at', tz).defaultNow().notNull(),
+    expiresAt: timestamp('expires_at', tz).notNull(),
+  },
+  (t) => [index('household_invitations_inviter_idx').on(t.inviterId)],
+);
+
+/** A meal one member suggested to another. Deleted when accepted, declined or expired. */
+export const sharedMeals = pgTable(
+  'shared_meals',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    fromUserId: text('from_user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    toUserId: text('to_user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    date: date('date', { mode: 'string' }).notNull(),
+    meal: text('meal').notNull(),
+    /** Set while the receiver's accept is being saved (stops a double tap logging twice). */
+    claimedAt: timestamp('claimed_at', tz),
+    createdAt: timestamp('created_at', tz).defaultNow().notNull(),
+    expiresAt: timestamp('expires_at', tz).notNull(),
+  },
+  (t) => [
+    index('shared_meals_to_user_idx').on(t.toUserId, t.expiresAt),
+    index('shared_meals_from_user_idx').on(t.fromUserId),
+    check('shared_meals_meal_ck', sql`${t.meal} in ('breakfast', 'lunch', 'dinner', 'snack')`),
+    check('shared_meals_not_self_ck', sql`${t.fromUserId} <> ${t.toUserId}`),
+  ],
+);
+
+export const sharedMealItems = pgTable(
+  'shared_meal_items',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    sharedMealId: uuid('shared_meal_id')
+      .notNull()
+      .references(() => sharedMeals.id, { onDelete: 'cascade' }),
+    foodId: uuid('food_id')
+      .notNull()
+      .references(() => foods.id, { onDelete: 'restrict' }),
+    grams: numeric('grams', { mode: 'number' }).notNull(),
+    unit: text('unit'),
+    unitCount: numeric('unit_count', { mode: 'number' }),
+    position: integer('position').notNull().default(0),
+  },
+  (t) => [
+    index('shared_meal_items_meal_idx').on(t.sharedMealId),
+    check('shared_meal_items_grams_ck', sql`${t.grams} > 0 and ${t.grams} <= 5000`),
+  ],
+);

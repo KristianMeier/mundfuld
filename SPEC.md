@@ -544,6 +544,7 @@ For hver AI-vare:
 - Privatlivsside på dansk: hvad gemmes, hvorfor, hvor (Neon EU, Vercel EU-region `fra1`), og at billeder/lyd sendes til Anthropic (Claude) og ElevenLabs til behandling, men **ikke gemmes** af Mundfuld.
 - Eksport og sletning af alle data (F11).
 - Transskriptioner i `ai_requests` slettes efter 30 dage (Vercel Cron).
+- Husstand (beta `household`, TODO 8.6): andre medlemmer ser kun fornavn og de måltider, man selv deler som forslag; intet skrives i en andens dagbog uden accept. Forslag slettes efter 3 dage, invitationslinks efter 7 (gemmes som hash).
 - (Ikke juridisk rådgivning – det er et porteføljeprojekt, men vis at du har tænkt over det.)
 
 **Teknisk sikkerhed:**
