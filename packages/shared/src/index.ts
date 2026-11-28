@@ -14,6 +14,7 @@ export * from './icons.js';
 export * from './auth.js';
 export * from './beta.js';
 export * from './activities.js';
+export * from './sources.js';
+export * from './refine.js';
 // The .FIT parser (fit.ts, our own decoder + fflate for zips) is NOT exported here: only the
 // apps need it ('@mundfuld/shared/fit', lazily on web), so the API never bundles it.
-export * from './sources.js';

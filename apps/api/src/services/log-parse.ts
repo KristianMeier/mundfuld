@@ -29,7 +29,7 @@ export const DEFAULT_AI_DAILY_LIMIT = 60;
 
 export class LogError extends Error {
   constructor(
-    readonly status: 400 | 404 | 409 | 413 | 415 | 422 | 429 | 502 | 504,
+    readonly status: 400 | 403 | 404 | 409 | 413 | 415 | 422 | 429 | 502 | 504,
     readonly code: ErrorCode,
     message: string,
   ) {
@@ -37,7 +37,7 @@ export class LogError extends Error {
   }
 }
 
-const AI_ERRORS: Record<AiError['code'], { status: 502 | 504; message: string }> = {
+export const AI_ERRORS: Record<AiError['code'], { status: 502 | 504; message: string }> = {
   AI_TIMEOUT: { status: 504, message: 'Det tog for lang tid at forstå din tekst. Prøv igen.' },
   AI_FAILED: {
     status: 502,
@@ -109,7 +109,7 @@ export async function reserveAiRequest(db: AppDb, r: Reservation): Promise<strin
   return rows[0]?.id ?? null;
 }
 
-type Completion = {
+export type Completion = {
   model?: string;
   latencyMs: number;
   status: 'ok' | 'no_items' | 'error';
@@ -119,7 +119,7 @@ type Completion = {
   scribeSeconds?: number;
 };
 
-async function completeRequest(db: AppDb, id: string, c: Completion): Promise<void> {
+export async function completeRequest(db: AppDb, id: string, c: Completion): Promise<void> {
   await db
     .update(aiRequests)
     .set({
@@ -273,7 +273,7 @@ export async function transcribeLog(
  * 'transcribed' (not parsed before) and be recent. One UPDATE, so two parallel parses can't
  * both claim it. Returns the transcribe latency so far.
  */
-async function claimTranscribedRow(
+export async function claimTranscribedRow(
   deps: ParseDeps,
   userId: string,
   id: string,

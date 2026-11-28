@@ -28,6 +28,7 @@ import { detectImageType } from '../apps/api/src/services/image.js';
 import { matchParsedItems } from '../apps/api/src/services/log-parse.js';
 import { type Transcriber, transcriberFromEnv } from '../apps/api/src/services/scribe.js';
 import { cropPngTop } from './png-crop.js';
+import { type RefineCase, refineReport, runRefineCase } from './refine.js';
 
 type Expect = {
   name: string;
@@ -83,18 +84,22 @@ type CaseResult = {
 
 const here = (p: string) => fileURLToPath(new URL(p, import.meta.url));
 const fromRoot = (p: string) => fileURLToPath(new URL(`../${p}`, import.meta.url));
-const cases: Case[] = readFileSync(here('./cases.jsonl'), 'utf8')
+const allCases = readFileSync(here('./cases.jsonl'), 'utf8')
   .split('\n')
   .filter((l) => l.trim())
-  .map((l) => JSON.parse(l) as Case);
+  .map((l) => JSON.parse(l) as Case | RefineCase);
+const cases = allCases.filter((c): c is Case => c.mode !== 'refine');
+/** Beta "refine" cases (evals/refine.ts). */
+const refineCases = allCases.filter((c): c is RefineCase => c.mode === 'refine');
 
 const args = process.argv.slice(2);
 const modeArg = args.find((a) => a.startsWith('--mode='));
 const modes = modeArg ? modeArg.slice('--mode='.length).split(',') : null;
 const only = args.filter((a) => !a.startsWith('--'));
-const selected = cases.filter(
-  (c) => (!only.length || only.includes(c.id)) && (!modes || modes.includes(c.mode)),
-);
+const pick = (c: { id: string; mode: string }) =>
+  (!only.length || only.includes(c.id)) && (!modes || modes.includes(c.mode));
+const selected = cases.filter(pick);
+const selectedRefine = refineCases.filter(pick);
 const isPhoto = (m: InputType) => m === 'photo' || m === 'photo_voice';
 
 function loadImage(c: Case): NonNullable<ParseMessageInput['image']> {
@@ -233,10 +238,15 @@ const PRICES: Record<
   'claude-sonnet-5-5': { input: 2, cacheWrite: 2.5, cacheRead: 0.1, output: 10 },
 };
 
-function costUsd(results: CaseResult[], model: string): number | null {
+type Billed = {
+  outputTokens: number;
+  inputDetail: { uncached: number; cacheWrite: number; cacheRead: number };
+};
+
+function costUsd(results: Billed[], model: string): number | null {
   const p = PRICES[model];
   if (!p) return null;
-  const sum = (f: (r: CaseResult) => number) => results.reduce((n, r) => n + f(r), 0);
+  const sum = (f: (r: Billed) => number) => results.reduce((n, r) => n + f(r), 0);
   return (
     (sum((r) => r.inputDetail.uncached) * p.input +
       sum((r) => r.inputDetail.cacheWrite) * p.cacheWrite +
@@ -395,12 +405,18 @@ function report(results: CaseResult[], model: string): string {
 if (process.env['MOCK_AI'] === 'true') throw new Error('Evals need the real model: unset MOCK_AI');
 const parser = parserFromEnv();
 const db = createDb() as unknown as AppDb;
-console.log(`Running ${selected.length} cases against ${parser.model}…`);
+console.log(`Running ${selected.length + selectedRefine.length} cases against ${parser.model}…`);
 // Created on first use, so text-only runs don't need ELEVENLABS_API_KEY.
 let scribe: Transcriber | undefined;
 const transcriber = () => (scribe ??= transcriberFromEnv());
 const results = await pool(selected, 4, (c) => runCase(db, parser, transcriber, c));
-const md = report(results, parser.model);
+const refineResults = await pool(selectedRefine, 4, (c) => runRefineCase(db, parser, c));
+const md = [
+  ...(results.length ? [report(results, parser.model)] : [`# AI-evals ${localDate()}`, '']),
+  ...(refineResults.length
+    ? [refineReport(refineResults, costUsd(refineResults, parser.model), parser.model)]
+    : []),
+].join('\n');
 if (only.length) console.log(md);
 else {
   // Photo-only runs get their own file so they don't overwrite the text results of the day.
