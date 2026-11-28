@@ -96,7 +96,7 @@ describe('createAuthService', () => {
     ).resolves.toEqual(user);
     expect(client.$fetch).toHaveBeenCalledWith('https://api.test/api/demo/start', {
       method: 'POST',
-      body: { localDate: '2026-11-28' },
+      body: { localDate: '2026-11-28', consent: true },
     });
     const busy = fakeClient({
       $fetch: async () => ({

@@ -72,7 +72,7 @@ export async function addActivities(
     throw new ActivityError(
       403,
       'FORBIDDEN',
-      'Slå “Garmin-aktivitet” til under Indstillinger → Beta-features først.',
+      'Slå “Træning fra .FIT-fil” til under Indstillinger → Beta-features først.',
     );
   }
   // Duplicates inside one upload (same start time twice) count once.

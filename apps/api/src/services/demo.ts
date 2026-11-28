@@ -76,7 +76,8 @@ export async function startDemo(
     name: DEMO_NAME,
     email: `demo-${token}@${DEMO_EMAIL_DOMAIN}`,
     password: randomBytes(24).toString('base64url'),
-    // The demo button states both (da.auth.demoConsent); the sign-up hook in auth.ts checks them.
+    // The clients show da.auth.demoConsent before starting and send `consent: true` (optional
+    // for old app builds, see DemoStartInput); the sign-up hook in auth.ts checks these two.
     healthDataConsent: true,
     isAdult: true,
   };

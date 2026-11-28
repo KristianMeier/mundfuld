@@ -11,6 +11,7 @@ import {
   minimumScaleFactor,
   monospacedDigit,
   padding,
+  privacySensitive,
   shapes,
   tint,
   widgetURL,
@@ -34,6 +35,10 @@ import type { WidgetProps } from '../lib/widget-data';
  * - systemMedium: the same, plus a "Log mad" button → mundfuld://log?mode=voice.
  * - accessoryCircular / accessoryRectangular / accessoryInline: Lock Screen.
  * Tapping anywhere else opens the app (widgetURL).
+ *
+ * Every kcal/protein number and gauge is `privacySensitive()`: WidgetKit redacts them while the
+ * phone is locked (Lock Screen, and the Home Screen when "Allow access when locked" is off), so
+ * health data is not readable on a locked phone. Labels and the "Log mad" button stay visible.
  */
 const TodayWidget = (props: WidgetProps, environment: WidgetEnvironment) => {
   'widget';
@@ -67,7 +72,9 @@ const TodayWidget = (props: WidgetProps, environment: WidgetEnvironment) => {
   }
 
   if (family === 'accessoryInline') {
-    return <Text modifiers={root}>{`${props.value} ${props.valueLabel}`}</Text>;
+    return (
+      <Text modifiers={[...root, privacySensitive()]}>{`${props.value} ${props.valueLabel}`}</Text>
+    );
   }
 
   if (family === 'accessoryCircular') {
@@ -78,6 +85,7 @@ const TodayWidget = (props: WidgetProps, environment: WidgetEnvironment) => {
             modifiers={[
               font({ size: 15, weight: 'bold', design: 'rounded' }),
               minimumScaleFactor(0.5),
+              privacySensitive(),
             ]}
           >
             {props.value}
@@ -89,9 +97,15 @@ const TodayWidget = (props: WidgetProps, environment: WidgetEnvironment) => {
     return (
       <Gauge
         value={props.progress}
-        modifiers={[...root, gaugeStyle('circularCapacity')]}
+        modifiers={[...root, gaugeStyle('circularCapacity'), privacySensitive()]}
         currentValueLabel={
-          <Text modifiers={[font({ weight: 'bold', design: 'rounded' }), minimumScaleFactor(0.5)]}>
+          <Text
+            modifiers={[
+              font({ weight: 'bold', design: 'rounded' }),
+              minimumScaleFactor(0.5),
+              privacySensitive(),
+            ]}
+          >
             {props.value}
           </Text>
         }
@@ -108,36 +122,32 @@ const TodayWidget = (props: WidgetProps, environment: WidgetEnvironment) => {
             monospacedDigit(),
             lineLimit(1),
             minimumScaleFactor(0.7),
+            privacySensitive(),
           ]}
         >
           {`${props.value} ${props.valueLabel}`}
         </Text>
         {props.progress !== null ? (
-          <Gauge value={props.progress} modifiers={[gaugeStyle('linearCapacity')]} />
+          <Gauge
+            value={props.progress}
+            modifiers={[gaugeStyle('linearCapacity'), privacySensitive()]}
+          />
         ) : null}
-        <Text modifiers={[font({ textStyle: 'caption' }), lineLimit(1)]}>{props.protein}</Text>
+        <Text modifiers={[font({ textStyle: 'caption' }), lineLimit(1), privacySensitive()]}>
+          {props.protein}
+        </Text>
       </VStack>
     );
   }
 
-  // Home Screen: the plate.
+  // Home Screen: the plate. The ring shows progress only; the number is on the line below it,
+  // so it is not shown twice.
   const summary = (
     <VStack alignment="leading" spacing={4}>
       {props.progress !== null ? (
         <Gauge
           value={props.progress}
-          modifiers={[gaugeStyle('circularCapacity'), tint(ring)]}
-          currentValueLabel={
-            <Text
-              modifiers={[
-                font({ weight: 'bold', design: 'rounded' }),
-                foregroundStyle(ink),
-                minimumScaleFactor(0.5),
-              ]}
-            >
-              {props.value}
-            </Text>
-          }
+          modifiers={[gaugeStyle('circularCapacity'), tint(ring), privacySensitive()]}
         />
       ) : (
         <Text
@@ -147,6 +157,7 @@ const TodayWidget = (props: WidgetProps, environment: WidgetEnvironment) => {
             monospacedDigit(),
             minimumScaleFactor(0.6),
             lineLimit(1),
+            privacySensitive(),
           ]}
         >
           {props.value}
@@ -159,6 +170,7 @@ const TodayWidget = (props: WidgetProps, environment: WidgetEnvironment) => {
           foregroundStyle(ink),
           lineLimit(1),
           minimumScaleFactor(0.7),
+          privacySensitive(),
         ]}
       >
         {props.progress !== null ? `${props.value} ${props.valueLabel}` : props.valueLabel}
@@ -169,6 +181,7 @@ const TodayWidget = (props: WidgetProps, environment: WidgetEnvironment) => {
           foregroundStyle(muted),
           lineLimit(1),
           minimumScaleFactor(0.7),
+          privacySensitive(),
         ]}
       >
         {props.protein}

@@ -170,7 +170,7 @@ export function createAuthService(client: BetterAuthLike, baseUrl = ''): AuthSer
       return user;
     },
     async startDemo(localDate) {
-      const result = await post('/api/demo/start', { localDate });
+      const result = await post('/api/demo/start', { localDate, consent: true });
       if (result.error) throw new AuthError(demoErrorMessage(result.error));
       const user = await getSession();
       if (!user) throw new AuthError(da.auth.demoFailed);

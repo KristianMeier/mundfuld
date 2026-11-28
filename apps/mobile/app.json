@@ -18,6 +18,94 @@
         "CFBundleDevelopmentRegion": "da",
         "CFBundleAllowMixedLocalizations": true
       },
+      "privacyManifests": {
+        "NSPrivacyTracking": false,
+        "NSPrivacyTrackingDomains": [],
+        "NSPrivacyCollectedDataTypes": [
+          {
+            "NSPrivacyCollectedDataType": "NSPrivacyCollectedDataTypeEmailAddress",
+            "NSPrivacyCollectedDataTypeLinked": true,
+            "NSPrivacyCollectedDataTypeTracking": false,
+            "NSPrivacyCollectedDataTypePurposes": [
+              "NSPrivacyCollectedDataTypePurposeAppFunctionality"
+            ]
+          },
+          {
+            "NSPrivacyCollectedDataType": "NSPrivacyCollectedDataTypeName",
+            "NSPrivacyCollectedDataTypeLinked": true,
+            "NSPrivacyCollectedDataTypeTracking": false,
+            "NSPrivacyCollectedDataTypePurposes": [
+              "NSPrivacyCollectedDataTypePurposeAppFunctionality"
+            ]
+          },
+          {
+            "NSPrivacyCollectedDataType": "NSPrivacyCollectedDataTypeHealth",
+            "NSPrivacyCollectedDataTypeLinked": true,
+            "NSPrivacyCollectedDataTypeTracking": false,
+            "NSPrivacyCollectedDataTypePurposes": [
+              "NSPrivacyCollectedDataTypePurposeAppFunctionality"
+            ]
+          },
+          {
+            "NSPrivacyCollectedDataType": "NSPrivacyCollectedDataTypeFitness",
+            "NSPrivacyCollectedDataTypeLinked": true,
+            "NSPrivacyCollectedDataTypeTracking": false,
+            "NSPrivacyCollectedDataTypePurposes": [
+              "NSPrivacyCollectedDataTypePurposeAppFunctionality"
+            ]
+          },
+          {
+            "NSPrivacyCollectedDataType": "NSPrivacyCollectedDataTypePhotosorVideos",
+            "NSPrivacyCollectedDataTypeLinked": true,
+            "NSPrivacyCollectedDataTypeTracking": false,
+            "NSPrivacyCollectedDataTypePurposes": [
+              "NSPrivacyCollectedDataTypePurposeAppFunctionality"
+            ]
+          },
+          {
+            "NSPrivacyCollectedDataType": "NSPrivacyCollectedDataTypeAudioData",
+            "NSPrivacyCollectedDataTypeLinked": true,
+            "NSPrivacyCollectedDataTypeTracking": false,
+            "NSPrivacyCollectedDataTypePurposes": [
+              "NSPrivacyCollectedDataTypePurposeAppFunctionality"
+            ]
+          },
+          {
+            "NSPrivacyCollectedDataType": "NSPrivacyCollectedDataTypeOtherUserContent",
+            "NSPrivacyCollectedDataTypeLinked": true,
+            "NSPrivacyCollectedDataTypeTracking": false,
+            "NSPrivacyCollectedDataTypePurposes": [
+              "NSPrivacyCollectedDataTypePurposeAppFunctionality"
+            ]
+          },
+          {
+            "NSPrivacyCollectedDataType": "NSPrivacyCollectedDataTypeUserID",
+            "NSPrivacyCollectedDataTypeLinked": true,
+            "NSPrivacyCollectedDataTypeTracking": false,
+            "NSPrivacyCollectedDataTypePurposes": [
+              "NSPrivacyCollectedDataTypePurposeAppFunctionality"
+            ]
+          }
+        ],
+        "NSPrivacyAccessedAPITypes": [
+          {
+            "NSPrivacyAccessedAPIType": "NSPrivacyAccessedAPICategoryUserDefaults",
+            "NSPrivacyAccessedAPITypeReasons": ["CA92.1", "1C8F.1"]
+          },
+          {
+            "NSPrivacyAccessedAPIType": "NSPrivacyAccessedAPICategoryFileTimestamp",
+            "NSPrivacyAccessedAPITypeReasons": ["C617.1", "3B52.1"]
+          },
+          {
+            "NSPrivacyAccessedAPIType": "NSPrivacyAccessedAPICategorySystemBootTime",
+            "NSPrivacyAccessedAPITypeReasons": ["35F9.1"]
+          },
+          {
+            "NSPrivacyAccessedAPIType": "NSPrivacyAccessedAPICategoryDiskSpace",
+            "NSPrivacyAccessedAPITypeReasons": ["E174.1", "85F4.1"]
+          }
+        ]
+      },
       "backgroundColor": "#f3f5f3"
     },
     "web": {
@@ -48,7 +136,7 @@
       [
         "expo-audio",
         {
-          "microphonePermission": "Mundfuld.app bruger mikrofonen, når du vil fortælle, hvad du har spist. Lyden gemmes ikke.",
+          "microphonePermission": "Mundfuld bruger mikrofonen, når du fortæller, hvad du har spist. Optagelsen sendes til analyse for at finde maden og gemmes ikke af Mundfuld.",
           "enableBackgroundRecording": false,
           "enableBackgroundPlayback": false
         }
@@ -56,17 +144,17 @@
       [
         "expo-camera",
         {
-          "cameraPermission": "Mundfuld.app bruger kameraet, når du vil tage et billede af din mad eller scanne en stregkode. Billederne gemmes ikke.",
-          "microphonePermission": "Mundfuld.app bruger mikrofonen, når du vil fortælle, hvad du har spist. Lyden gemmes ikke.",
+          "cameraPermission": "Mundfuld bruger kameraet til at tage et billede af din mad eller scanne en stregkode. Billedet sendes til analyse for at finde maden og gemmes ikke af Mundfuld.",
+          "microphonePermission": "Mundfuld bruger mikrofonen, når du fortæller, hvad du har spist. Optagelsen sendes til analyse for at finde maden og gemmes ikke af Mundfuld.",
           "barcodeScannerEnabled": true
         }
       ],
       [
         "expo-image-picker",
         {
-          "photosPermission": "Mundfuld.app bruger dine billeder, når du vælger et billede af din mad. Billedet gemmes ikke.",
-          "cameraPermission": "Mundfuld.app bruger kameraet, når du vil tage et billede af din mad eller scanne en stregkode. Billederne gemmes ikke.",
-          "microphonePermission": "Mundfuld.app bruger mikrofonen, når du vil fortælle, hvad du har spist. Lyden gemmes ikke."
+          "photosPermission": "Mundfuld bruger dine billeder, når du vælger et billede af din mad. Billedet sendes til analyse for at finde maden og gemmes ikke af Mundfuld.",
+          "cameraPermission": "Mundfuld bruger kameraet til at tage et billede af din mad eller scanne en stregkode. Billedet sendes til analyse for at finde maden og gemmes ikke af Mundfuld.",
+          "microphonePermission": "Mundfuld bruger mikrofonen, når du fortæller, hvad du har spist. Optagelsen sendes til analyse for at finde maden og gemmes ikke af Mundfuld."
         }
       ],
       "@react-native-community/datetimepicker",
@@ -142,9 +230,6 @@
       }
     },
     "owner": "kristianmeier",
-    "platforms": [
-      "ios",
-      "web"
-    ]
+    "platforms": ["ios", "web"]
   }
 }

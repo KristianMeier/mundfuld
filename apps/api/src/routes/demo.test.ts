@@ -207,6 +207,21 @@ describe('POST /api/demo/start', () => {
     expect(ApiErrorBody.parse(r.body).error.code).toBe('DEMO_EXPIRED');
   });
 
+  it('accepts consent: true from the clients and stays compatible without it', async () => {
+    const res = await request(app)
+      .post('/api/demo/start')
+      .set('Origin', TEST_ORIGIN)
+      .send({ localDate: TODAY, consent: true });
+    expect(res.status).toBe(201);
+    const [user] = await db
+      .select()
+      .from(users)
+      .where(eq(users.id, DemoStartResponse.parse(res.body).user.id));
+    expect(user?.healthDataConsentAt).not.toBeNull();
+    // Old app builds send only { localDate }.
+    expect((await startDemo()).res.status).toBe(201);
+  });
+
   it('falls back to the server date for an invalid local date', async () => {
     const { res } = await startDemo('2026-13-45');
     expect(res.status).toBe(201);

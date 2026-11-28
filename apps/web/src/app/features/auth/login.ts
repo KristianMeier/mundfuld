@@ -1,4 +1,14 @@
-import { Component, computed, inject, input, signal } from '@angular/core';
+import {
+  Component,
+  ElementRef,
+  afterNextRender,
+  computed,
+  inject,
+  Injector,
+  input,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { isDemoLogin } from '@mundfuld/shared';
@@ -63,9 +73,48 @@ import { SocialButtons } from './social-buttons';
           }
         </div>
 
-        <button class="btn-primary" type="submit" [disabled]="busy()">
-          {{ busy() ? t.common.loading : t.auth.loginButton }}
-        </button>
+        @if (demoConfirm()) {
+          <div
+            class="flex flex-col gap-3 rounded-xl border border-[var(--color-line)] p-4"
+            role="group"
+            aria-labelledby="demo-confirm-title"
+            aria-describedby="demo-confirm-text"
+            data-testid="demo-confirm"
+          >
+            <h3 id="demo-confirm-title" class="heading text-base">
+              {{ t.auth.demoConfirmTitle }}
+            </h3>
+            <p id="demo-confirm-text" class="text-[13px] leading-[18px]">
+              {{ t.auth.demoConsent }}
+              <a class="link" routerLink="/privatliv">{{ t.auth.consentPrivacyLink }}</a>
+            </p>
+            <div class="flex flex-wrap gap-2">
+              <button
+                #demoConfirmStart
+                type="button"
+                class="btn-primary"
+                [disabled]="busy()"
+                data-testid="demo-confirm-start"
+                (click)="confirmDemoLogin()"
+              >
+                {{ busy() ? t.auth.demoStarting : t.auth.demoConfirmStart }}
+              </button>
+              <button
+                type="button"
+                class="btn-secondary"
+                [disabled]="busy()"
+                data-testid="demo-confirm-cancel"
+                (click)="demoConfirm.set(false)"
+              >
+                {{ t.auth.demoConfirmCancel }}
+              </button>
+            </div>
+          </div>
+        } @else {
+          <button class="btn-primary" type="submit" [disabled]="busy()">
+            {{ busy() ? t.common.loading : t.auth.loginButton }}
+          </button>
+        }
       </form>
 
       <p class="-my-2 text-center">
@@ -130,6 +179,10 @@ export class Login {
   protected readonly submitted = signal(false);
   protected readonly demoBusy = signal(false);
   protected readonly demoError = signal<string | null>(null);
+  /** demo / demo was submitted: the consent text is shown and must be confirmed first. */
+  protected readonly demoConfirm = signal(false);
+  private readonly demoConfirmStart = viewChild<ElementRef<HTMLButtonElement>>('demoConfirmStart');
+  private readonly injector = inject(Injector);
 
   protected readonly form = inject(NonNullableFormBuilder).group({
     email: ['', [Validators.required, Validators.email]],
@@ -155,22 +208,33 @@ export class Login {
     }
   }
 
+  /** The confirm step after demo / demo: starts the demo like the demo button. */
+  protected async confirmDemoLogin(): Promise<void> {
+    this.formError.set(null);
+    this.busy.set(true);
+    try {
+      await this.auth.startDemo(localDateString());
+      await this.router.navigateByUrl('/');
+    } catch (e) {
+      this.formError.set(e instanceof Error ? e.message : da.common.genericError);
+    } finally {
+      this.busy.set(false);
+    }
+  }
+
   protected async submit(): Promise<void> {
     this.formError.set(null);
     const raw = this.form.getRawValue();
-    // demo / demo: a fresh demo user instead of a real account (used as the app review login).
+    // demo / demo: a fresh demo user instead of a real account – but only after the same
+    // consent text as the demo button has been shown and confirmed (confirmDemoLogin).
     if (isDemoLogin(raw.email, raw.password)) {
-      this.busy.set(true);
-      try {
-        await this.auth.startDemo(localDateString());
-        await this.router.navigateByUrl('/');
-      } catch (e) {
-        this.formError.set(e instanceof Error ? e.message : da.common.genericError);
-      } finally {
-        this.busy.set(false);
-      }
+      this.demoConfirm.set(true);
+      afterNextRender(() => this.demoConfirmStart()?.nativeElement.focus(), {
+        injector: this.injector,
+      });
       return;
     }
+    this.demoConfirm.set(false);
     this.submitted.set(true);
     if (this.form.invalid) return;
     this.busy.set(true);

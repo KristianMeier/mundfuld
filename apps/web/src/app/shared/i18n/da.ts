@@ -55,8 +55,12 @@ export const da = {
     demoButton: 'Prøv uden at oprette konto',
     demoStarting: 'Gør demoen klar…',
     demoConsent:
-      'Demoen viser 14 dages eksempeldata og slettes efter 24 timer. Ved at starte den bekræfter du, at du er mindst 18 år, og at det, du selv logger, må behandles som beskrevet i privatlivspolitikken.',
+      'Demoen viser 14 dages eksempeldata og slettes efter 24 timer. Det, du skriver, siger eller tager billeder af, sendes til Anthropic (Claude) og ElevenLabs for at finde maden – billeder og lyd gemmes ikke. Når du starter demoen, bekræfter du, at du er mindst 18 år, og giver samtykke til det.',
     demoFailed: 'Demoen kunne ikke starte. Prøv igen om lidt.',
+    /** demo / demo in the login form: the same consent text, confirmed before the demo starts. */
+    demoConfirmTitle: 'Start demoen?',
+    demoConfirmStart: 'Start demoen',
+    demoConfirmCancel: 'Annuller',
     logout: 'Log ud',
     google: 'Fortsæt med Google',
     apple: 'Fortsæt med Apple',
@@ -538,8 +542,9 @@ export const da = {
     hint: 'Nye funktioner, vi stadig afprøver. De kan ændre sig eller forsvinde igen.',
     features: {
       garmin: {
-        title: 'Garmin-aktivitet',
-        description: 'Læg træning fra en .FIT-fil til dagens kaloriebudget.',
+        title: 'Træning fra .FIT-fil',
+        description:
+          'Læg træning fra en .FIT-fil (fx fra Garmin Connect) til dagens kaloriebudget.',
       },
       sources: {
         title: 'Hvor kommer tallet fra?',
@@ -691,7 +696,7 @@ export const da = {
     },
     notComputable: 'Kan ikke beregnes ud fra databasen endnu',
     wholegrainNote:
-      'Fødevaredatabasen siger ikke, hvor meget fuldkorn en vare indeholder, så vi viser ingen bjælke.',
+      'Fødevaredatabanken siger ikke, hvor meget fuldkorn en vare indeholder, så vi viser ingen bjælke.',
     excluded: (n: number) =>
       n === 1
         ? '1 vare fra Open Food Facts har ingen fødevaregruppe og er ikke regnet med.'
@@ -1066,7 +1071,7 @@ export const da = {
           'Din konto: fornavn, email, kodeord (kun som et hash – en envejskode, som vi ikke kan læse kodeordet ud fra) og tidspunktet for, hvornår du gav samtykke og bekræftede, at du er 18 år.',
           'Din kostdagbog: hvad du har spist, hvor meget, hvornår og næringsværdierne for det.',
           'Dine valg: mål for kalorier og protein (hvis du har sat dem), favoritter, gemte måltider, indstillingen “Send automatisk” og hvilke beta-features du har slået til.',
-          'Hvis du slår “Garmin-aktivitet” til og tilføjer en .FIT-fil: dato, starttidspunkt, sportsgren, varighed og kalorier for hver aktivitet. Filen læses på din egen telefon eller computer – GPS-spor, puls og alt andet i filen sendes aldrig til os.',
+          'Hvis du slår “Træning fra .FIT-fil” til og tilføjer en .FIT-fil: et kort resumé af hver aktivitet – dato, starttidspunkt, sportsgren, varighed og kalorier. Filen læses på din egen telefon eller computer – GPS-spor, puls og alt andet i filen sendes aldrig til os.',
           'Hvis du slår “Fælles aftensmad” til og er med i en husstand: hvem der er med i husstanden, dine invitationslinks (kun som et hash) og de måltider, du har delt eller fået delt, indtil de er gemt, afvist eller udløbet.',
           'Det, du skriver eller siger, når du logger mad med AI (som tekst), plus tekniske oplysninger om kaldet (fx hvor lang tid det tog). Teksten slettes automatisk efter 30 dage.',
           'Login-sessioner: tidspunkt, IP-adresse og browser, så du kan forblive logget ind og vi kan opdage misbrug.',
@@ -1076,7 +1081,7 @@ export const da = {
         id: 'ikke',
         title: 'Hvad vi ikke gemmer',
         items: [
-          'Billeder og lydoptagelser gemmes aldrig. De sendes kun videre for at finde maden og glemmes bagefter.',
+          'Vi gemmer ikke billeder og lyd. Anthropic og ElevenLabs behandler dem for at finde maden og kan opbevare dem i en periode efter deres egne vilkår (se “Hvem der hjælper os”).',
           'Vi spørger ikke om din vægt, højde, alder eller køn.',
           'Vi bruger ingen reklame, ingen analyseværktøjer og sælger aldrig dine data.',
         ],
@@ -1107,14 +1112,16 @@ export const da = {
         items: [
           'Databasen ligger hos Neon i EU (Frankfurt, Tyskland).',
           'Appen og serveren kører hos Vercel i EU-regionen Frankfurt (fra1).',
+          'På din telefon eller computer: Hvis du slår “Log uden net” til og logger uden internet, gemmes teksten og billedet på enheden, indtil logningen er sendt til os – derefter slettes de. Alt, der venter, slettes, når du logger ud eller sletter kontoen.',
+          'iPhone-widgetten: dagens kalorier og protein gemmes på telefonen, så widgetten kan vise dem. Det bliver på telefonen og ryddes, når du logger ud. På låseskærmen skjules tallene, mens telefonen er låst.',
         ],
       },
       {
         id: 'hvem',
         title: 'Hvem der hjælper os (databehandlere)',
         items: [
-          'Anthropic (Claude): modtager det, du skriver, transskriptionen af det, du siger, og dine billeder for at genkende maden og mængderne. Næringsværdierne kommer aldrig fra AI’en, men fra Fødevaredatabasen (DTU) og Open Food Facts.',
-          'ElevenLabs: modtager dine lydoptagelser for at lave dem om til tekst.',
+          'Anthropic (Claude): modtager det, du skriver, transskriptionen af det, du siger, og dine billeder for at genkende maden og mængderne. Næringsværdierne kommer aldrig fra AI’en, men fra Fødevaredatabanken (DTU) og Open Food Facts. Anthropic sletter som udgangspunkt data fra API’et inden for 30 dage og kan gemme dem længere, hvis deres sikkerhedssystemer markerer et kald som misbrug.',
+          'ElevenLabs: modtager dine lydoptagelser for at lave dem om til tekst. ElevenLabs kan opbevare lyd og tekst efter deres egne vilkår.',
           'Open Food Facts: modtager stregkoden, når du scanner en vare, eller søgeordet, når du trykker “Søg også i Open Food Facts” – aldrig oplysninger om dig.',
           'Vercel (drift af app og server) og Neon (database).',
           'Anthropic og ElevenLabs er amerikanske virksomheder, så data kan blive behandlet uden for EU.',

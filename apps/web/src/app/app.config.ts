@@ -8,6 +8,7 @@ import {
 import {
   provideRouter,
   withComponentInputBinding,
+  withInMemoryScrolling,
   withNavigationErrorHandler,
 } from '@angular/router';
 import { routes } from './app.routes';
@@ -22,6 +23,8 @@ export const appConfig: ApplicationConfig = {
       routes,
       withComponentInputBinding(),
       withNavigationErrorHandler((e) => reloadOnStaleChunk(e)),
+      // /privatliv#kontakt (the App Store support URL) scrolls to the section.
+      withInMemoryScrolling({ anchorScrolling: 'enabled' }),
     ),
     provideHttpClient(withFetch()),
     // Start following the theme preference and system setting at boot.
