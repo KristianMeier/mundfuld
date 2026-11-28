@@ -276,7 +276,11 @@ export function logRouter(
       input = parsed.data;
     }
     try {
-      res.json(await parseLog(deps(res), userIdOf(res.locals), input));
+      const d = deps(res);
+      const userId = userIdOf(res.locals);
+      // Beta "multiMeal": time words move items to other days/meals only with the switch on.
+      if (await userHasBeta(d.db, userId, 'multiMeal')) input = { ...input, multiMeal: true };
+      res.json(await parseLog(d, userId, input));
     } catch (err) {
       sendLogError(res, err);
     }

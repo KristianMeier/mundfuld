@@ -37,6 +37,10 @@ type Expect = {
   grams: [number, number];
   /** Substrings of acceptable FCDB names; null = FCDB has no such food, so it must be flagged. */
   fcdb?: string[] | null;
+  /** Beta "multiMeal" cases: expected days back (missing = 0, i.e. the chosen date). */
+  dateOffset?: number;
+  /** Beta "multiMeal" cases: expected meal; null = no meal of its own (the chosen one). */
+  meal?: string | null;
 };
 type Case = {
   id: string;
@@ -55,6 +59,10 @@ type Case = {
   expect: Expect[];
   /** Extra items that are fine but not required (e.g. butter on an "ostemad"). */
   allow?: string[];
+  /** Beta "multiMeal": parse with the switch on (time words → dateOffset/meal per item). */
+  multiMeal?: boolean;
+  /** Local time sent to Claude (default 2026-11-26T12:40, photos 18:30). */
+  localTime?: string;
 };
 
 type ItemResult = {
@@ -62,6 +70,8 @@ type ItemResult = {
   item: ParseItem | null;
   gramsOk: boolean;
   matchOk: boolean | null;
+  /** multiMeal cases: day and meal as expected. */
+  whenOk: boolean | null;
 };
 type CaseResult = {
   c: Case;
@@ -139,7 +149,12 @@ function score(c: Case, items: ParseItem[]): { matched: ItemResult[]; extra: Par
       const name = normalizeName(item.match?.name ?? '');
       matchOk = e.fcdb.some((s) => name.includes(normalizeName(s)));
     }
-    return { expect: e, item, gramsOk, matchOk };
+    const whenOk =
+      c.multiMeal && item
+        ? (item.dateOffset ?? 0) === (e.dateOffset ?? 0) &&
+          (e.meal === undefined || (item.meal ?? null) === e.meal)
+        : null;
+    return { expect: e, item, gramsOk, matchOk, whenOk };
   });
   const allowed = (c.allow ?? []).map(normalizeName);
   const extra = unused.filter((i) => !allowed.some((a) => itemText(i).includes(a)));
@@ -173,12 +188,13 @@ async function runCase(
       text: heard?.text ?? c.text,
       ...(image ? { image } : {}),
       // Photo cases are dinner plates; text cases were written for lunch.
-      localTime: isPhoto(c.mode) ? '2026-11-26T18:30' : '2026-11-26T12:40',
+      localTime: c.localTime ?? (isPhoto(c.mode) ? '2026-11-26T18:30' : '2026-11-26T12:40'),
       meal: isPhoto(c.mode) ? 'dinner' : 'lunch',
       mealChosenByUser: false,
+      ...(c.multiMeal ? { multiMeal: true } : {}),
     });
     // Skipped items (grams outside 1–2000) count as missing.
-    const { items } = await matchParsedItems(db, r.output);
+    const { items } = await matchParsedItems(db, r.output, { multiMeal: c.multiMeal === true });
     return {
       c,
       items,
@@ -196,7 +212,13 @@ async function runCase(
     return {
       c,
       items: [],
-      matched: c.expect.map((e) => ({ expect: e, item: null, gramsOk: false, matchOk: null })),
+      matched: c.expect.map((e) => ({
+        expect: e,
+        item: null,
+        gramsOk: false,
+        matchOk: null,
+        whenOk: null,
+      })),
       extra: [],
       error:
         err instanceof Error
@@ -278,6 +300,10 @@ function summarize(results: CaseResult[]) {
     match: [withMatch.filter((m) => m.matchOk).length, withMatch.length] as const,
     noFood: [noFood.filter((r) => r.items.length === 0 && !r.error).length, noFood.length] as const,
     review: [results.flatMap((r) => r.items).filter((i) => i.needsReview).length, parsed] as const,
+    when: [
+      found.filter((m) => m.whenOk === true).length,
+      found.filter((m) => m.whenOk !== null).length,
+    ] as const,
   };
 }
 
@@ -300,6 +326,8 @@ function report(results: CaseResult[], model: string): string {
   lines.push(`| Correct FCDB match | ${pct(...s.match)} (${s.match.join('/')}) |`);
   lines.push(`| Non-food → no items | ${pct(...s.noFood)} (${s.noFood.join('/')}) |`);
   lines.push(`| Items marked "Er det rigtigt?" | ${pct(...s.review)} (${s.review.join('/')}) |`);
+  if (s.when[1])
+    lines.push(`| Day/meal right (beta multiMeal) | ${pct(...s.when)} (${s.when.join('/')}) |`);
   lines.push(`| Errors | ${s.errors} |`);
   lines.push(
     `| Latency (Claude + matching) | median ${ms[Math.floor(ms.length / 2)] ?? 0} ms, max ${ms.at(-1) ?? 0} ms |`,
@@ -360,7 +388,7 @@ function report(results: CaseResult[], model: string): string {
     const got = r.items
       .map(
         (i) =>
-          `${i.aiName} → ${i.match?.name ?? '(ingen)'} ${g(i.quantity.grams)}${i.needsReview ? ' ⚠' : ''}`,
+          `${i.aiName} → ${i.match?.name ?? '(ingen)'} ${g(i.quantity.grams)}${i.needsReview ? ' ⚠' : ''}${i.dateOffset || i.meal ? ` [${i.dateOffset ?? 0}/${i.meal ?? '–'}]` : ''}`,
       )
       .join('; ');
     const problems = [
@@ -372,6 +400,11 @@ function report(results: CaseResult[], model: string): string {
           p.push(
             `${m.expect.name} ${g(m.item.quantity.grams)} not in ${m.expect.grams.join('–')} g`,
           );
+        if (m.whenOk === false) {
+          p.push(
+            `${m.expect.name}: day ${m.item.dateOffset ?? 0}/${m.item.meal ?? '–'}, expected ${m.expect.dateOffset ?? 0}/${m.expect.meal ?? '–'}`,
+          );
+        }
         if (m.matchOk === false)
           p.push(
             m.expect.fcdb === null

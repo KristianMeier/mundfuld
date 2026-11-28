@@ -492,6 +492,65 @@ describe('Review', () => {
     );
     expect(items(el)).toHaveLength(3);
   });
+
+  it('groups items by day and meal with beta "multiMeal" and saves each on its own date', async () => {
+    profile.set({ betaFeatures: ['multiMeal'] });
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 10, 26, 9, 30));
+    try {
+      const timed: ParseResult = {
+        ...result,
+        items: [
+          { ...result.items[0]!, meal: 'breakfast' },
+          { ...result.items[1]!, dateOffset: -1, meal: 'dinner', needsReview: false },
+        ],
+      };
+      const { el, settle } = await render(timed);
+      const groups = [...el.querySelectorAll('[data-testid=review-group]')];
+      expect(groups.map((g) => g.querySelector('h3')?.textContent?.trim())).toEqual([
+        'I går · Aftensmad',
+        'I dag · Morgenmad',
+      ]);
+      expect(el.querySelector('#review-meal')).toBeNull();
+
+      // Move yesterday's dinner to two days back.
+      const day = groups[0]?.querySelector('[data-role=group-day]') as HTMLSelectElement;
+      day.value = '-2';
+      day.dispatchEvent(new Event('change'));
+      await settle();
+      expect(el.querySelector('[data-testid=review-group] h3')?.textContent?.trim()).toBe(
+        'For 2 dage siden · Aftensmad',
+      );
+
+      (el.querySelector('button[data-role=save]') as HTMLButtonElement).click();
+      await settle();
+      expect(add).toHaveBeenCalledWith(
+        expect.objectContaining({
+          date: '2026-11-26',
+          items: [
+            expect.objectContaining({ foodId: ID.rugbrod, date: '2026-11-26', meal: 'breakfast' }),
+            expect.objectContaining({ foodId: ID.lever, date: '2026-11-24', meal: 'dinner' }),
+          ],
+        }),
+      );
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('without the switch, time fields are ignored and nothing is grouped', async () => {
+    const timed: ParseResult = {
+      ...result,
+      items: [{ ...result.items[1]!, dateOffset: -1, meal: 'dinner' }],
+    };
+    const { el, settle } = await render(timed);
+    expect(el.querySelector('[data-testid=review-group]')).toBeNull();
+    (el.querySelector('button[data-role=save]') as HTMLButtonElement).click();
+    await settle();
+    const sent = add.mock.calls[0]?.[0] as { items: Record<string, unknown>[] };
+    expect(sent.items[0]).not.toHaveProperty('date');
+    expect(sent.items[0]).not.toHaveProperty('meal');
+  });
 });
 
 describe('applyRefine', () => {

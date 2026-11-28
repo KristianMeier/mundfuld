@@ -91,6 +91,10 @@ export const NewEntriesInput = z.object({
         unit: z.optional(z.nullable(z.string().check(z.maxLength(20)))),
         unitCount: z.optional(z.nullable(unitCount)),
         logSource: LogSource,
+        /** Beta "multiMeal": this item goes to another date than `date`. */
+        date: z.optional(IsoDate),
+        /** Beta "multiMeal": this item goes to another meal than `meal`. */
+        meal: z.optional(Meal),
       }),
     )
     .check(z.minLength(1), z.maxLength(30)),

@@ -173,8 +173,8 @@ export async function addEntries(
     const n = nutritionForGrams(requireComplete(foodsById.get(item.foodId)), item.grams);
     return {
       userId,
-      date: input.date,
-      meal: input.meal,
+      date: item.date ?? input.date,
+      meal: item.meal ?? input.meal,
       foodId: item.foodId,
       grams: item.grams,
       unit: item.unit ?? null,

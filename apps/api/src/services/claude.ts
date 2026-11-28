@@ -33,6 +33,8 @@ export type ParseMessageInput = {
   localTime: string;
   meal: Meal;
   mealChosenByUser: boolean;
+  /** Beta "multiMeal" (TODO 8.5): ask for date_offset and meal per item. */
+  multiMeal?: boolean;
 };
 
 export type ParseCallResult = {
@@ -137,6 +139,44 @@ export const REPORT_FOOD_ITEMS_SCHEMA = {
     },
   },
 } as const;
+
+const MEALS = ['breakfast', 'lunch', 'dinner', 'snack'] as const;
+
+/**
+ * Beta "multiMeal": the same schema plus date_offset and meal per item. Only sent when the
+ * user has the beta switch on, so the normal schema (and its compiled-grammar cache) is
+ * unchanged for everybody else.
+ */
+export const REPORT_FOOD_ITEMS_MULTI_SCHEMA = {
+  ...REPORT_FOOD_ITEMS_SCHEMA,
+  properties: {
+    ...REPORT_FOOD_ITEMS_SCHEMA.properties,
+    items: {
+      ...REPORT_FOOD_ITEMS_SCHEMA.properties.items,
+      items: {
+        ...REPORT_FOOD_ITEMS_SCHEMA.properties.items.items,
+        properties: {
+          ...REPORT_FOOD_ITEMS_SCHEMA.properties.items.items.properties,
+          date_offset: {
+            type: 'integer',
+            description:
+              'Kun hvis brugeren siger hvornår: 0 = i dag, -1 = i går, -2 = i forgårs osv. Udelad ellers.',
+          },
+          meal: {
+            type: 'string',
+            enum: [...MEALS],
+            description:
+              'Kun hvis brugeren nævner måltidet for varen: breakfast = morgenmad, lunch = frokost, dinner = aftensmad, snack = mellemmåltid. Udelad ellers.',
+          },
+        },
+      },
+    },
+  },
+} as const;
+
+/** Extra instruction for beta "multiMeal" (in the user message, so the system prompt stays cached). */
+export const MULTI_MEAL_INSTRUCTION =
+  "Tidspunkter: Hvis brugeren siger, hvornår noget blev spist ('i går aftes', 'til morgenmad', 'i frokost', 'i forgårs', 'i mandags'), så sæt date_offset og meal for de varer, det gælder. Regn dagen ud fra lokal tid i konteksten (0 = i dag, -1 = i går). 'I aftes' er i går, hvis klokken er før middag. Gælder en tidsangivelse flere varer ('i går aftes fik jeg lasagne og salat'), så sæt den på dem alle. Varer uden tidsangivelse: udelad date_offset og meal. Sæt aldrig en dag i fremtiden.";
 
 /**
  * The report_refinements schema (beta "refine"): a flat edit object per change, so it stays
@@ -248,7 +288,9 @@ export function buildParseMessage(input: ParseMessageInput): Anthropic.ContentBl
       ? '(intet tekstinput – vurdér kun billedet)'
       : sanitizeUserText(input.text ?? '');
   blocks.push({ type: 'text', text: `<brugerinput>\n${userText}\n</brugerinput>` });
-  const extra = EXTRA_INSTRUCTION[input.type];
+  const extra = [EXTRA_INSTRUCTION[input.type], input.multiMeal ? MULTI_MEAL_INSTRUCTION : null]
+    .filter(Boolean)
+    .join('\n');
   if (extra) blocks.push({ type: 'text', text: `<instruktion>\n${extra}\n</instruktion>` });
   blocks.push({
     type: 'text',
@@ -452,7 +494,7 @@ export function createClaudeParser(opts: {
         {
           system: PARSE_FOOD_SYSTEM_PROMPT_DA,
           content: buildParseMessage(input),
-          schema: REPORT_FOOD_ITEMS_SCHEMA,
+          schema: input.multiMeal ? REPORT_FOOD_ITEMS_MULTI_SCHEMA : REPORT_FOOD_ITEMS_SCHEMA,
         },
         readParseOutput,
       ),
@@ -491,13 +533,34 @@ const MOCK_UNIT_NAME: Record<string, 'skive' | 'kop' | 'glas'> = {
 };
 
 /** Splits "2 rugbrød med leverpostej og en kop kaffe" into simple items. Never calls Claude. */
-export function mockParse(text: string): ParseToolInput {
+/** Beta "multiMeal" in test mode: a leading "i går (aftes)" / "til morgenmad" etc. per chunk. */
+const MOCK_TIME_WORDS: { re: RegExp; dateOffset?: number; meal?: Meal }[] = [
+  { re: /^i går aftes\s+/, dateOffset: -1, meal: 'dinner' },
+  { re: /^i forgårs\s+/, dateOffset: -2 },
+  { re: /^i går\s+/, dateOffset: -1 },
+  { re: /^til morgenmad\s+/, meal: 'breakfast' },
+  { re: /^til frokost\s+/, meal: 'lunch' },
+  { re: /^til aftensmad\s+/, meal: 'dinner' },
+];
+
+export function mockParse(text: string, multiMeal = false): ParseToolInput {
   const chunks = text
     .toLowerCase()
     .split(/,|\bog\b|\bmed\b|\bsamt\b/)
     .map((c) => c.trim())
     .filter(Boolean);
   const items = chunks.flatMap((chunk) => {
+    let when: { date_offset?: number; meal?: Meal } = {};
+    for (const t of multiMeal ? MOCK_TIME_WORDS : []) {
+      if (t.re.test(chunk)) {
+        chunk = chunk.replace(t.re, '');
+        when = {
+          ...(t.dateOffset !== undefined ? { date_offset: t.dateOffset } : {}),
+          ...(t.meal ? { meal: t.meal } : {}),
+        };
+        break;
+      }
+    }
     const words = chunk.split(/\s+/);
     let count: number | null = null;
     const first = words[0] ?? '';
@@ -521,6 +584,7 @@ export function mockParse(text: string): ParseToolInput {
         unit: unit ?? (count !== null ? ('stk' as const) : null),
         unit_count: count,
         confidence: 'medium' as const,
+        ...when,
       },
     ];
   });
@@ -573,7 +637,7 @@ export function createMockParser(): FoodParser {
               items: [{ name_da: 'kartoffel, kogt', grams: 150, confidence: 'medium' as const }],
               note: 'Testtilstand: billedet er ikke analyseret.',
             }
-          : mockParse(input.text ?? '');
+          : mockParse(input.text ?? '', input.multiMeal === true);
       return {
         output,
         model: 'mock',

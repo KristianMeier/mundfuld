@@ -26,7 +26,7 @@ import {
 } from '@mundfuld/shared';
 import { DiaryService, FoodService, apiErrorMessage } from '../../core/api/diary.service';
 import { LogService, localTimeString } from '../../core/api/log.service';
-import { localDateString } from '../../shared/format/date';
+import { addDays, formatDayDa, localDateString } from '../../shared/format/date';
 import { DaNumberPipe, formatDa } from '../../shared/format/number';
 import { da } from '../../shared/i18n/da';
 import { type Amount, AmountPicker } from '../../shared/ui/amount-picker';
@@ -59,7 +59,51 @@ export function rowFromItem(item: ParseItem, key: number): ReviewRow {
     needsReview: item.needsReview,
     open: 'none',
     units: null,
+    ...(item.dateOffset !== undefined ? { dateOffset: item.dateOffset } : {}),
+    ...(item.meal !== undefined ? { meal: item.meal } : {}),
   };
+}
+
+/** Beta "multiMeal": days the user can move a group to (today … 7 days back). */
+export const DAY_OPTIONS = [0, -1, -2, -3, -4, -5, -6, -7] as const;
+
+/** A group header on the review screen (beta "multiMeal"). */
+export type ReviewGroup = { id: string; offset: number; meal: Meal; label: string };
+
+/**
+ * Beta "multiMeal": the rows in display order (oldest day first, then meal order) with a
+ * header before the first row of each day/meal. Rows without a time of their own use the
+ * chosen date (offset 0) and meal.
+ */
+export function groupRows(
+  rows: ReviewRow[],
+  fallbackMeal: Meal,
+  dayLabel: (offset: number) => string,
+): { row: ReviewRow; header: ReviewGroup | null }[] {
+  const when = (r: ReviewRow) => ({ offset: r.dateOffset ?? 0, meal: r.meal ?? fallbackMeal });
+  const sorted = rows
+    .map((row, i) => ({ row, i, w: when(row) }))
+    .sort(
+      (a, b) =>
+        a.w.offset - b.w.offset ||
+        MEAL_ORDER.indexOf(a.w.meal) - MEAL_ORDER.indexOf(b.w.meal) ||
+        a.i - b.i,
+    );
+  let last = '';
+  return sorted.map(({ row, w }) => {
+    const id = `${-w.offset}-${w.meal}`;
+    const header =
+      id === last
+        ? null
+        : {
+            id,
+            offset: w.offset,
+            meal: w.meal,
+            label: da.multiMeal.groupTitle(dayLabel(w.offset), da.diary.meals[w.meal]),
+          };
+    last = id;
+    return { row, header };
+  });
 }
 
 /**
@@ -96,7 +140,15 @@ export function applyRefine(
       rows = rows.filter((r) => r.key !== key);
       changed.delete(key);
     } else if (c.op === 'replace_item') {
-      rows = rows.map((r) => (r.key === key ? rowFromItem(c.item, key) : r));
+      rows = rows.map((r) =>
+        r.key === key
+          ? {
+              ...rowFromItem(c.item, key),
+              ...(r.dateOffset !== undefined ? { dateOffset: r.dateOffset } : {}),
+              ...(r.meal !== undefined ? { meal: r.meal } : {}),
+            }
+          : r,
+      );
       changed.set(key, 'replaced');
     } else {
       rows = rows.map((r) =>
@@ -228,7 +280,37 @@ function fullPer100g(c: FoodCandidate): Per100g {
           class="overflow-hidden rounded-[20px] border border-[var(--color-line)] bg-[var(--color-surface-raised)]"
           data-testid="review-items"
         >
-          @for (row of rows(); track row.key) {
+          @for (entry of displayRows(); track entry.row.key) {
+            @let row = entry.row;
+            @if (entry.header; as h) {
+              <li
+                class="flex flex-wrap items-center gap-2 border-[var(--color-line)] bg-[var(--color-surface-sunken)] px-4 py-2 [&+&]:border-t"
+                data-testid="review-group"
+                [attr.data-group]="h.id"
+              >
+                <h3 class="min-w-0 flex-1 font-semibold" [id]="'group-' + h.id">{{ h.label }}</h3>
+                <select
+                  class="input w-auto py-1.5 text-sm"
+                  data-role="group-day"
+                  [attr.aria-label]="t.multiMeal.moveLabel(h.label) + ': ' + t.multiMeal.day"
+                  (change)="moveGroup(h, $any($event.target).value, h.meal)"
+                >
+                  @for (o of dayOptions; track o) {
+                    <option [value]="o" [selected]="o === h.offset">{{ dayLabel(o) }}</option>
+                  }
+                </select>
+                <select
+                  class="input w-auto py-1.5 text-sm"
+                  data-role="group-meal"
+                  [attr.aria-label]="t.multiMeal.moveLabel(h.label) + ': ' + t.review.meal"
+                  (change)="moveGroup(h, h.offset, $any($event.target).value)"
+                >
+                  @for (m of meals; track m) {
+                    <option [value]="m" [selected]="m === h.meal">{{ t.diary.meals[m] }}</option>
+                  }
+                </select>
+              </li>
+            }
             <li
               class="flex flex-col gap-1 border-[var(--color-line)] px-4 pt-3 pb-2 [&+&]:border-t"
               [style.background]="rowBackground(row)"
@@ -388,14 +470,16 @@ function fullPer100g(c: FoodCandidate): Per100g {
           >
         </p>
 
-        <div class="mt-1">
-          <label class="label" for="review-meal">{{ t.review.meal }}</label>
-          <select id="review-meal" class="input" [(ngModel)]="meal">
-            @for (m of meals; track m) {
-              <option [value]="m">{{ t.diary.meals[m] }}</option>
-            }
-          </select>
-        </div>
+        @if (!grouped()) {
+          <div class="mt-1">
+            <label class="label" for="review-meal">{{ t.review.meal }}</label>
+            <select id="review-meal" class="input" [(ngModel)]="meal">
+              @for (m of meals; track m) {
+                <option [value]="m">{{ t.diary.meals[m] }}</option>
+              }
+            </select>
+          </div>
+        }
 
         @if (error()) {
           <p class="alert" role="alert">{{ error() }}</p>
@@ -462,6 +546,16 @@ export class Review implements OnInit {
   private readonly refinePanel = viewChild(RefinePanel);
   private highlightTimer: ReturnType<typeof setTimeout> | undefined;
   protected readonly rows = signal<Row[]>([]);
+  /** Beta "multiMeal": time words put items on other days/meals; the review groups them. */
+  protected readonly multiMealOn = computed(() =>
+    hasBetaFeature(this.profiles.profile(), 'multiMeal'),
+  );
+  protected readonly grouped = computed(
+    () =>
+      this.multiMealOn() &&
+      this.rows().some((r) => r.dateOffset !== undefined || r.meal !== undefined),
+  );
+  protected readonly dayOptions = DAY_OPTIONS;
   protected readonly busy = signal(false);
   protected readonly error = signal<string | null>(null);
   private readonly unitCache = new Map<string, Row['units']>();
@@ -490,6 +584,38 @@ export class Review implements OnInit {
     const items = this.result().items;
     this.nextKey = items.length;
     this.rows.set(items.map((item, key) => rowFromItem(item, key)));
+  }
+
+  /** Rows in display order; with groups (beta "multiMeal") a header starts each day/meal. */
+  protected displayRows(): { row: Row; header: ReviewGroup | null }[] {
+    if (!this.grouped()) return this.rows().map((row) => ({ row, header: null }));
+    return groupRows(this.rows(), this.meal, (o) => this.dayLabel(o));
+  }
+
+  /** "I dag"/"I går"/"For 3 dage siden"; offset 0 is the chosen date. */
+  protected dayLabel(offset: number): string {
+    if (offset === 0) {
+      return this.date() === localDateString() ? da.multiMeal.today : formatDayDa(this.date());
+    }
+    return offset === -1 ? da.multiMeal.yesterday : da.multiMeal.daysAgo(-offset);
+  }
+
+  /** Moves every row of a group to another day and/or meal. */
+  protected moveGroup(group: ReviewGroup, offset: number | string, meal: Meal): void {
+    const to = Number(offset);
+    this.rows.update((rows) =>
+      rows.map((r) =>
+        (r.dateOffset ?? 0) === group.offset && (r.meal ?? this.meal) === group.meal
+          ? { ...r, dateOffset: to, meal }
+          : r,
+      ),
+    );
+  }
+
+  /** The diary date of a row: offset 0 = the chosen date, otherwise days back from today. */
+  private dateOf(row: Row): string {
+    const offset = row.dateOffset ?? 0;
+    return offset === 0 ? this.date() : addDays(localDateString(), offset);
   }
 
   protected rowBackground(row: Row): string | null {
@@ -672,6 +798,7 @@ export class Review implements OnInit {
           unit: r.amount.unit,
           unitCount: r.amount.unitCount,
           logSource: this.logSource(),
+          ...(this.grouped() ? { date: this.dateOf(r), meal: r.meal ?? this.meal } : {}),
         })),
       });
       this.drafts.clear();

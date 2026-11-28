@@ -4,10 +4,12 @@ import {
   AI_GRAMS_MIN,
   AUDIO_MAX_SECONDS,
   type ErrorCode,
+  MULTI_MEAL_MAX_DAYS_BACK,
   type Meal,
   type ParseItem,
   type ParseResult,
   type ParseToolInput,
+  type ParseToolItem,
   type SkippedItem,
   PARSE_TEXT_MAX,
   mealForTime,
@@ -140,10 +142,40 @@ export async function completeRequest(db: AppDb, id: string, c: Completion): Pro
  * but returned in `skipped`, so the review screen can tell the user (Claude's note may say it
  * was logged).
  */
+/** Shown when a time word pointed more than 7 days back (beta "multiMeal", TODO 8.5). */
+export const MULTI_MEAL_TOO_OLD_NOTE =
+  'Jeg har lagt det på i dag – ret datoen, hvis det er forkert.';
+
+/**
+ * Beta "multiMeal": Claude's date_offset/meal for one item, sanitised. Offsets in the future
+ * become today; more than 7 days back becomes today with a note (tooOld).
+ */
+export function itemWhen(item: ParseToolItem): {
+  when: Pick<ParseItem, 'dateOffset' | 'meal'>;
+  tooOld: boolean;
+} {
+  const raw = item.date_offset;
+  let offset = typeof raw === 'number' && Number.isFinite(raw) ? Math.round(raw) : 0;
+  let tooOld = false;
+  if (offset > 0) offset = 0;
+  if (offset < -MULTI_MEAL_MAX_DAYS_BACK) {
+    offset = 0;
+    tooOld = true;
+  }
+  return {
+    when: {
+      ...(offset !== 0 ? { dateOffset: offset } : {}),
+      ...(item.meal ? { meal: item.meal } : {}),
+    },
+    tooOld,
+  };
+}
+
 export async function matchParsedItems(
   db: AppDb,
   output: ParseToolInput,
-): Promise<{ items: ParseItem[]; skipped: SkippedItem[] }> {
+  opts: { multiMeal?: boolean } = {},
+): Promise<{ items: ParseItem[]; skipped: SkippedItem[]; tooOld?: boolean }> {
   const inRange = (g: number) => Number.isFinite(g) && g >= AI_GRAMS_MIN && g <= AI_GRAMS_MAX;
   const skipped = output.items
     .filter((i) => !inRange(i.grams))
@@ -152,11 +184,16 @@ export async function matchParsedItems(
       grams: Number.isFinite(i.grams) ? round1(i.grams) : 0,
       reason: 'grams_out_of_range' as const,
     }));
-  const items = await matchItems(
-    db,
-    output.items.filter((i) => inRange(i.grams)),
-  );
-  return { items, skipped };
+  const kept = output.items.filter((i) => inRange(i.grams));
+  const items = await matchItems(db, kept);
+  if (!opts.multiMeal) return { items, skipped };
+  let tooOld = false;
+  const withWhen = items.map((item, i) => {
+    const w = itemWhen(kept[i] as ParseToolItem);
+    tooOld ||= w.tooOld;
+    return { ...item, ...w.when };
+  });
+  return { items: withWhen, skipped, tooOld };
 }
 
 // ---------------------------------------------------------------------------
@@ -319,6 +356,8 @@ export type LogInput = {
   audio?: AudioInput;
   /** Photo (M6, multipart). Only held in memory for the Claude call, never stored. */
   image?: ImageInput;
+  /** Beta "multiMeal": the user has the switch on (the route checks the profile). */
+  multiMeal?: boolean;
 };
 
 export type ImageInput = { buffer: Buffer; mediaType: ImageMediaType };
@@ -412,8 +451,11 @@ export async function parseLog(
       localTime: input.localTime,
       meal: input.meal ?? mealForLocalTime(input.localTime),
       mealChosenByUser: input.meal !== undefined,
+      ...(input.multiMeal ? { multiMeal: true } : {}),
     });
-    const { items, skipped } = await matchParsedItems(deps.db, call.output);
+    const { items, skipped, tooOld } = await matchParsedItems(deps.db, call.output, {
+      multiMeal: input.multiMeal === true,
+    });
     await completeRequest(deps.db, aiRequestId, {
       model: call.model,
       latencyMs: latency(),
@@ -424,7 +466,8 @@ export async function parseLog(
 
     const out: ParseResult = { aiRequestId, items, skipped };
     if (type === 'voice' || (type === 'photo_voice' && input.audio)) out.transcript = text;
-    if (call.output.note) out.note = call.output.note;
+    const note = [call.output.note, tooOld ? MULTI_MEAL_TOO_OLD_NOTE : null].filter(Boolean);
+    if (note.length) out.note = note.join(' ');
     if (!items.length && !skipped.length) {
       out.noFoodReason = call.output.no_food_reason || NO_FOOD[type];
     }
