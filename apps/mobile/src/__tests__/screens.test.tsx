@@ -132,7 +132,7 @@ describe('log screen ("Skriv")', () => {
 
     await renderRouter(
       { _layout: layout(fakeAuth(true), fetchImpl), index: () => null, log: LogScreen },
-      { initialUrl: '/log' },
+      { initialUrl: '/log?mode=text' },
     );
 
     await fireEvent.changeText(screen.getByLabelText(da.log.textLabel), 'to rugbrød');

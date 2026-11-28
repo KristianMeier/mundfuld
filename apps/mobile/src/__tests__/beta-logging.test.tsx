@@ -191,7 +191,7 @@ function layout(fetchImpl: typeof fetch, a: AuthService = auth()) {
   };
 }
 
-async function openLog(fetchImpl: typeof fetch, url = '/log') {
+async function openLog(fetchImpl: typeof fetch, url = '/log?mode=text') {
   await renderRouter(
     { _layout: layout(fetchImpl), index: () => null, log: LogScreen, pick: () => null },
     { initialUrl: url },
@@ -382,7 +382,7 @@ describe('beta "offline"', () => {
 
     await renderRouter(
       { _layout: layout(failing), index: OfflineQueueSection, log: LogScreen, pick: () => null },
-      { initialUrl: '/log' },
+      { initialUrl: '/log?mode=text' },
     );
     await writeAndFind('to rugbrød');
     expect(await screen.findByText(da.offline.queued)).toBeTruthy();
