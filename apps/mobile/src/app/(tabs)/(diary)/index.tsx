@@ -1,16 +1,13 @@
-import DateTimePicker from '@react-native-community/datetimepicker';
 import {
   type ActivitiesDay,
-  type DiaryDay,
   type DiaryEntry,
   MEAL_ORDER,
   type Meal,
   hasBetaFeature,
-  mealForTime,
 } from '@mundfuld/shared';
 import { type Href, Link, Stack, router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Platform, Pressable, StyleSheet, View } from 'react-native';
+import { Animated, Platform, Pressable, StyleSheet, View } from 'react-native';
 import {
   Directions,
   GestureDetector,
@@ -22,7 +19,12 @@ import { HouseholdSuggestions } from '@/components/beta/household-suggestions';
 import { ShareMealSheet } from '@/components/beta/share-meal-sheet';
 import { WhatsMissing } from '@/components/beta/whats-missing';
 import { Icon, sf } from '@/components/icon';
+import { CalendarSheet } from '@/components/calendar-sheet';
+import { DemoRow } from '@/components/demo-row';
+import { DiaryToast, useTransientNotice } from '@/components/diary-toast';
+import { MealMenu, type MealMenuItem } from '@/components/meal-menu';
 import { Plate } from '@/components/plate';
+import { PlateDetailSheet } from '@/components/plate-detail-sheet';
 import { Sheet } from '@/components/sheet';
 import {
   Alert,
@@ -39,11 +41,14 @@ import {
   TextField,
 } from '@/components/ui';
 import { da } from '@/i18n/da';
-import { type MenuAction, showActions } from '@/lib/action-menu';
+import { showActions } from '@/lib/action-menu';
 import { OfflineQueueSection } from '@/components/offline-queue-list';
 import { pickActivityFile } from '@/lib/activity-file';
 import { entryAmountText } from '@/lib/amount';
 import { addDays, dateParam } from '@/lib/dates';
+import { defaultMealFor, diaryDateStore } from '@/lib/diary-date-store';
+import { diaryEvents, undoDeleteInput } from '@/lib/diary-events';
+import { useDiaryDay } from '@/lib/use-diary-day';
 import { formatDa, formatDayDa, localDateString } from '@/lib/format';
 import { haptic } from '@/lib/haptics';
 import { useSession } from '@/lib/session';
@@ -51,35 +56,42 @@ import { MIN_TOUCH, SPACE } from '@/theme/tokens';
 import { useTheme } from '@/theme/use-theme';
 
 const t = da.diaryNav;
+const x = da.diaryExtra;
 
-/** "2026-11-26" ↔ a local Date at noon (no time-zone edge cases for the picker). */
-function toDate(iso: string): Date {
-  const [y, m, d] = iso.split('-').map(Number);
-  return new Date(y ?? 2026, (m ?? 1) - 1, d ?? 1, 12);
-}
-function toIso(date: Date): string {
-  return localDateString(date);
-}
+/** How long a just-saved row stays highlighted. */
+const HIGHLIGHT_MS = 2400;
 
 /**
  * The diary (SPEC.md F3, DESIGN-APP.md "I dag"): a large title with the day, the plate, and
  * the four meals as an inset-grouped list. Rows: tap = "Ret mængde" sheet, swipe = Slet /
  * Flyt, long press = the system context menu (iOS). A meal's "…" menu has "Samme som i går"
- * and "Gem som måltid". Swipe the plate sideways or use the calendar to change day.
+ * and "Gem som måltid" (a native pull-down menu). Swipe the plate sideways or use the calendar
+ * sheet to change day; tap the plate for the details. Days come from a cache first and are
+ * refreshed in the background (useDiaryDay) – no spinner after the first launch. A delete
+ * offers "Fortryd" for a few seconds; rows saved elsewhere highlight briefly on return.
  * Nutrition always comes from the server (snapshots in diary_entries).
  */
 export default function DiaryScreen() {
-  const { api } = useSession();
-  const { colors, scheme } = useTheme();
+  const { api, user } = useSession();
+  const { colors } = useTheme();
   const params = useLocalSearchParams<{ dato?: string }>();
   const today = localDateString();
   const [date, setDate] = useState(() => dateParam(params.dato, today));
-  const [day, setDay] = useState<DiaryDay | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
-  const [loading, setLoading] = useState(false);
+  const { day, stale, loading, error, setError, load } = useDiaryDay(
+    api,
+    user?.id ?? null,
+    date,
+    today,
+  );
+  const { notice, show: showNotice, hide: hideNotice } = useTransientNotice();
+  const setNotice = useCallback(
+    (msg: string | null) => (msg ? showNotice(msg) : hideNotice()),
+    [showNotice, hideNotice],
+  );
   const [busy, setBusy] = useState(false);
   const [calendarOpen, setCalendarOpen] = useState(false);
+  const [detailOpen, setDetailOpen] = useState(false);
+  const [highlighted, setHighlighted] = useState<ReadonlySet<string>>(new Set());
 
   const [savingMeal, setSavingMeal] = useState<Meal | null>(null);
   const [mealName, setMealName] = useState('');
@@ -89,28 +101,15 @@ export default function DiaryScreen() {
   const shownDate = useRef(date);
   shownDate.current = date;
 
+  // The tab bar's "Log mad" logs to the day shown here.
+  useEffect(() => {
+    diaryDateStore.set(date, today);
+  }, [date, today]);
+
   // A deep link or quick action with ?dato= jumps to that day.
   useEffect(() => {
     if (params.dato) setDate(dateParam(params.dato, localDateString()));
   }, [params.dato]);
-
-  const load = useCallback(
-    async (d: string) => {
-      setLoading(true);
-      try {
-        const res = await api.getDiary(d);
-        if (d === shownDate.current) {
-          setDay(res);
-          setError(null);
-        }
-      } catch (err) {
-        if (d === shownDate.current) setError(messageOf(err));
-      } finally {
-        setLoading(false);
-      }
-    },
-    [api],
-  );
 
   // Beta "garmin": the activity section and target + burned only appear when it is on.
   const [garmin, setGarmin] = useState(false);
@@ -145,8 +144,21 @@ export default function DiaryScreen() {
     useCallback(() => {
       void load(date);
       void loadActivities(date);
+      // Hand-offs from the sheets: a delete in "Ret mængde" → "Fortryd"; new rows → highlight.
+      const removed = diaryEvents.takeDeleted();
+      if (removed) offerUndo(removed);
+      const saved = diaryEvents.takeSaved();
+      if (saved.size) setHighlighted(saved);
+      // offerUndo only uses stable setters and the api.
+      // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [load, loadActivities, date]),
   );
+
+  useEffect(() => {
+    if (!highlighted.size) return;
+    const h = setTimeout(() => setHighlighted(new Set()), HIGHLIGHT_MS);
+    return () => clearTimeout(h);
+  }, [highlighted]);
 
   const burned = garmin ? (activities?.burnedKcal ?? 0) : 0;
 
@@ -207,9 +219,8 @@ export default function DiaryScreen() {
   function goTo(d: string) {
     if (d === date) return;
     haptic.selection();
-    setDay(null);
+    // The previous day stays (dimmed) until the new one is there – never a blank page.
     setActivities(null);
-    setNotice(null);
     setError(null);
     setDate(d);
   }
@@ -228,7 +239,7 @@ export default function DiaryScreen() {
   const dayFling = useCompetingGestures(nextFling, prevFling);
 
   function openCalendar() {
-    setCalendarOpen((o) => !o);
+    setCalendarOpen(true);
   }
 
   const title =
@@ -239,7 +250,7 @@ export default function DiaryScreen() {
         : date === addDays(today, 1)
           ? t.tomorrow
           : capitalize(formatDayDa(date));
-  const defaultMeal: Meal = date === today ? mealForTime(new Date()) : 'dinner';
+  const defaultMeal: Meal = defaultMealFor(date);
   const dayParams = { dato: date, maaltid: defaultMeal };
 
   function openLog() {
@@ -262,13 +273,37 @@ export default function DiaryScreen() {
     }
   }
 
+  /** "Fortryd" for a few seconds after a delete: the same food and amount again. */
+  function offerUndo(e: DiaryEntry) {
+    showNotice({
+      message: x.deletedName(e.foodName),
+      action: {
+        label: x.undo,
+        accessibilityLabel: x.undoLabel(e.foodName),
+        onPress: () => void undoDelete(e),
+      },
+    });
+  }
+
+  async function undoDelete(e: DiaryEntry) {
+    setError(null);
+    try {
+      await api.saveEntries(undoDeleteInput(e));
+      haptic.success();
+      showNotice(x.restored);
+      if (e.date === shownDate.current) await load(e.date);
+    } catch (err) {
+      setError(messageOf(err));
+    }
+  }
+
   async function deleteEntry(e: DiaryEntry) {
     haptic.warning();
     setBusy(true);
     setError(null);
     try {
       await api.deleteEntry(e.id);
-      setNotice(t.edit.deleted);
+      offerUndo(e);
       await load(date);
     } catch (err) {
       setError(messageOf(err));
@@ -336,20 +371,25 @@ export default function DiaryScreen() {
     }
   }
 
-  function mealMenu(meal: Meal, hasEntries: boolean) {
-    const actions: (MenuAction | null)[] = [
+  function mealMenuItems(meal: Meal, hasEntries: boolean): MealMenuItem[] {
+    const actions: (MealMenuItem | null)[] = [
       !hasEntries
-        ? { label: t.copyFromYesterday, onPress: () => void copy(addDays(date, -1), date, meal) }
+        ? {
+            label: t.copyFromYesterday,
+            icon: 'arrow.uturn.backward',
+            onPress: () => void copy(addDays(date, -1), date, meal),
+          }
         : date !== today
-          ? { label: t.copyToToday, onPress: () => void copy(date, today, meal) }
+          ? { label: t.copyToToday, icon: 'doc.on.doc', onPress: () => void copy(date, today, meal) }
           : null,
-      hasEntries ? { label: da.savedMeals.saveAs, onPress: () => openSaveMeal(meal) } : null,
+      hasEntries
+        ? { label: da.savedMeals.saveAs, icon: 'bookmark', onPress: () => openSaveMeal(meal) }
+        : null,
       hasEntries && beta.includes('household')
-        ? { label: da.household.shareMeal, onPress: () => setSharing(meal) }
+        ? { label: da.household.shareMeal, icon: 'person.2', onPress: () => setSharing(meal) }
         : null,
     ];
-    const list = actions.filter((a): a is MenuAction => a !== null);
-    if (list.length) showActions(da.diary.meals[meal], list);
+    return actions.filter((a): a is MealMenuItem => a !== null);
   }
 
   const isEmpty = day !== null && MEAL_ORDER.every((m) => day.meals[m].entries.length === 0);
@@ -366,14 +406,8 @@ export default function DiaryScreen() {
       ) : null}
       <Stack.Toolbar placement="right">
         <Stack.Toolbar.Button
-          icon={sf('barcode')}
-          accessibilityLabel={t.barcodeLabel}
-          onPress={() => router.push({ pathname: '/barcode', params: dayParams } as Href)}
-        />
-        <Stack.Toolbar.Button
           icon={sf('calendar')}
           accessibilityLabel={t.calendar}
-          selected={calendarOpen}
           onPress={openCalendar}
         />
         <Stack.Toolbar.Button
@@ -386,10 +420,11 @@ export default function DiaryScreen() {
       </Stack.Toolbar>
 
       <Screen
-        refreshing={loading && day !== null}
+        refreshing={loading && day !== null && !stale}
         onRefresh={() => void load(date)}
         gap={SPACE.xxl}
       >
+        <DemoRow />
         <GestureDetector gesture={dayFling}>
           <View style={styles.top} collapsable={false}>
             <View style={styles.dayRow}>
@@ -417,27 +452,19 @@ export default function DiaryScreen() {
                 onPress={() => goTo(addDays(date, 1))}
               />
             </View>
-            {calendarOpen ? (
-              <View style={[styles.calendar, { backgroundColor: colors.surfaceRaised }]}>
-                <DateTimePicker
-                  value={toDate(date)}
-                  mode="date"
-                  display="inline"
-                  locale="da-DK"
-                  accentColor={colors.accent}
-                  themeVariant={scheme}
-                  onChange={(_, picked) => {
-                    if (picked) goTo(toIso(picked));
-                    setCalendarOpen(false);
-                  }}
+            {day ? (
+              <View style={stale ? styles.stale : null} testID={stale ? 'stale-day' : undefined}>
+                <Plate
+                  day={day}
+                  burned={stale ? 0 : burned}
+                  onEditGoals={() => router.push('/goals')}
+                  {...(stale ? {} : { onPress: () => setDetailOpen(true) })}
                 />
               </View>
             ) : null}
-            {day ? (
-              <Plate day={day} burned={burned} onEditGoals={() => router.push('/goals')} />
-            ) : null}
           </View>
         </GestureDetector>
+        {/* Only the very first launch without any cached day waits here. */}
         {!day && !error ? <Loading label={da.common.loading} /> : null}
 
         {error ? (
@@ -456,13 +483,7 @@ export default function DiaryScreen() {
             {error}
           </Alert>
         ) : null}
-        {notice ? (
-          <Alert tone="success" testID="notice">
-            {notice}
-          </Alert>
-        ) : null}
-
-        {isEmpty ? (
+        {isEmpty && !stale ? (
           <EmptyState
             icon="micCircle"
             title={t.emptyTitle}
@@ -570,20 +591,21 @@ export default function DiaryScreen() {
               const mealLabel = da.diary.meals[meal];
               const hasEntries = m.entries.length > 0;
               return (
+                <View key={meal} style={stale ? styles.stale : null}>
                 <ListGroup
-                  key={meal}
                   title={
                     hasEntries
                       ? `${mealLabel} · ${formatDa(m.totals.kcal, 0)} ${da.units.kcal}`
                       : mealLabel
                   }
                   right={
-                    <IconButton
-                      icon="more"
-                      label={t.mealMenu(mealLabel)}
-                      size={32}
-                      onPress={() => mealMenu(meal, hasEntries)}
-                    />
+                    stale ? undefined : (
+                      <MealMenu
+                        title={mealLabel}
+                        label={t.mealMenu(mealLabel)}
+                        items={mealMenuItems(meal, hasEntries)}
+                      />
+                    )
                   }
                 >
                   {m.entries.map((e) => (
@@ -595,22 +617,46 @@ export default function DiaryScreen() {
                       onMove={() => chooseMove(e)}
                       onMoveTo={(to) => void moveEntry(e, to)}
                       onFavorite={() => void favorite(e)}
+                      highlighted={highlighted.has(e.id)}
+                      disabled={stale}
                     />
                   ))}
+                  {/* Search and add by hand – not the AI "Log mad". */}
                   <ListRow
-                    label={t.add}
-                    accessibilityLabel={t.addTo(mealLabel)}
+                    label={x.searchAdd}
+                    accessibilityLabel={x.searchAddTo(mealLabel)}
                     tinted
-                    right={<Icon name="plusCircle" size={20} color={colors.accent} />}
+                    disabled={stale}
+                    right={<Icon name="search" size={18} color={colors.accent} />}
                     onPress={() =>
                       router.push({ pathname: '/add', params: { dato: date, maaltid: meal } })
                     }
                   />
                 </ListGroup>
+                </View>
               );
             })
           : null}
       </Screen>
+
+      <DiaryToast notice={notice} onHide={hideNotice} />
+
+      <CalendarSheet
+        open={calendarOpen}
+        date={date}
+        onPick={(d) => {
+          setCalendarOpen(false);
+          goTo(d);
+        }}
+        onClose={() => setCalendarOpen(false)}
+      />
+      <PlateDetailSheet
+        open={detailOpen}
+        day={stale ? null : day}
+        burned={burned}
+        onClose={() => setDetailOpen(false)}
+        onEditGoals={() => router.push('/goals')}
+      />
 
       <ShareMealSheet
         date={date}
@@ -662,6 +708,8 @@ function EntryRow({
   onMove,
   onMoveTo,
   onFavorite,
+  highlighted = false,
+  disabled = false,
 }: {
   entry: DiaryEntry;
   date: string;
@@ -669,14 +717,30 @@ function EntryRow({
   onMove: () => void;
   onMoveTo: (meal: Meal) => void;
   onFavorite: () => void;
+  /** Just saved from review/search/barcode: the row lights up briefly. */
+  highlighted?: boolean;
+  /** The day is stale (another day is loading): rows are shown but not usable. */
+  disabled?: boolean;
 }) {
   const { colors } = useTheme();
   const href = { pathname: '/entry', params: { id: e.id, dato: date } } as Href;
   const amount = entryAmountText(e);
+  const kcal = formatDa(e.nutrition.kcal, 0);
+  // Fades from the soft accent back to the row colour.
+  const glow = useRef(new Animated.Value(highlighted ? 1 : 0)).current;
+  useEffect(() => {
+    if (!highlighted) return;
+    glow.setValue(1);
+    Animated.timing(glow, { toValue: 0, duration: HIGHLIGHT_MS, useNativeDriver: true }).start();
+  }, [highlighted, glow]);
   const row = (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={t.editLabel(e.foodName, amount)}
+      accessibilityLabel={x.entryLabel(e.foodName, amount, kcal)}
+      accessibilityHint={x.entryHint}
+      accessibilityState={{ disabled }}
+      disabled={disabled}
+      testID={highlighted ? 'entry-new' : undefined}
       accessibilityActions={[
         { name: 'delete', label: t.edit.delete },
         { name: 'move', label: t.moveTo },
@@ -691,6 +755,10 @@ function EntryRow({
         { backgroundColor: pressed ? colors.surfaceSunken : colors.surfaceRaised },
       ]}
     >
+      <Animated.View
+        pointerEvents="none"
+        style={[StyleSheet.absoluteFill, { backgroundColor: colors.accentSoft, opacity: glow }]}
+      />
       <View style={styles.flex}>
         <T variant="body" numberOfLines={2}>
           {e.foodName}
@@ -700,7 +768,7 @@ function EntryRow({
         </T>
       </View>
       <T variant="body" tone="muted" style={styles.tabular}>
-        {`${formatDa(e.nutrition.kcal, 0)} ${da.units.kcal}`}
+        {`${kcal} ${da.units.kcal}`}
       </T>
     </Pressable>
   );
@@ -738,7 +806,7 @@ function EntryRow({
     </ReanimatedSwipeable>
   );
 
-  if (Platform.OS === 'web') return swipeable;
+  if (Platform.OS === 'web' || disabled) return swipeable;
   return (
     <Link href={href} asChild>
       <Link.Trigger>{swipeable}</Link.Trigger>
@@ -802,7 +870,7 @@ const styles = StyleSheet.create({
   top: { gap: SPACE.m },
   dayRow: { flexDirection: 'row', alignItems: 'center', marginTop: -SPACE.s },
   dayLabel: { flex: 1, minHeight: MIN_TOUCH, justifyContent: 'center' },
-  calendar: { borderRadius: 22, padding: SPACE.s, overflow: 'hidden' },
+  stale: { opacity: 0.45 },
   rowEnd: { flexDirection: 'row', alignItems: 'center', gap: SPACE.xs },
   entry: {
     flexDirection: 'row',

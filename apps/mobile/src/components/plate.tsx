@@ -1,8 +1,18 @@
 import { type DiaryDay, kcalBudget } from '@mundfuld/shared';
-import { StyleSheet, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import {
+  AccessibilityInfo,
+  Animated,
+  Easing,
+  Pressable,
+  StyleSheet,
+  View,
+  useWindowDimensions,
+} from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
 import { da } from '@/i18n/da';
 import { formatDa } from '@/lib/format';
+import { plateSummary } from '@/lib/plate-summary';
 import { fraction, macroBars, ringArc } from '@/lib/progress';
 import { PLATE_MACROS, RADIUS, SPACE } from '@/theme/tokens';
 import { ROUNDED } from '@/theme/type';
@@ -11,6 +21,19 @@ import { IconButton, T } from './ui';
 
 const RING = 136;
 const STROKE = 12;
+/** Ring numbers stop growing here; the rest of the plate scales with Dynamic Type. */
+const RING_MAX_SCALE = 1.4;
+/** From this text size (accessibility sizes) the ring sits above the numbers. */
+const STACK_FROM_SCALE = 1.6;
+
+const AnimatedCircle = Animated.createAnimatedComponent(Circle);
+
+/** The ring fills from 0 once per app run (DESIGN-APP.md "Motion"); later plates draw at once. */
+let ringAnimated = false;
+/** Tests reset it. */
+export function resetRingAnimation(): void {
+  ringAnimated = false;
+}
 
 /**
  * The day summary (DESIGN.md "Plate"): a spruce card with the calorie ring (eaten / target,
@@ -21,14 +44,19 @@ const STROKE = 12;
 export function Plate({
   day,
   onEditGoals,
+  onPress,
   burned = 0,
 }: {
   day: DiaryDay;
   onEditGoals: () => void;
+  /** Tap on the plate: the detail sheet (macros vs goals). */
+  onPress?: () => void;
   /** kcal from the day's activities (beta "garmin"); added to the target, never invented. */
   burned?: number;
 }) {
   const { colors } = useTheme();
+  const { fontScale } = useWindowDimensions();
+  const stacked = fontScale >= STACK_FROM_SCALE;
   const goal = day.targets.kcal;
   const target = kcalBudget(goal, burned);
   const eaten = day.totals.kcal;
@@ -37,19 +65,51 @@ export function Plate({
   const proteinTarget = day.targets.protein;
 
   return (
-    <View style={[styles.plate, { backgroundColor: colors.plate }]} testID="plate">
-      <View style={styles.top}>
+    <Pressable
+      testID="plate"
+      // VoiceOver: one element with one sentence; the goals button is a custom action.
+      accessible
+      accessibilityRole={onPress ? 'button' : 'summary'}
+      accessibilityLabel={plateSummary(day, burned)}
+      accessibilityHint={onPress ? da.diaryExtra.plate.hint : undefined}
+      accessibilityActions={[{ name: 'editGoals', label: da.diaryNav.goalsLabel }]}
+      onAccessibilityAction={(e) => {
+        if (e.nativeEvent.actionName === 'editGoals') onEditGoals();
+      }}
+      onPress={onPress}
+      disabled={!onPress}
+      style={({ pressed }) => [
+        styles.plate,
+        { backgroundColor: colors.plate },
+        pressed && styles.pressed,
+      ]}
+    >
+      <View style={[styles.top, stacked && styles.topStacked]}>
         {target !== null ? (
           <>
             <Ring progress={fraction(eaten, target)}>
-              <T variant="title" tone="plateInk" style={styles.ringNumber} testID="kcal-total">
+              <T
+                variant="title"
+                tone="plateInk"
+                style={styles.ringNumber}
+                testID="kcal-total"
+                maxFontSizeMultiplier={RING_MAX_SCALE}
+                adjustsFontSizeToFit
+                numberOfLines={1}
+              >
                 {formatDa(Math.abs(target - eaten), 0)}
               </T>
-              <T variant="caption" tone="plateMuted" style={styles.center}>
+              <T
+                variant="caption"
+                tone="plateMuted"
+                style={styles.center}
+                maxFontSizeMultiplier={RING_MAX_SCALE}
+                numberOfLines={2}
+              >
                 {over ? da.diary.overShort : da.diary.left}
               </T>
             </Ring>
-            <View style={styles.side}>
+            <View style={[styles.side, stacked && styles.sideStacked]}>
               <Stat label={da.diary.eatenLabel} value={`${formatDa(eaten, 0)} ${da.units.kcal}`} />
               <Stat
                 label={da.diary.targetLabel}
@@ -110,14 +170,52 @@ export function Plate({
           fill={bars.fat}
         />
       </View>
-    </View>
+    </Pressable>
   );
 }
 
 function Ring({ progress, children }: { progress: number; children: React.ReactNode }) {
   const { colors } = useTheme();
   const r = (RING - STROKE) / 2;
-  const { dash, gap } = ringArc(r, progress);
+  const { circumference, dash, gap } = ringArc(r, progress);
+  // One fill animation per app run (0 → the day's progress), skipped with Reduce Motion.
+  const [animating, setAnimating] = useState(() => !ringAnimated && progress > 0);
+  const grow = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    if (!animating) return;
+    ringAnimated = true;
+    let alive = true;
+    void AccessibilityInfo.isReduceMotionEnabled()
+      .catch(() => false)
+      .then((reduce) => {
+        if (!alive) return;
+        if (reduce) return setAnimating(false);
+        Animated.timing(grow, {
+          toValue: 1,
+          duration: 700,
+          easing: Easing.out(Easing.cubic),
+          useNativeDriver: false,
+        }).start(() => {
+          if (alive) setAnimating(false);
+        });
+      });
+    return () => {
+      alive = false;
+      grow.stopAnimation();
+    };
+    // Only the first render decides; later progress changes draw at once.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  // While animating: one dash as long as the circle, pushed back by the part not yet drawn.
+  const stroke = animating
+    ? {
+        strokeDasharray: `${circumference} ${circumference}`,
+        strokeDashoffset: grow.interpolate({
+          inputRange: [0, 1],
+          outputRange: [circumference, circumference - dash],
+        }),
+      }
+    : { strokeDasharray: `${dash} ${gap}`, strokeDashoffset: 0 };
   return (
     <View style={styles.ring}>
       <Svg width={RING} height={RING} style={StyleSheet.absoluteFill}>
@@ -130,14 +228,14 @@ function Ring({ progress, children }: { progress: number; children: React.ReactN
           fill="none"
         />
         {progress > 0 ? (
-          <Circle
+          <AnimatedCircle
             cx={RING / 2}
             cy={RING / 2}
             r={r}
             stroke={colors.plateRing}
             strokeWidth={STROKE}
             strokeLinecap="round"
-            strokeDasharray={`${dash} ${gap}`}
+            {...stroke}
             fill="none"
             // Start at 12 o'clock.
             transform={`rotate(-90 ${RING / 2} ${RING / 2})`}
@@ -206,8 +304,11 @@ const styles = StyleSheet.create({
   center: { textAlign: 'center' },
   tabular: { ...ROUNDED, fontVariant: ['tabular-nums'] },
   plate: { borderRadius: RADIUS.plate, padding: SPACE.xl, gap: SPACE.l },
+  pressed: { opacity: 0.85 },
   top: { flexDirection: 'row', alignItems: 'center', gap: SPACE.xl },
+  topStacked: { flexDirection: 'column', alignItems: 'flex-start' },
   side: { flex: 1, gap: SPACE.m },
+  sideStacked: { flex: 0, alignSelf: 'stretch' },
   edit: { position: 'absolute', top: -8, right: -8 },
   ring: { width: RING, height: RING, alignItems: 'center', justifyContent: 'center' },
   ringCenter: { alignItems: 'center', paddingHorizontal: STROKE + 6 },
