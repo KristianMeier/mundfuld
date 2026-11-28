@@ -44,18 +44,6 @@ Use one Google Cloud project for everything (e.g. "Mundfuld").
 4. **Create client → iOS** ("Mundfuld iOS"): Bundle ID `app.mundfuld`, Team ID from Apple (see
    2.1). Copy the **Client ID** (`…apps.googleusercontent.com`) → `GOOGLE_IOS_CLIENT_ID` (server)
    and `EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID` (app). The app derives the iOS URL scheme from it.
-5. **Create client → Android** ("Mundfuld Android"): package name `app.mundfuld` and the
-   **SHA-1 certificate fingerprint** of the key that signs the app:
-   - In `apps/mobile` run `npx.cmd eas-cli@latest credentials -p android`, choose the build
-     profile (e.g. `production`), then "Keystore: Manage everything needed to build your
-     project" → the screen shows the keystore's **SHA1 Fingerprint**. Copy it.
-   - When the app is on Google Play with Play App Signing, Google re-signs it with its own key:
-     Play Console → the app → Test and release → **App integrity** → App signing key certificate
-     → SHA-1. Create a **second Android client** with that SHA-1 (same package name), or Google
-     login fails in the Play Store build with error 10 / `DEVELOPER_ERROR`.
-   - Copy the Client ID → `GOOGLE_ANDROID_CLIENT_ID` (server; optional, only an extra accepted
-     token audience). The app itself never needs the Android client ID – on Android, Google
-     issues the ID token for the **web** client ID.
 
 ## 2. Apple Developer (Sign in with Apple)
 
@@ -98,7 +86,6 @@ Project `mundfuld` → Settings → Environment Variables. Add each for **Produc
 | `GOOGLE_CLIENT_ID`         | web client ID                                   | no (but fine) |
 | `GOOGLE_CLIENT_SECRET`     | web client secret                               | **yes**       |
 | `GOOGLE_IOS_CLIENT_ID`     | iOS client ID                                   | no            |
-| `GOOGLE_ANDROID_CLIENT_ID` | Android client ID (optional)                    | no            |
 | `APPLE_SERVICE_ID`         | e.g. `app.mundfuld.web`                         | no            |
 | `APPLE_TEAM_ID`            | Team ID                                         | no            |
 | `APPLE_KEY_ID`             | Key ID                                          | no            |

@@ -65,8 +65,8 @@ export function createAppleClientSecret(input: AppleSecretInput): string {
  * Social providers from env. A provider is only registered when all its variables are set,
  * so the feature stays dormant until the keys exist (docs/social-login-setup.md).
  *
- * Google: GOOGLE_CLIENT_ID + GOOGLE_CLIENT_SECRET (web client); GOOGLE_IOS_CLIENT_ID and
- * GOOGLE_ANDROID_CLIENT_ID are optional extra ID-token audiences for the app.
+ * Google: GOOGLE_CLIENT_ID + GOOGLE_CLIENT_SECRET (web client); GOOGLE_IOS_CLIENT_ID is an
+ * optional extra ID-token audience for the iOS app.
  * Apple: APPLE_SERVICE_ID, APPLE_TEAM_ID, APPLE_KEY_ID and APPLE_PRIVATE_KEY.
  */
 export function socialProvidersFromEnv(env: Env = process.env): SocialProvidersConfig {
@@ -75,7 +75,7 @@ export function socialProvidersFromEnv(env: Env = process.env): SocialProvidersC
   const googleWeb = value(env, 'GOOGLE_CLIENT_ID');
   const googleSecret = value(env, 'GOOGLE_CLIENT_SECRET');
   if (googleWeb && googleSecret) {
-    const extra = [value(env, 'GOOGLE_IOS_CLIENT_ID'), value(env, 'GOOGLE_ANDROID_CLIENT_ID')];
+    const extra = [value(env, 'GOOGLE_IOS_CLIENT_ID')];
     const ids = [googleWeb, ...extra.filter((id): id is string => !!id)];
     // The first id is the primary one (used for the web redirect flow); all are valid audiences.
     providers.google = {

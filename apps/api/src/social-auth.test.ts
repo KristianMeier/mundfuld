@@ -330,9 +330,8 @@ describe('socialProvidersFromEnv', () => {
       GOOGLE_CLIENT_ID: 'web',
       GOOGLE_CLIENT_SECRET: 'secret',
       GOOGLE_IOS_CLIENT_ID: 'ios',
-      GOOGLE_ANDROID_CLIENT_ID: 'android',
     });
-    expect(config.google?.clientId).toEqual(['web', 'ios', 'android']);
+    expect(config.google?.clientId).toEqual(['web', 'ios']);
     expect(
       socialProvidersFromEnv({ GOOGLE_CLIENT_ID: 'w', GOOGLE_CLIENT_SECRET: 's' }).google,
     ).toMatchObject({ clientId: 'w' });

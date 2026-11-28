@@ -135,3 +135,11 @@ Detaljer: [M11-2.md](decisions/M11-2.md), [M11-3.md](decisions/M11-3.md), [M11-4
 | Eksport deles via systemets del-menu (`expo-sharing` + `expo-file-system`)     | Virker ens på Android og iOS                                              | `src/lib/export-data.ts`      |
 | "Søg selv" går via søgeskærmen i pick-tilstand (kun i hukommelsen)             | Samme mønster som web                                                     | `src/lib/pick-store.ts`       |
 | Ingen EAS-build endnu                                                          | `eas init` opretter et projekt på expo.dev – kræver Kristians accept      | `eas.json` profil `preview`   |
+
+### 28. nov. – Kun iOS
+
+| Beslutning | Hvorfor | Hvor |
+|---|---|---|
+| Appen laves kun til iOS; Android-build, -konfiguration og -dokumentation er fjernet | Kristians beslutning | `apps/mobile`, `docs/` |
+| Hjemmesiden virker stadig i alle browsere (også Chrome på Android-telefoner); browser-kommentarer i `apps/web` om Chrome/Android er bevaret | Det er websitet, ikke appen | `apps/web` |
+| Ældre beslutningsposter ovenfor (M9, M11) er historik og står uændrede | De beskriver, hvad der skete dengang | – |
