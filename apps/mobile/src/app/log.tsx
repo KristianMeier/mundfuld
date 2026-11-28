@@ -71,9 +71,10 @@ export default function LogScreen() {
     const p = Meal.safeParse(params.maaltid);
     return p.success ? p.data : mealForTime(new Date());
   });
-  // `?mode=voice|photo|photoVoice|text` (quick actions, deep links); otherwise Skriv.
+  // `?mode=voice|photo|photoVoice|text` (quick actions, deep links); otherwise Tal – voice is
+  // the star (DESIGN-APP.md principle 5).
   const [mode, setMode] = useState<LogMode>(() =>
-    LOG_MODES.includes(params.mode as LogMode) ? (params.mode as LogMode) : 'text',
+    LOG_MODES.includes(params.mode as LogMode) ? (params.mode as LogMode) : 'voice',
   );
   /** The photo tabs open the camera directly – but only after the user (or a link) chose them. */
   const [cameraNow, setCameraNow] = useState(

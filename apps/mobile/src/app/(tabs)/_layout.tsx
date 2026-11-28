@@ -4,6 +4,7 @@ import { Pressable, StyleSheet } from 'react-native';
 import { Icon } from '@/components/icon';
 import { T } from '@/components/ui';
 import { da } from '@/i18n/da';
+import { logParamsForDiary } from '@/lib/diary-date-store';
 import { haptic } from '@/lib/haptics';
 import { SPACE } from '@/theme/tokens';
 import { useQuickActions } from '@/lib/quick-actions';
@@ -58,7 +59,8 @@ function LogAccessory() {
       testID="log-accessory"
       onPress={() => {
         haptic.light();
-        router.push('/log');
+        // The day the diary shows ("I går" logs to yesterday); voice is /log's default.
+        router.push({ pathname: '/log', params: logParamsForDiary() });
       }}
       style={({ pressed }) => [styles.accessory, pressed && styles.pressed]}
     >
