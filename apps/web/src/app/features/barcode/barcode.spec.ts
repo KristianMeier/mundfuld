@@ -4,6 +4,7 @@ import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { type BarcodeProduct, apiError } from '@mundfuld/shared';
 import { BarcodeService } from '../../core/api/barcode.service';
+import { ProfileService } from '../../core/api/profile.service';
 import { DiaryService } from '../../core/api/diary.service';
 import { da } from '../../shared/i18n/da';
 import { Barcode } from './barcode';
@@ -26,6 +27,9 @@ const thise: BarcodeProduct = {
   },
 };
 
+/** Beta features are off unless a test switches them on. */
+const profile = signal<{ betaFeatures: string[] } | null>(null);
+
 describe('Barcode', () => {
   const lookup = vi.fn();
   const add = vi.fn();
@@ -46,6 +50,7 @@ describe('Barcode', () => {
     TestBed.configureTestingModule({
       imports: [Barcode],
       providers: [
+        { provide: ProfileService, useValue: { profile } },
         provideRouter([]),
         { provide: BarcodeService, useValue: { lookup } },
         { provide: DiaryService, useValue: { add } },

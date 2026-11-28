@@ -1,7 +1,9 @@
+import { signal } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { type FoodCandidate, type ParseResult, nutritionForGrams } from '@mundfuld/shared';
+import { ProfileService } from '../../core/api/profile.service';
 import { DiaryService, FoodService } from '../../core/api/diary.service';
 import { da } from '../../shared/i18n/da';
 import { Review, amountLabel, skippedLabel } from './review';
@@ -62,6 +64,9 @@ const result: ParseResult = {
   skipped: [],
 };
 
+/** Beta features are off unless a test switches them on. */
+const profile = signal<{ betaFeatures: string[] } | null>(null);
+
 describe('amountLabel', () => {
   it('shows units with the gram amount in Danish', () => {
     expect(amountLabel({ grams: 90, unit: 'skive', unitCount: 2 })).toBe('2 skiver ≈ 90 g');
@@ -85,6 +90,7 @@ describe('Review', () => {
   let navigate: ReturnType<typeof vi.spyOn>;
 
   beforeEach(async () => {
+    profile.set(null);
     add.mockReset().mockResolvedValue([]);
     detail.mockReset().mockResolvedValue({
       id: ID.rugbrod,
@@ -99,6 +105,7 @@ describe('Review', () => {
     await TestBed.configureTestingModule({
       imports: [Review],
       providers: [
+        { provide: ProfileService, useValue: { profile } },
         provideRouter([]),
         { provide: DiaryService, useValue: { add } },
         { provide: FoodService, useValue: { detail } },
@@ -145,6 +152,19 @@ describe('Review', () => {
     expect(unknown?.textContent).toContain(da.review.searchSelf);
     // Nothing is saved before the user presses "Gem i dagbogen".
     expect(add).not.toHaveBeenCalled();
+  });
+
+  it('shows the source ⓘ only with the beta feature "sources"', async () => {
+    const off = await render();
+    expect(off.el.querySelector('[data-role=source-info]')).toBeNull();
+    off.fixture.destroy();
+    profile.set({ betaFeatures: ['sources'] });
+    const { el } = await render();
+    // One per matched row (the row without a match has no numbers to explain).
+    expect(el.querySelectorAll('[data-role=source-info]')).toHaveLength(2);
+    expect(el.querySelector('[data-role=source-info]')?.getAttribute('aria-label')).toBe(
+      da.sources.open('Rugbrød, fuldkorn, industrifremstillet'),
+    );
   });
 
   it('tapping the name shows alternatives; choosing one replaces the food', async () => {

@@ -17,6 +17,7 @@ import {
   type ParseResult,
   type Per100g,
   type SkippedItem,
+  hasBetaFeature,
   nutritionForGrams,
   sumMacros,
 } from '@mundfuld/shared';
@@ -26,6 +27,8 @@ import { DaNumberPipe, formatDa } from '../../shared/format/number';
 import { da } from '../../shared/i18n/da';
 import { type Amount, AmountPicker } from '../../shared/ui/amount-picker';
 import { Icon } from '../../shared/ui/icon';
+import { SourceInfo } from '../../shared/ui/source-info';
+import { ProfileService } from '../../core/api/profile.service';
 import {
   type AiLogSource,
   type PickTarget,
@@ -65,7 +68,7 @@ function fullPer100g(c: FoodCandidate): Per100g {
  */
 @Component({
   selector: 'app-review',
-  imports: [FormsModule, RouterLink, DaNumberPipe, AmountPicker, Icon],
+  imports: [FormsModule, RouterLink, DaNumberPipe, AmountPicker, Icon, SourceInfo],
   host: { class: 'flex flex-col gap-4' },
   template: `
     @if (result().items.length === 0) {
@@ -177,13 +180,16 @@ function fullPer100g(c: FoodCandidate): Per100g {
                 </button>
               </div>
 
-              <div class="num flex items-center justify-between gap-3 text-[15px]">
+              <div class="num flex flex-wrap items-center justify-between gap-x-3 text-[15px]">
                 <span class="muted" data-testid="amount">{{ label(row.amount) }}</span>
                 @if (row.candidate; as c) {
-                  <span class="text-right font-semibold">
+                  <span class="ml-auto inline-flex items-center text-right font-semibold">
                     {{ nutrition(c, row.amount).kcal | daNumber }} kcal ·
                     {{ nutrition(c, row.amount).protein | daNumber: 1 }} g {{ t.review.protein }}
                   </span>
+                  @if (sourcesOn()) {
+                    <app-source-info [foodId]="c.foodId" [name]="c.name" [aiFound]="true" />
+                  }
                 }
               </div>
 
@@ -318,6 +324,7 @@ export class Review implements OnInit {
   private readonly router = inject(Router);
   private readonly drafts = inject(ReviewDraftService);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly profiles = inject(ProfileService);
 
   readonly result = input.required<ParseResult>();
   readonly date = input.required<string>();
@@ -330,6 +337,8 @@ export class Review implements OnInit {
   protected readonly meals = MEAL_ORDER;
   protected meal: Meal = 'breakfast';
 
+  /** Beta "sources": ⓘ next to each row's numbers. */
+  protected readonly sourcesOn = computed(() => hasBetaFeature(this.profiles.profile(), 'sources'));
   protected readonly rows = signal<Row[]>([]);
   protected readonly busy = signal(false);
   protected readonly error = signal<string | null>(null);

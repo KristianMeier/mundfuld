@@ -19,6 +19,7 @@ import {
   Meal as MealSchema,
   type SavedMeal,
   hasCompleteNutrition,
+  hasBetaFeature,
   mealForTime,
   nutritionForGrams,
 } from '@mundfuld/shared';
@@ -32,6 +33,8 @@ import { type Amount, AmountPicker } from '../../shared/ui/amount-picker';
 import { ReviewDraftService, parsePickTarget } from '../log/review-draft';
 import { BackButton } from '../../shared/ui/back-button';
 import { Icon } from '../../shared/ui/icon';
+import { SourceInfo } from '../../shared/ui/source-info';
+import { ProfileService } from '../../core/api/profile.service';
 
 export const SEARCH_DEBOUNCE_MS = 250;
 
@@ -43,7 +46,7 @@ export const SEARCH_DEBOUNCE_MS = 250;
  */
 @Component({
   selector: 'app-search',
-  imports: [FormsModule, RouterLink, DaNumberPipe, AmountPicker, BackButton, Icon],
+  imports: [FormsModule, RouterLink, DaNumberPipe, AmountPicker, BackButton, Icon, SourceInfo],
   template: `
     <main class="page">
       <header class="flex items-center gap-3">
@@ -80,9 +83,14 @@ export const SEARCH_DEBOUNCE_MS = 250;
           <div class="flex items-start justify-between gap-3">
             <div>
               <h2 id="food-name" class="heading">{{ f.name }}</h2>
-              <p class="muted text-sm">
-                {{ sourceLabel(f.source) }} · {{ f.per100g.kcal | daNumber }} kcal
-                {{ t.search.per100 }}
+              <p class="muted flex flex-wrap items-center text-sm">
+                <span
+                  >{{ sourceLabel(f.source) }} · {{ f.per100g.kcal | daNumber }} kcal
+                  {{ t.search.per100 }}</span
+                >
+                @if (sourcesOn()) {
+                  <app-source-info [foodId]="f.id" [name]="f.name" />
+                }
               </p>
             </div>
             <button
@@ -345,6 +353,9 @@ export class Search {
   private readonly foods = inject(FoodService);
   private readonly diary = inject(DiaryService);
   private readonly router = inject(Router);
+  private readonly profiles = inject(ProfileService);
+  /** Beta "sources": ⓘ on the chosen food. */
+  protected readonly sourcesOn = computed(() => hasBetaFeature(this.profiles.profile(), 'sources'));
   private readonly drafts = inject(ReviewDraftService);
 
   readonly dato = input<string | undefined>();

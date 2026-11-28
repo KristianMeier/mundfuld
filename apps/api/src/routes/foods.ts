@@ -2,6 +2,7 @@ import { type Response, Router } from 'express';
 import {
   type FoodSearchResponse,
   FoodSearchQuery,
+  type FoodSourceInfo,
   OffSearchQuery,
   apiError,
   normalizeBarcode,
@@ -16,6 +17,7 @@ import {
   removeFavorite,
 } from '../services/diary.js';
 import { type AppDb, searchFoods } from '../services/food-search.js';
+import { foodSourceInfo } from '../services/food-source.js';
 import { type OffClient, OffError } from '../services/off.js';
 import { lookupBarcode, searchOff } from '../services/off-cache.js';
 import { handleDiaryError } from './diary.js';
@@ -88,6 +90,21 @@ export function foodsRouter(getDb: () => AppDb, getOff: () => OffClient): Router
   router.get('/recent', async (_req, res) => {
     const body: FoodSearchResponse = { items: await recentFoods(getDb(), userIdOf(res.locals)) };
     res.json(body);
+  });
+
+  /** Beta "sources": where the numbers come from (FCDB FoodID/food group, or OFF barcode). */
+  router.get('/:id/source', async (req, res) => {
+    const id = Uuid.safeParse(req.params.id);
+    if (!id.success) {
+      res.status(404).json(apiError('NOT_FOUND', 'Varen findes ikke.'));
+      return;
+    }
+    try {
+      const body: FoodSourceInfo = await foodSourceInfo(getDb(), id.data);
+      res.json(body);
+    } catch (err) {
+      handleDiaryError(res, err);
+    }
   });
 
   router.get('/:id', async (req, res) => {

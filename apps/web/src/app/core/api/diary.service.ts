@@ -8,6 +8,7 @@ import {
   EntriesResponse,
   FoodDetail,
   FoodSearchResponse,
+  FoodSourceInfo,
   type FoodSummary,
   type NewEntriesInput,
   type PatchEntryInput,
@@ -82,6 +83,11 @@ export class FoodService {
 
   async detail(id: string): Promise<FoodDetail> {
     return FoodDetail.parse(await firstValueFrom(this.http.get(`/api/foods/${id}`)));
+  }
+
+  /** Beta "sources": where the food's numbers come from. */
+  async source(id: string): Promise<FoodSourceInfo> {
+    return FoodSourceInfo.parse(await firstValueFrom(this.http.get(`/api/foods/${id}/source`)));
   }
 
   async setFavorite(foodId: string, favorite: boolean): Promise<void> {
