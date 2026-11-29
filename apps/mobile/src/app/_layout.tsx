@@ -3,7 +3,8 @@ import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
-import { StyleSheet } from 'react-native';
+import { ScrollView, StyleSheet, Text } from 'react-native';
+import type { ErrorBoundaryProps } from 'expo-router';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { da } from '@/i18n/da';
 import { createAuthService } from '@/lib/auth';
@@ -20,6 +21,24 @@ void SplashScreen.preventAutoHideAsync();
 const authService = createAuthService(authClient, API_URL);
 // Home Screen / Lock Screen widget: today's totals after every diary load/save, cleared on logout.
 const widgetSync = createWidgetSync(todayWidgetSink);
+
+/**
+ * Shown instead of a crash when a screen throws while rendering: the message helps us find the
+ * bug, and "Prøv igen" re-renders. (Expo Router's per-route error boundary.)
+ */
+export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
+  return (
+    <ScrollView contentContainerStyle={styles.error}>
+      <Text style={styles.errorTitle}>{da.common.genericError}</Text>
+      <Text selectable style={styles.errorText}>
+        {String(error?.message ?? error)}
+      </Text>
+      <Text accessibilityRole="button" style={styles.errorRetry} onPress={() => void retry()}>
+        {da.common.retry}
+      </Text>
+    </ScrollView>
+  );
+}
 
 export default function RootLayout() {
   return (
@@ -109,4 +128,10 @@ function RootNavigator() {
   );
 }
 
-const styles = StyleSheet.create({ flex: { flex: 1 } });
+const styles = StyleSheet.create({
+  flex: { flex: 1 },
+  error: { flexGrow: 1, justifyContent: 'center', padding: 24, gap: 16 },
+  errorTitle: { fontSize: 22, fontWeight: '700' },
+  errorText: { fontSize: 15, opacity: 0.7 },
+  errorRetry: { fontSize: 17, color: '#1f7363', paddingVertical: 12 },
+});
