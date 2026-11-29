@@ -9,7 +9,6 @@ import {
 import { type Href, Stack, router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Pressable, Alert as RNAlert, StyleSheet, View } from 'react-native';
-import ReanimatedSwipeable from 'react-native-gesture-handler/ReanimatedSwipeable';
 import { Icon, sf } from '@/components/icon';
 import { PlaceRecent } from '@/components/place-recent';
 import {
@@ -450,26 +449,11 @@ function SavedMealRow({
   const { colors } = useTheme();
   const large = useLargeText();
   return (
-    <ReanimatedSwipeable
-      friction={1.6}
-      overshootFriction={8}
-      rightThreshold={48}
-      renderRightActions={(_p, _t, methods) => (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={da.savedMeals.deleteLabel(m.name)}
-          onPress={() => {
-            methods.close();
-            onDelete();
-          }}
-          style={[styles.swipeAction, { backgroundColor: colors.danger }]}
-        >
-          <Icon name="trash" size={20} color="#ffffff" />
-          <T variant="footnote" style={styles.swipeLabel}>
-            {da.savedMeals.delete}
-          </T>
-        </Pressable>
-      )}
+    <Pressable
+      // Delete: long-press (asks first) or the VoiceOver action – no swipe (see lib/use-fling.ts).
+      onLongPress={onDelete}
+      delayLongPress={450}
+      accessible={false}
     >
       <View
         accessibilityActions={[{ name: 'delete', label: da.savedMeals.delete }]}
@@ -495,7 +479,7 @@ function SavedMealRow({
           }
         />
       </View>
-    </ReanimatedSwipeable>
+    </Pressable>
   );
 }
 
@@ -580,6 +564,4 @@ const styles = StyleSheet.create({
   kcal: { flexDirection: 'row', alignItems: 'center', gap: SPACE.s },
   kcalStacked: { alignSelf: 'flex-start' },
   kcalText: { alignItems: 'flex-end' },
-  swipeAction: { width: 88, alignItems: 'center', justifyContent: 'center', gap: 4 },
-  swipeLabel: { color: '#ffffff' },
 });

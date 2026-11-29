@@ -2,13 +2,8 @@ import { type HistoryResponse, IsoDate, historyAverages } from '@mundfuld/shared
 import { type Href, Stack, router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import {
-  Directions,
-  GestureDetector,
-  useCompetingGestures,
-  useFlingGesture,
-} from 'react-native-gesture-handler';
 import Svg, { Line } from 'react-native-svg';
+import { useFling } from '@/lib/use-fling';
 import { DietGuidelinesCard } from '@/components/beta/diet-guidelines';
 import { sf } from '@/components/icon';
 import {
@@ -181,17 +176,10 @@ function HistoryView({ userId }: { userId: string }) {
   }
 
   // Swipe the chart sideways: left = next period, right = previous period.
-  const nextFling = useFlingGesture({
-    direction: Directions.LEFT,
-    runOnJS: true,
-    onActivate: () => go(stepPeriod(range, from, 1)),
-  });
-  const prevFling = useFlingGesture({
-    direction: Directions.RIGHT,
-    runOnJS: true,
-    onActivate: () => go(stepPeriod(range, from, -1)),
-  });
-  const fling = useCompetingGestures(nextFling, prevFling);
+  const fling = useFling(
+    () => go(stepPeriod(range, from, 1)),
+    () => go(stepPeriod(range, from, -1)),
+  );
 
   const averages = useMemo(() => historyAverages(data.days), [data]);
   const scaleMax = useMemo(() => {
@@ -265,7 +253,7 @@ function HistoryView({ userId }: { userId: string }) {
         ) : null}
 
         <View style={[styles.periods, stale && styles.stale]} testID="history-body">
-          <GestureDetector gesture={fling}>
+          <View {...fling}>
             <View collapsable={false}>
               <Card gap={SPACE.l}>
                 <View style={styles.chartHead}>
@@ -383,7 +371,7 @@ function HistoryView({ userId }: { userId: string }) {
                 )}
               </Card>
             </View>
-          </GestureDetector>
+          </View>
 
           {averages ? (
             <ListGroup title={t.averageTitle} footer={t.averageBasis(averages.loggedDays)}>

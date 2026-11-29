@@ -3,9 +3,8 @@ import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
-import { ScrollView, StyleSheet, Text } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import type { ErrorBoundaryProps } from 'expo-router';
-import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { da } from '@/i18n/da';
 import { createAuthService } from '@/lib/auth';
 import { authClient } from '@/lib/auth-client';
@@ -42,13 +41,13 @@ export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
 
 export default function RootLayout() {
   return (
-    <GestureHandlerRootView style={styles.flex}>
+    <View style={styles.flex}>
       <ThemeProvider>
         <SessionProvider auth={authService} baseUrl={API_URL} widget={widgetSync}>
           <RootNavigator />
         </SessionProvider>
       </ThemeProvider>
-    </GestureHandlerRootView>
+    </View>
   );
 }
 

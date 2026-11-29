@@ -135,27 +135,6 @@ jest.mock('@react-native-community/datetimepicker', () => {
     default: () => React.createElement(View, { testID: 'date-picker' }),
   };
 });
-// Swipe actions: render the row only (the same actions are in the edit sheet and menus).
-jest.mock('react-native-gesture-handler/ReanimatedSwipeable', () => {
-  const React = require('react');
-  return {
-    __esModule: true,
-    default: ({ children }) => React.createElement(React.Fragment, null, children),
-  };
-});
-jest.mock('react-native-gesture-handler', () => {
-  const React = require('react');
-  const { View } = require('react-native');
-  const gesture = () => ({});
-  return {
-    GestureHandlerRootView: ({ children, style }) => React.createElement(View, { style }, children),
-    GestureDetector: ({ children }) => React.createElement(React.Fragment, null, children),
-    Directions: { RIGHT: 1, LEFT: 2, UP: 4, DOWN: 8 },
-    useFlingGesture: gesture,
-    useCompetingGestures: gesture,
-    useSimultaneousGestures: gesture,
-  };
-});
 
 // Expo Router's native header composition (Stack.Title/Toolbar/SearchBar) only works inside a
 // native stack; screen tests render pages under a Slot. These stand-ins render the header in

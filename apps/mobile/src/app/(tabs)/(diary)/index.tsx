@@ -8,13 +8,7 @@ import {
 import { type Href, Link, Stack, router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Animated, Platform, Pressable, StyleSheet, View } from 'react-native';
-import {
-  Directions,
-  GestureDetector,
-  useCompetingGestures,
-  useFlingGesture,
-} from 'react-native-gesture-handler';
-import ReanimatedSwipeable from 'react-native-gesture-handler/ReanimatedSwipeable';
+import { useFling } from '@/lib/use-fling';
 import { HouseholdSuggestions } from '@/components/beta/household-suggestions';
 import { ShareMealSheet } from '@/components/beta/share-meal-sheet';
 import { WhatsMissing } from '@/components/beta/whats-missing';
@@ -237,17 +231,10 @@ export default function DiaryScreen() {
   }
 
   // Swipe the plate sideways to change day (like turning a page): left = next, right = previous.
-  const nextFling = useFlingGesture({
-    direction: Directions.LEFT,
-    runOnJS: true,
-    onActivate: () => goTo(addDays(shownDate.current, 1)),
-  });
-  const prevFling = useFlingGesture({
-    direction: Directions.RIGHT,
-    runOnJS: true,
-    onActivate: () => goTo(addDays(shownDate.current, -1)),
-  });
-  const dayFling = useCompetingGestures(nextFling, prevFling);
+  const dayFling = useFling(
+    () => goTo(addDays(shownDate.current, 1)),
+    () => goTo(addDays(shownDate.current, -1)),
+  );
 
   function openCalendar() {
     setCalendarOpen(true);
@@ -392,7 +379,11 @@ export default function DiaryScreen() {
             onPress: () => void copy(addDays(date, -1), date, meal),
           }
         : date !== today
-          ? { label: t.copyToToday, icon: 'doc.on.doc', onPress: () => void copy(date, today, meal) }
+          ? {
+              label: t.copyToToday,
+              icon: 'doc.on.doc',
+              onPress: () => void copy(date, today, meal),
+            }
           : null,
       hasEntries
         ? { label: da.savedMeals.saveAs, icon: 'bookmark', onPress: () => openSaveMeal(meal) }
@@ -437,7 +428,7 @@ export default function DiaryScreen() {
         gap={SPACE.xxl}
       >
         <DemoRow />
-        <GestureDetector gesture={dayFling}>
+        <View {...dayFling}>
           <View style={styles.top} collapsable={false}>
             <View style={styles.dayRow}>
               <IconButton
@@ -475,7 +466,7 @@ export default function DiaryScreen() {
               </View>
             ) : null}
           </View>
-        </GestureDetector>
+        </View>
         {/* Only the very first launch without any cached day waits here. */}
         {!day && !error ? <Loading label={da.common.loading} /> : null}
 
@@ -604,47 +595,47 @@ export default function DiaryScreen() {
               const hasEntries = m.entries.length > 0;
               return (
                 <View key={meal} style={stale ? styles.stale : null}>
-                <ListGroup
-                  title={
-                    hasEntries
-                      ? `${mealLabel} · ${formatDa(m.totals.kcal, 0)} ${da.units.kcal}`
-                      : mealLabel
-                  }
-                  right={
-                    stale ? undefined : (
-                      <MealMenu
-                        title={mealLabel}
-                        label={t.mealMenu(mealLabel)}
-                        items={mealMenuItems(meal, hasEntries)}
-                      />
-                    )
-                  }
-                >
-                  {m.entries.map((e) => (
-                    <EntryRow
-                      key={e.id}
-                      entry={e}
-                      date={date}
-                      onDelete={() => void deleteEntry(e)}
-                      onMove={() => chooseMove(e)}
-                      onMoveTo={(to) => void moveEntry(e, to)}
-                      onFavorite={() => void favorite(e)}
-                      highlighted={highlighted.has(e.id)}
-                      disabled={stale}
-                    />
-                  ))}
-                  {/* Search and add by hand – not the AI "Log mad". */}
-                  <ListRow
-                    label={x.searchAdd}
-                    accessibilityLabel={x.searchAddTo(mealLabel)}
-                    tinted
-                    disabled={stale}
-                    right={<Icon name="search" size={18} color={colors.accent} />}
-                    onPress={() =>
-                      router.push({ pathname: '/add', params: { dato: date, maaltid: meal } })
+                  <ListGroup
+                    title={
+                      hasEntries
+                        ? `${mealLabel} · ${formatDa(m.totals.kcal, 0)} ${da.units.kcal}`
+                        : mealLabel
                     }
-                  />
-                </ListGroup>
+                    right={
+                      stale ? undefined : (
+                        <MealMenu
+                          title={mealLabel}
+                          label={t.mealMenu(mealLabel)}
+                          items={mealMenuItems(meal, hasEntries)}
+                        />
+                      )
+                    }
+                  >
+                    {m.entries.map((e) => (
+                      <EntryRow
+                        key={e.id}
+                        entry={e}
+                        date={date}
+                        onDelete={() => void deleteEntry(e)}
+                        onMove={() => chooseMove(e)}
+                        onMoveTo={(to) => void moveEntry(e, to)}
+                        onFavorite={() => void favorite(e)}
+                        highlighted={highlighted.has(e.id)}
+                        disabled={stale}
+                      />
+                    ))}
+                    {/* Search and add by hand – not the AI "Log mad". */}
+                    <ListRow
+                      label={x.searchAdd}
+                      accessibilityLabel={x.searchAddTo(mealLabel)}
+                      tinted
+                      disabled={stale}
+                      right={<Icon name="search" size={18} color={colors.accent} />}
+                      onPress={() =>
+                        router.push({ pathname: '/add', params: { dato: date, maaltid: meal } })
+                      }
+                    />
+                  </ListGroup>
                 </View>
               );
             })
@@ -803,38 +794,8 @@ function EntryRow({
     </Pressable>
   );
 
-  const swipeable = (
-    <ReanimatedSwipeable
-      friction={1.6}
-      overshootFriction={8}
-      rightThreshold={48}
-      leftThreshold={48}
-      renderRightActions={(_p, _t, methods) => (
-        <SwipeAction
-          label={t.edit.delete}
-          icon="trash"
-          color={colors.danger}
-          onPress={() => {
-            methods.close();
-            onDelete();
-          }}
-        />
-      )}
-      renderLeftActions={(_p, _t, methods) => (
-        <SwipeAction
-          label={t.move}
-          icon="move"
-          color={colors.accent}
-          onPress={() => {
-            methods.close();
-            onMove();
-          }}
-        />
-      )}
-    >
-      {row}
-    </ReanimatedSwipeable>
-  );
+  // Delete and move live in the long-press menu and the VoiceOver actions (no swipe: see use-fling.ts).
+  const swipeable = row;
 
   if (Platform.OS === 'web' || disabled) return swipeable;
   return (
@@ -855,32 +816,6 @@ function EntryRow({
         <Link.MenuAction title={t.edit.delete} icon={sf('trash')} destructive onPress={onDelete} />
       </Link.Menu>
     </Link>
-  );
-}
-
-function SwipeAction({
-  label,
-  icon,
-  color,
-  onPress,
-}: {
-  label: string;
-  icon: 'trash' | 'move';
-  color: string | import('react-native').ColorValue;
-  onPress: () => void;
-}) {
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      onPress={onPress}
-      style={[styles.swipeAction, { backgroundColor: color }]}
-    >
-      <Icon name={icon} size={20} color="#ffffff" />
-      <T variant="footnote" style={styles.swipeLabel}>
-        {label}
-      </T>
-    </Pressable>
   );
 }
 
@@ -910,12 +845,5 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     paddingHorizontal: SPACE.l,
   },
-  swipeAction: {
-    width: 84,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 2,
-  },
-  swipeLabel: { color: '#ffffff', ...font(600) },
   stackedMeta: { flexDirection: 'row', flexWrap: 'wrap', columnGap: SPACE.m },
 });
