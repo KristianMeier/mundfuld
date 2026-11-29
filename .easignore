@@ -30,3 +30,7 @@ scripts/
 .DS_Store
 Thumbs.db
 npm-debug.log*
+
+# Local agent worktrees and tool state
+.worktrees/
+.claude/
