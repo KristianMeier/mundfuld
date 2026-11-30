@@ -33,3 +33,21 @@ What the logs do show (RN 0.88.1 source):
 
 Next: the exception reason from the phone's own .ips file (Settings > Privacy & Security >
 Analytics & Improvements > Analytics Data), or a build that shows the fatal JS error.
+
+## Likely cause, 30 Nov 2026 (not yet confirmed on a phone)
+
+The phone's .ips has no reason either, but names the queue (`com.meta.react.turbomodulemanager.queue`).
+
+1. `createWidget(..., { progress: null })`: expo-modules-jsi `getAny()` turns null into `NSNull`
+   (read in the source), and `WidgetObject.init` writes the dictionary to UserDefaults, which does
+   not accept NSNull. That the resulting exception reaches JS as an error is inferred.
+2. Metro's `guardedLoadModule` catches what a module throws while loading and calls
+   `ErrorUtils.reportFatalError`, so the try/catch around `require('./today-widget')` did not help.
+   Reproduced in Node with the Metro runtime from our own production bundle.
+3. A fatal JS error ends in `ExceptionsManager.reportException` → `RCTFatal` on that queue.
+
+Build 7 loaded the widget at start (crash after 0.4 s), build 8 after the session check (5 s).
+
+Fixes: no null in widget props (`progress` is left out); `today-widget.tsx` catches a failing
+`createWidget` itself; `fatal-errors.ts` shows a fatal JS error in release builds instead of closing
+the app, so the text is readable if this was not the (only) cause.

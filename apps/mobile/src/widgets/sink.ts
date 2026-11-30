@@ -4,14 +4,16 @@ type TodayWidgetModule = {
   default: {
     updateTimeline(entries: Parameters<WidgetSink['setTimeline']>[0]): void;
     updateSnapshot(props: Parameters<WidgetSink['setSnapshot']>[0]): void;
-  };
+  } | null;
 };
 
 let widget: TodayWidgetModule['default'] | null | undefined;
 
 /**
  * Loads the widget (expo-widgets `createWidget`) the first time it is needed, never at app start:
- * a failure in the widget module must not crash the app – the widget then just stays as it is.
+ * the module returns null if the native widget cannot be created, and the widget then just stays
+ * as it is. (The catch below does not see errors thrown while the module loads – Metro reports
+ * those as fatal – so today-widget.tsx catches them itself.)
  */
 function todayWidget(): TodayWidgetModule['default'] | null {
   if (widget !== undefined) return widget;

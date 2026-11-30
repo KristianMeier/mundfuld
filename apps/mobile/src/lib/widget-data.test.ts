@@ -34,7 +34,6 @@ describe('widgetProps', () => {
     expect(p).toMatchObject({
       value: '1.500',
       valueLabel: 'kcal spist',
-      progress: null,
       protein: '60 g protein',
     });
   });
@@ -81,7 +80,7 @@ describe('widgetTimeline', () => {
 describe('the widget', () => {
   it('starts signed out (before the app has written anything)', () => {
     expect(INITIAL_WIDGET_PROPS).toEqual(signedOutWidgetProps());
-    expect(TodayWidget.updateTimeline).toBeDefined();
+    expect(TodayWidget?.updateTimeline).toBeDefined();
   });
 
   it('is configured in app.json with the Danish texts and the App Group', () => {

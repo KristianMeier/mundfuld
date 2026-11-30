@@ -18,8 +18,11 @@ export type WidgetProps = {
   value: string;
   /** "kcal tilbage" / "kcal over målet" / "kcal spist". */
   valueLabel: string;
-  /** Ring fill 0–1 (eaten / target); null without a kcal target (no ring). */
-  progress: number | null;
+  /**
+   * Ring fill 0–1 (eaten / target); left out without a kcal target (no ring). Never null: expo-widgets
+   * turns null into NSNull, and UserDefaults throws on it (docs/decisions/crash-build-7.md).
+   */
+  progress?: number;
   /** "45 / 90 g protein" or "45 g protein". */
   protein: string;
   /** "kcal" (the circular Lock Screen widget without a target). */
@@ -59,7 +62,6 @@ export function widgetProps(totals: Totals, targets: Targets): WidgetProps {
       ...base(),
       value,
       valueLabel: da.diary.eaten,
-      progress: null,
       protein,
       summary: `${value} ${da.diary.eaten}, ${protein}`,
     };
@@ -84,7 +86,6 @@ export function signedOutWidgetProps(): WidgetProps {
     signedIn: false,
     value: '',
     valueLabel: '',
-    progress: null,
     protein: '',
     summary: da.widget.signedOut,
   };

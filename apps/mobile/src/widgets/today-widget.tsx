@@ -82,7 +82,7 @@ const TodayWidget = (props: WidgetProps, environment: WidgetEnvironment) => {
   }
 
   if (family === 'accessoryCircular') {
-    if (props.progress === null) {
+    if (props.progress === undefined) {
       return (
         <VStack modifiers={[...root, ...spoken]}>
           <Text
@@ -131,7 +131,7 @@ const TodayWidget = (props: WidgetProps, environment: WidgetEnvironment) => {
         >
           {`${props.value} ${props.valueLabel}`}
         </Text>
-        {props.progress !== null ? (
+        {props.progress !== undefined ? (
           <Gauge
             value={props.progress}
             modifiers={[gaugeStyle('linearCapacity'), privacySensitive()]}
@@ -148,7 +148,7 @@ const TodayWidget = (props: WidgetProps, environment: WidgetEnvironment) => {
   // so it is not shown twice.
   const summary = (
     <VStack alignment="leading" spacing={4} modifiers={spoken}>
-      {props.progress !== null ? (
+      {props.progress !== undefined ? (
         <Gauge
           value={props.progress}
           modifiers={[gaugeStyle('circularCapacity'), tint(ring), privacySensitive()]}
@@ -177,7 +177,7 @@ const TodayWidget = (props: WidgetProps, environment: WidgetEnvironment) => {
           privacySensitive(),
         ]}
       >
-        {props.progress !== null ? `${props.value} ${props.valueLabel}` : props.valueLabel}
+        {props.progress !== undefined ? `${props.value} ${props.valueLabel}` : props.valueLabel}
       </Text>
       <Text
         modifiers={[
@@ -228,7 +228,6 @@ export const INITIAL_WIDGET_PROPS: WidgetProps = {
   signedIn: false,
   value: '',
   valueLabel: '',
-  progress: null,
   protein: '',
   unit: da.units.kcal,
   logLabel: da.tabs.log,
@@ -238,4 +237,16 @@ export const INITIAL_WIDGET_PROPS: WidgetProps = {
   openUrl: 'mundfuld://',
 };
 
-export default createWidget('MundfuldToday', TodayWidget, INITIAL_WIDGET_PROPS);
+/**
+ * Contains a native failure inside this module. A try/catch around `require()` is not enough:
+ * in release builds Metro catches what a module throws while loading and reports it as fatal.
+ */
+function register() {
+  try {
+    return createWidget('MundfuldToday', TodayWidget, INITIAL_WIDGET_PROPS);
+  } catch {
+    return null;
+  }
+}
+
+export default register();
