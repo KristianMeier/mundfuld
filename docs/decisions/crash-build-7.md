@@ -15,4 +15,21 @@ thread was compiling the worklets UI runtime in Hermes.
 | react-native-worklets stays linked | expo-modules-core's `ExpoModulesWorkletsAdapter` and @expo/ui's optional worklets import expect it; excluding it risks a build failure |
 | The widget module loads lazily, and the root layout has an `ErrorBoundary` | A JS render error shows a message instead of closing the app |
 
-Still to verify on the phone with the next TestFlight build.
+## Correction, 30 Nov 2026: the diagnosis above was wrong
+
+Build 8 (without gesture-handler and reanimated) crashes with the same exception backtrace.
+gesture-handler was only waiting on a lock on another thread in the build 7 log; nothing in that log
+named the throwing module. **Root cause: unknown.**
+
+What the logs do show (RN 0.88.1 source):
+- A void TurboModule method on a background queue throws; `RCTTurboModule.mm:544` wraps and rethrows
+  it, so the module's own frames are gone. The wrapper's reason is "Module.method raised an
+  exception: ...", but TestFlight .crash files leave the reason out.
+- One candidate is a fatal JS error: once the runtime is ready, `ExceptionsManager.js` calls the void
+  TurboModule method `reportException`, and `RCTFatal` throws in release builds. Not confirmed.
+- Build 8 lived about 5 s and was creating its first SVG nodes on the JS thread when it died.
+- Appearance and WebSocket run on the main queue, so they do not match; StatusBar's setters
+  dispatch to main themselves.
+
+Next: the exception reason from the phone's own .ips file (Settings > Privacy & Security >
+Analytics & Improvements > Analytics Data), or a build that shows the fatal JS error.

@@ -7,8 +7,8 @@ const MIN_DX = 48;
 /**
  * A sideways swipe ("turn the page") with React Native's own PanResponder: left = onLeft,
  * right = onRight. Vertical scrolling is left alone – the responder only claims a gesture
- * that is clearly horizontal. (Replaces react-native-gesture-handler's fling, which together
- * with react-native-worklets crashed the app at launch in TestFlight build 7.)
+ * that is clearly horizontal. (Replaces react-native-gesture-handler's fling; see
+ * docs/decisions/crash-build-7.md.)
  */
 export function useFling(onLeft: () => void, onRight: () => void): GestureResponderHandlers {
   const handlers = useRef({ onLeft, onRight });
